@@ -107,6 +107,15 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 .drawer-f .sp{flex:1}
 .docno{font-family:'Space Grotesk',sans-serif;font-size:13px;color:#475569}
 
+/* Yes / No toggle */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid #CBD5E1;border-radius:10px;font-weight:600;color:#334155;background:#fff}
+.seg input:checked+span{background:#2563EB;border-color:#2563EB;color:#fff}
+.seg input:focus-visible+span{outline:3px solid #1D4ED8;outline-offset:2px}
+.fld.err .seg span{border-color:#DC2626}
+
 /* Dropdown + quick add */
 .refrow{display:flex;gap:8px}
 .refrow select{flex:1;min-width:0}

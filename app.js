@@ -30,6 +30,7 @@
     gst: ['18', '28', '12', '5', '0'],
     uom: ['Nos', 'Ltr', 'Set', 'Kg', 'Mtr'],
     category: ['Filters', 'Oil & Lubricants', 'Spares', 'Batteries', 'AVR & Controllers', 'Others'],
+    kva: ['5', '7.5', '10', '15', '20', '25', '30', '40', '45', '50', '62.5', '75', '82.5', '100', '125', '140', '160', '180', '200', '250', '320', '380', '400', '500', '600', '625', '750', '1010', '1250', '1500', '2000', '2250'],
     roles: ['Super Admin', 'Branch Manager', 'Sales / CRM', 'Service Coordinator', 'Engineer', 'Store Keeper', 'Rental Coordinator', 'Accounts'],
     state: ['Andhra Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Other'],
   };
@@ -48,7 +49,7 @@
 
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea', wide: true }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea', wide: true }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'select', o: O.kva }, { k: 'make', l: 'Engine Make', t: 'select', o: O.make }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'engineers' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes', wide: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'status'] },
 
     serviceJobs: { one: 'Service Job Card', prefix: 'SJC', label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -318,7 +319,7 @@
     const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
     const [ent, mod, view] = map[lead.type] || map.Service;
     update('leads', lead.id, { status: 'Won' });
-    const seed = { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today() };
+    const seed = { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n') };
     closeDrawer();
     pending = () => openForm(ent, null, seed, `Converted from ${lead.no}. Fill the remaining details and save.`);
     const target = `#/${mod}/${view}`;
@@ -437,6 +438,7 @@
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
+    if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
     if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
@@ -483,7 +485,8 @@
         const miss = !!(f.req && !has); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
         continue;
       }
-      vals[f.k] = el.value.trim(); const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
+      if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; } else vals[f.k] = el.value.trim();
+      const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
     }
     if (bad) { bad.focus(); toast('Please fill the required fields marked *'); return null; }
     return vals;
@@ -536,6 +539,7 @@
       if (!canQuickAdd(f.ref)) return sel;
       return `<div class="refrow">${sel}<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
     }
+    if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
