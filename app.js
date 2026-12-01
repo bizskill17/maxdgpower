@@ -49,7 +49,7 @@
 
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea', wide: true }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'select', o: O.kva }, { k: 'make', l: 'Engine Make', t: 'select', o: O.make }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'engineers' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes', wide: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'select', o: O.kva }, { k: 'make', l: 'Engine Make', t: 'select', o: O.make }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'engineers' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'status'] },
 
     serviceJobs: { one: 'Service Job Card', prefix: 'SJC', label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -561,11 +561,12 @@
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     closeDrawer(); cur = data;
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
-    wrap.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">
+    const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
+    wrap.innerHTML = `<div class="drawer ${size}" role="dialog" aria-modal="true" aria-labelledby="dh">
       <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${rec && rec.no ? `<div class="fld"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div><div class="fld"></div>` : ''}
+        ${rec && rec.no ? `<div class="fld wide"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="max-width:260px;background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div>` : ''}
         ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
       <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
