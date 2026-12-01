@@ -211,7 +211,7 @@
     masters: { name: 'Masters', color: '#DB2777', ink: '#BE185D', tint: '#FCE7F3', main: null,
       menu: [
         { id: 'dashboard', label: 'All Masters', view: 'masters' },
-        { id: 'branches', label: 'Company & Branches', entity: 'branches' },
+        { id: 'branches', label: 'Branch', entity: 'branches' },
         { id: 'warehouses', label: 'Warehouses', entity: 'warehouses' },
         { id: 'users', label: 'Users & Roles', entity: 'users' },
         { id: 'customers', label: 'Customer', entity: 'customers' },
