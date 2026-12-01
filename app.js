@@ -136,7 +136,7 @@
     branches: { one: 'Branch', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Branch name', t: 'text', req: true }, { k: 'code', l: 'Code (for numbering)', t: 'text', req: true, hint: 'e.g. DEL' }, { k: 'gstin', l: 'GSTIN', t: 'text' }, { k: 'state', l: 'State', t: 'select', o: O.state }, { k: 'city', l: 'City', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }], cols: ['name', 'code', 'gstin', 'state', 'city'] },
     warehouses: { one: 'Warehouse', prefix: null, label: (r) => r.name, statusKey: 'type', fields: [{ k: 'name', l: 'Warehouse name', t: 'text', req: true }, F.branch, { k: 'type', l: 'Type', t: 'select', o: ['Main Store', 'Service Van', 'Site Store'] }], cols: ['name', 'branch', 'type'] },
     users: { one: 'User', prefix: null, label: (r) => r.name, statusKey: 'role', fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'role', l: 'Role', t: 'select', o: O.roles }, F.branch], cols: ['name', 'role', 'branch', 'mobile'] },
-    customers: { one: 'Customer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Customer name', t: 'text', req: true }, { k: 'gstin', l: 'GSTIN', t: 'text' }, { k: 'contact', l: 'Contact person', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'state', l: 'State', t: 'select', o: O.state }, { k: 'city', l: 'City', t: 'text' }, { k: 'terms', l: 'Payment terms', t: 'ref', ref: 'lists', filterRef: (r) => r.listType === 'Payment Term' }, { k: 'address', l: 'Address / sites', t: 'textarea', wide: true }], cols: ['name', 'contact', 'phone', 'city', 'gstin'] },
+    customers: { one: 'Customer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Client Name', t: 'text', req: true }, { k: 'address', l: 'Client Address', t: 'textarea', req: true, wide: true }, { k: 'contact', l: 'Contact Person', t: 'text', req: true }, { k: 'phone', l: 'Mobile No.', t: 'tel', req: true }, { k: 'email', l: 'Email Id', t: 'email' }, { k: 'gstin', l: 'Client GST', t: 'text' }, { k: 'billingName', l: 'Billing Name', t: 'text' }, { k: 'billingAddress', l: 'Billing Address', t: 'textarea', wide: true }, { k: 'gstCert', l: 'GST Certificate', t: 'file', wide: true, hint: 'PDF or image, up to 1.5 MB' }, { k: 'branch', l: 'Branch', t: 'ref', ref: 'branches', req: true }], cols: ['name', 'contact', 'phone', 'branch', 'gstin', 'gstCert'] },
     engineers: { one: 'Engineer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, F.branch, { k: 'skills', l: 'Skills', t: 'text', hint: 'e.g. Cummins, electrical' }, { k: 'active', l: 'Active', t: 'select', o: ['Yes', 'No'] }], cols: ['name', 'mobile', 'branch', 'skills'] },
     serviceCharges: { one: 'Service Charge', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Charge name', t: 'text', req: true, hint: 'e.g. Visit charge' }, { k: 'sac', l: 'SAC', t: 'text' }, { k: 'rate', l: 'Rate (₹)', t: 'money' }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }], cols: ['name', 'sac', 'rate', 'gstRate'] },
     dgModels: { one: 'DG Model', prefix: null, label: (r) => `${r.make} ${r.model}`, statusKey: 'make', fields: [{ k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text', req: true }, { k: 'kva', l: 'Rating (kVA)', t: 'number' }, { k: 'engine', l: 'Engine model', t: 'text' }], cols: ['make', 'model', 'kva', 'engine'] },
@@ -416,7 +416,7 @@
       <div id="rows"></div></div>`;
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => String(v).toLowerCase().includes(t))));
+      const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => !String(v).startsWith('data:') && String(v).toLowerCase().includes(t))));
       $('#rows').innerHTML = rows.length ? table(ent, cols, rows) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
@@ -426,7 +426,7 @@
     draw();
   }
 
-  const BADGE = { green: ['Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
+  const BADGE = { green: ['Attached', 'Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
   const badge = (v) => { const c = Object.keys(BADGE).find((k) => BADGE[k].includes(v)) || 'gray'; return v ? `<span class="badge b-${c}">${esc(v)}</span>` : ''; };
 
   function cell(ent, k, r) {
@@ -435,6 +435,7 @@
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
+    if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
     if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
     return `<td data-label="${lab}">${esc(v)}</td>`;
@@ -447,6 +448,26 @@
   }
 
   // ---------- form drawer ----------
+  const clearErr = (e) => { const fl = e.target.closest && e.target.closest('.fld'); if (fl) fl.classList.remove('err'); };
+  const MAX_FILE = 1.5 * 1024 * 1024;
+  function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+  async function collect(fields, prefix, existing) {
+    const vals = {}; let bad = null;
+    for (const f of fields) {
+      const el = $('#' + prefix + f.k);
+      if (f.t === 'file') {
+        const file = el.files && el.files[0];
+        if (file && file.size > MAX_FILE) { toast('File is larger than 1.5 MB. Please attach a smaller PDF or photo.'); return null; }
+        if (file) { vals[f.k] = await readFile(file); vals[f.k + 'Name'] = file.name; }
+        const has = file || (existing && existing[f.k]);
+        const miss = !!(f.req && !has); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
+        continue;
+      }
+      vals[f.k] = el.value.trim(); const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
+    }
+    if (bad) { bad.focus(); toast('Please fill the required fields marked *'); return null; }
+    return vals;
+  }
   const TRANSACTIONAL = ['leads', 'serviceJobs', 'rentalJobs', 'amcContracts', 'counterSales', 'quotations'];
   const canQuickAdd = (ent) => !TRANSACTIONAL.includes(ent);
   function refOptionsHtml(f, v) {
@@ -456,7 +477,7 @@
     return `<option value="">${esc(first)}</option>${keep}${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
   }
   function quickAdd(ent, done) {
-    const cfg = E[ent]; const old = $('#qa'); if (old) old.remove();
+    const cfg = E[ent]; const old = $('#qa'); if (old) old.remove(); const keepCur = cur; cur = {};
     const box = document.createElement('div'); box.className = 'overlay qa'; box.id = 'qa';
     const fields = cfg.fields;
     box.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="qah">
@@ -468,15 +489,15 @@
         return `<div class="fld${f.wide ? ' wide' : ''}"><label for="qa_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${ctl}</div>`;
       }).join('')}</form>
       <div class="drawer-f"><span class="sp"></span><button class="btn" type="button" data-qact="close">Cancel</button><button class="btn btn-primary" type="submit" form="qafrm">Add ${esc(cfg.one)}</button></div></div>`;
-    document.body.appendChild(box);
+    cur = keepCur; document.body.appendChild(box);
     const close = () => box.remove();
     box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-qact=close]')) close(); });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    ['input', 'change'].forEach((ev) => box.addEventListener(ev, clearErr));
     const first = box.querySelector('input,select,textarea'); if (first) first.focus();
-    $('#qafrm').addEventListener('submit', (e) => {
-      e.preventDefault(); const vals = {}; let bad = null;
-      fields.forEach((f) => { const el = $('#qa_' + f.k); vals[f.k] = el.value.trim(); const miss = f.req && !vals[f.k]; el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el; });
-      if (bad) { bad.focus(); return toast('Please fill the required fields marked *'); }
+    $('#qafrm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const vals = await collect(fields, 'qa_', null); if (!vals) return;
       const rec = insert(ent, vals); close(); toast(`${cfg.one} added`); done(rec);
     });
   }
@@ -484,6 +505,7 @@
     let recs = all(f.ref); if (f.filterRef) recs = recs.filter(f.filterRef);
     return recs.map((r) => E[f.ref].label(r));
   }
+  let cur = {};
   function input(f, v) {
     const id = 'f_' + f.k; const val = esc(v ?? '');
     if (f.t === 'select') return `<select id="${id}" name="${f.k}">${f.req ? '' : '<option value=""></option>'}${f.o.map((o) => `<option${String(v) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -493,14 +515,15 @@
       if (!canQuickAdd(f.ref)) return sel;
       return `<div class="refrow">${sel}<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
     }
-    const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : 'text';
+    if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
+    const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
   }
   function openForm(ent, id, seed, note) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const data = rec ? { ...rec } : { ...(seed || {}) };
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
-    closeDrawer();
+    closeDrawer(); cur = data;
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     wrap.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">
       <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
@@ -526,11 +549,10 @@
       if (a.dataset.act === 'convert') convertLead(rec);
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
-    $('#frm').addEventListener('submit', (e) => {
+    ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
+    $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const vals = {}; let bad = null;
-      cfg.fields.forEach((f) => { const el = $('#f_' + f.k); vals[f.k] = el.value.trim(); const box = el.closest('.fld'); const miss = f.req && !vals[f.k]; box.classList.toggle('err', miss); if (miss && !bad) bad = el; });
-      if (bad) { bad.focus(); return toast('Please fill the required fields marked *'); }
+      const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
       if (cfg.guard) { const msg = cfg.guard({ ...data, ...vals }); if (msg) return toast(msg); }
       const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
       closeDrawer(); toast(`${cfg.one} ${saved.no || ''} saved`); route();
@@ -549,14 +571,15 @@
     const recs = all(ent).filter((r) => matches(r, filt)); const keys = ['no'].concat(E[ent].fields.map((f) => f.k));
     const head = ['No'].concat(E[ent].fields.map((f) => f.l));
     const line = (arr) => arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
-    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => r[k])))).join('\n');
+    const isFile = (k) => (fieldOf(ent, k) || {}).t === 'file';
+    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : r[k])))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `${E[ent].one.replace(/\W+/g, '-')}${src ? '-' + src : ''}-${today()}.csv`; a.click();
   }
 
   function loadSample() {
     if (all('branches').length && !window.confirm('Some masters already exist. Add the sample masters as well?')) return;
     [['Delhi Branch', 'DEL', 'Delhi', 'New Delhi'], ['Jaipur Branch', 'JPR', 'Rajasthan', 'Jaipur']].forEach(([name, code, state, city]) => insert('branches', { name, code, state, city }, true));
-    [['Sample Customer — Textiles', 'Delhi'], ['Sample Customer — Hospital', 'Jaipur'], ['Sample Customer — Mall', 'Delhi']].forEach(([name, city]) => insert('customers', { name, city }, true));
+    [['Sample Customer — Textiles', 'Delhi Branch'], ['Sample Customer — Hospital', 'Jaipur Branch'], ['Sample Customer — Mall', 'Delhi Branch']].forEach(([name, branch]) => insert('customers', { name, branch, address: '[Client address]', contact: '[Contact person]', phone: '[Mobile no.]' }, true));
     [['Sample Engineer A', 'Delhi Branch'], ['Sample Engineer B', 'Jaipur Branch']].forEach(([name, branch]) => insert('engineers', { name, branch, active: 'Yes' }, true));
     [['FLT-001', 'Fuel filter', 'Filters', '8421'], ['OIL-15W40', 'Engine oil 15W-40', 'Oil & Lubricants', '2710'], ['BAT-12V', 'Battery 12V 150Ah', 'Batteries', '8507']].forEach(([code, name, category, hsn]) => insert('items', { code, name, category, hsn, gstRate: '18', uom: 'Nos', branch: 'Delhi Branch', stock: '10', reorder: '5' }, true));
     [['RDG-01', '62.5'], ['RDG-02', '125'], ['RDG-03', '250']].forEach(([assetCode, kva]) => insert('fleet', { assetCode, kva, make: 'Cummins', branch: 'Delhi Branch', status: 'Available' }, true));
