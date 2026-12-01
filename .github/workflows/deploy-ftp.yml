@@ -30,12 +30,12 @@ jobs:
           set net:max-retries 3
           set net:timeout 30
           set cmd:fail-exit no
-          rm -rf public_html/.git public_html/.github public_html/docs public_html/design public_html/README.md
+          rm -rf public_html .git .github docs design README.md
           set cmd:fail-exit yes
           mirror --reverse --verbose --only-newer \
             --exclude '^\.git' --exclude '^\.github/' \
             --exclude '^docs/' --exclude '^design/' \
             --exclude '^README\.md$' \
-            ./ public_html/
+            ./ ./
           bye
           LFTP
