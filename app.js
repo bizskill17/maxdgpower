@@ -50,7 +50,7 @@
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'engineers' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
-      cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'status'] },
+      cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Service Job Card', prefix: 'SJC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
@@ -147,7 +147,7 @@
     lists: { one: 'List Value', prefix: null, label: (r) => r.value, statusKey: 'listType', fields: [{ k: 'listType', l: 'List', t: 'select', o: ['Price List', 'Payment Term', 'Lead Source'], req: true }, { k: 'value', l: 'Value', t: 'text', req: true }], cols: ['listType', 'value'] },
   };
 
-  const COL_LABEL = { no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status' };
+  const COL_LABEL = { jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status' };
   const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
   const colLabel = (ent, k) => COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
@@ -277,6 +277,10 @@
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
+    if (ent === 'leads' && rec.type === 'Service' && rec.chargeable === 'Yes' && !rec.jobNo) {
+      const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: rec.visitTo ? 'Assigned' : 'Open' }, true);
+      setField('leads', rec.id, 'jobNo', job.no); setField('leads', rec.id, 'status', 'Won');
+    }
     if (ent === 'rentalJobs') {
       if (!before) {
         const unit = byLabel('fleet', rec.dgUnit);
@@ -300,6 +304,9 @@
       const unit = byLabel('fleet', rec.dgUnit);
       if (unit && unit.status !== 'On Rent') setField('fleet', unit.id, 'status', rec.status === 'Done' ? 'Available' : 'Under Maintenance');
     }
+    if (!before && rec.leadNo && ['serviceJobs', 'counterSales', 'rentalJobs', 'amcContracts'].includes(ent)) {
+      const lead = byNoPrefix('leads', rec.leadNo); if (lead && !lead.jobNo) setField('leads', lead.id, 'jobNo', rec.no);
+    }
     if (ent === 'fsr' && !before) {
       const job = byNoPrefix('serviceJobs', rec.jobNo);
       if (job && job.status !== 'Closed') { setField('serviceJobs', job.id, 'status', 'FSR Pending'); toast(`FSR saved · ${job.no} is ready to close`); }
@@ -315,11 +322,14 @@
   }
   function setField(ent, id, k, v) { const list = all(ent); const r = list.find((x) => x.id === id); if (r) { r[k] = v; persist(ent); } }
 
+  function leadSeed(lead) {
+    return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n') };
+  }
   function convertLead(lead) {
     const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
     const [ent, mod, view] = map[lead.type] || map.Service;
     update('leads', lead.id, { status: 'Won' });
-    const seed = { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n') };
+    const seed = leadSeed(lead);
     closeDrawer();
     pending = () => openForm(ent, null, seed, `Converted from ${lead.no}. Fill the remaining details and save.`);
     const target = `#/${mod}/${view}`;
@@ -563,13 +573,13 @@
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}" role="dialog" aria-modal="true" aria-labelledby="dh">
-      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
+      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job Card ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${rec && rec.no ? `<div class="fld wide"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="max-width:260px;background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div>` : ''}
         ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
-      <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
@@ -600,7 +610,9 @@
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
       if (cfg.guard) { const msg = cfg.guard({ ...data, ...vals }); if (msg) return toast(msg); }
       const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
-      closeDrawer(); toast(`${cfg.one} ${saved.no || ''} saved`); route();
+      const fresh = all(ent).find((r) => r.id === saved.id) || saved;
+      const newJob = ent === 'leads' && fresh.jobNo && !(rec && rec.jobNo) && fresh.chargeable === 'Yes';
+      closeDrawer(); toast(newJob ? `Lead ${fresh.no} saved · Job Card ${fresh.jobNo} created automatically` : `${cfg.one} ${saved.no || ''} saved`); route();
     });
   }
   function confirmDel(what) { return window.confirm(`Delete this ${what.toLowerCase()}? This cannot be undone.`); }
