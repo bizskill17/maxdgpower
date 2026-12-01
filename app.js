@@ -136,7 +136,7 @@
     // masters
     branches: { one: 'Branch', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Branch name', t: 'text', req: true, wide: true }], cols: ['name'] },
     warehouses: { one: 'Warehouse', prefix: null, label: (r) => r.name, statusKey: 'type', fields: [{ k: 'name', l: 'Warehouse name', t: 'text', req: true }, F.branch, { k: 'type', l: 'Type', t: 'select', o: ['Main Store', 'Service Van', 'Site Store'] }], cols: ['name', 'branch', 'type'] },
-    users: { one: 'User', prefix: null, label: (r) => r.name, statusKey: 'role', fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'role', l: 'Role', t: 'select', o: O.roles }, F.branch], cols: ['name', 'role', 'branch', 'mobile'] },
+    users: { one: 'User', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Employee Name', t: 'text', req: true }, { k: 'address', l: 'Employee Address', t: 'textarea', wide: true }, { k: 'mobile', l: 'Mobile No.', t: 'tel', req: true }, { k: 'email', l: 'Email Id', t: 'email' }, { k: 'branch', l: 'Branch', t: 'multiref', ref: 'branches', wide: true, hint: 'Tick every branch this employee works in' }], cols: ['name', 'mobile', 'email', 'branch'] },
     customers: { one: 'Customer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Client Name', t: 'text', req: true }, { k: 'address', l: 'Client Address', t: 'textarea', req: true, wide: true }, { k: 'contact', l: 'Contact Person', t: 'text', req: true }, { k: 'phone', l: 'Mobile No.', t: 'tel', req: true }, { k: 'email', l: 'Email Id', t: 'email' }, { k: 'gstin', l: 'Client GST', t: 'text' }, { k: 'billingName', l: 'Billing Name', t: 'text' }, { k: 'billingAddress', l: 'Billing Address', t: 'textarea', wide: true }, { k: 'gstCert', l: 'GST Certificate', t: 'file', wide: true, hint: 'PDF or image, up to 1.5 MB' }, { k: 'branch', l: 'Branch', t: 'ref', ref: 'branches', req: true }], cols: ['name', 'contact', 'phone', 'branch', 'gstin', 'gstCert'] },
     engineers: { one: 'Engineer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, F.branch, { k: 'skills', l: 'Skills', t: 'text', hint: 'e.g. Cummins, electrical' }, { k: 'active', l: 'Active', t: 'select', o: ['Yes', 'No'] }], cols: ['name', 'mobile', 'branch', 'skills'] },
     serviceCharges: { one: 'Service Charge', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Charge name', t: 'text', req: true, hint: 'e.g. Visit charge' }, { k: 'sac', l: 'SAC', t: 'text' }, { k: 'rate', l: 'Rate (₹)', t: 'money' }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }], cols: ['name', 'sac', 'rate', 'gstRate'] },
@@ -438,7 +438,6 @@
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
-    if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
     if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
@@ -485,7 +484,9 @@
         const miss = !!(f.req && !has); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
         continue;
       }
-      if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; } else vals[f.k] = el.value.trim();
+      if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
+      else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
+      else vals[f.k] = el.value.trim();
       const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
     }
     if (bad) { bad.focus(); toast('Please fill the required fields marked *'); return null; }
@@ -525,6 +526,12 @@
       const rec = insert(ent, vals); close(); toast(`${cfg.one} added`); done(rec);
     });
   }
+  const splitMulti = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+  function multiHtml(f, v) {
+    const sel = splitMulti(v); const opts = refOptions(f); sel.forEach((x) => { if (!opts.includes(x)) opts.push(x); });
+    if (!opts.length) return `<span class="hint">No ${esc(plural(E[f.ref].one.toLowerCase()))} yet — tap + to add</span>`;
+    return opts.map((o) => `<label class="mchip"><input type="checkbox" value="${esc(o)}"${sel.includes(o) ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('');
+  }
   function refOptions(f) {
     let recs = all(f.ref); if (f.filterRef) recs = recs.filter(f.filterRef);
     return recs.map((r) => E[f.ref].label(r));
@@ -538,6 +545,10 @@
       const sel = `<select id="${id}" name="${f.k}">${refOptionsHtml(f, v)}</select>`;
       if (!canQuickAdd(f.ref)) return sel;
       return `<div class="refrow">${sel}<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
+    }
+    if (f.t === 'multiref') {
+      const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
+      return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
@@ -566,8 +577,12 @@
       const plus = e.target.closest('[data-qa]');
       if (plus) return quickAdd(plus.dataset.qa, (newRec) => {
         const label = E[plus.dataset.qa].label(newRec);
-        cfg.fields.filter((f) => f.ref === plus.dataset.qa).forEach((f) => { const el = $('#f_' + f.k); const cur = f.k === plus.dataset.for ? label : el.value; el.innerHTML = refOptionsHtml(f, cur); el.value = cur; });
-        const el = $('#f_' + plus.dataset.for); el.closest('.fld').classList.remove('err'); el.focus();
+        cfg.fields.filter((f) => f.ref === plus.dataset.qa && !f.hidden).forEach((f) => {
+          const el = $('#f_' + f.k);
+          if (f.t === 'multiref') { const picked = [...el.querySelectorAll('input:checked')].map((c) => c.value); if (f.k === plus.dataset.for) picked.push(label); el.innerHTML = multiHtml(f, picked.join(', ')); return; }
+          const cur = f.k === plus.dataset.for ? label : el.value; el.innerHTML = refOptionsHtml(f, cur); el.value = cur;
+        });
+        const el = $('#f_' + plus.dataset.for); el.closest('.fld').classList.remove('err'); if (el.tagName === 'SELECT') el.focus();
         if (plus.dataset.qa === 'customers') fillFromCustomer(el.value);
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
