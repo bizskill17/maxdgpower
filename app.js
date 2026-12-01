@@ -47,9 +47,9 @@
   const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, def: def || o[0] });
 
   const E = {
-    leads: { one: 'Lead', prefix: 'LD', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'type', l: 'Lead type', t: 'select', o: O.leadType, req: true }, F.customer, { k: 'contact', l: 'Contact person', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'source', l: 'Source', t: 'select', o: O.source }, F.branch, { k: 'followUp', l: 'Follow-up date', t: 'date' }, { k: 'requirement', l: 'Requirement', t: 'textarea', wide: true }, st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost'])],
-      cols: ['no', 'date', 'type', 'customer', 'phone', 'followUp', 'status'] },
+    leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea', wide: true }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
+      cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'status'] },
 
     serviceJobs: { one: 'Service Job Card', prefix: 'SJC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
@@ -238,11 +238,12 @@
   }
   function persist(ent) { try { localStorage.setItem(KEY + ent, JSON.stringify(cache[ent])); } catch (e) { toast('Could not save in this browser.'); } }
   function nextNo(ent, rec) {
-    const p = E[ent].prefix; if (!p) return '';
-    const br = rec.branch ? (all('branches').find((b) => b.name === rec.branch) || {}).code : '';
+    const cfg = E[ent]; const p = cfg.prefix; if (!p) return '';
     const f = fy(rec.date || rec.startDate);
-    const seq = all(ent).filter((r) => (r.no || '').includes(`/${p}/${f}/`) || (r.no || '').startsWith(`${p}/${f}/`)).length + 1;
-    return `${br ? br.toUpperCase() + '/' : ''}${p}/${f}/${String(seq).padStart(4, '0')}`;
+    const br = rec.branch ? ((all('branches').find((b) => b.name === rec.branch) || {}).code || '') : '';
+    const base = cfg.fmt ? cfg.fmt(f) : `${br ? br.toUpperCase() + '/' : ''}${p}/${f}/`;
+    const max = all(ent).reduce((m, r) => { const n = r.no || ''; return n.startsWith(base) ? Math.max(m, parseInt(n.slice(base.length), 10) || 0) : m; }, 0);
+    return base + String(max + 1).padStart(4, '0');
   }
   function insert(ent, rec, silent) {
     rec.id = uid(); rec.createdAt = new Date().toISOString();
@@ -459,7 +460,7 @@
   // picking a customer fills its contact, phone, branch and site/address from the Customer master
   function fillFromCustomer(name) {
     const c = all('customers').find((r) => r.name === name); if (!c) return;
-    const map = { contact: c.contact, phone: c.phone, branch: c.branch, site: c.address, email: c.email };
+    const map = { contact: c.contact, phone: c.phone, branch: c.branch, site: c.address, address: c.address, email: c.email };
     Object.entries(map).forEach(([k, v]) => {
       const el = $('#f_' + k); if (!el || !v) return;
       if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
@@ -472,6 +473,7 @@
   async function collect(fields, prefix, existing) {
     const vals = {}; let bad = null;
     for (const f of fields) {
+      if (f.hidden) continue;
       const el = $('#' + prefix + f.k);
       if (f.t === 'file') {
         const file = el.files && el.files[0];
@@ -501,7 +503,7 @@
     box.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="qah">
       <div class="drawer-h"><div><h2 id="qah">Add ${esc(cfg.one)}</h2><span class="docno">Saved to Masters and selected in your form</span></div>
       <button class="x" type="button" aria-label="Close" data-qact="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
-      <form class="drawer-b" id="qafrm" novalidate>${fields.map((f) => {
+      <form class="drawer-b" id="qafrm" novalidate>${fields.filter((f) => !f.hidden).map((f) => {
         let ctl = input(f, typeof f.def === 'function' ? f.def() : f.def);
         ctl = ctl.replace(/id="f_/g, 'id="qa_').replace(/<button type="button" class="plus"[\s\S]*?<\/button>/, '');
         return `<div class="fld${f.wide ? ' wide' : ''}"><label for="qa_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${ctl}</div>`;
@@ -548,7 +550,8 @@
       <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${cfg.fields.map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${rec && rec.no ? `<div class="fld"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div><div class="fld"></div>` : ''}
+        ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
       <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
