@@ -138,12 +138,13 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 .overlay.qa .drawer{width:min(640px,100%)}
 
 /* Sub tasks */
+.subs input,.subs select{min-height:38px;border:1px solid #CBD5E1;border-radius:9px;padding:6px 8px;background:#fff;width:100%;font-size:13px;min-width:0}
 .subs{display:flex;flex-direction:column;gap:6px;border:1px solid #E2E8F0;border-radius:10px;padding:8px;background:#F8FAFC}
-.subhead,.subrow{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 38px;gap:6px;align-items:center}
+.subhead,.subrow{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.6fr) 38px;gap:6px;align-items:center}
 .subhead span{font-size:11px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:.04em;padding:0 2px}
 .sublist{display:flex;flex-direction:column;gap:6px}
 .subs .btn{align-self:flex-start}
-@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;padding:8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff}.subrow .s-task{grid-column:1/-1}.subrow .x{justify-self:end}}
+@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;padding:8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff}.subrow .s-task,.subrow .s-rem{grid-column:1/-1}.subrow .x{justify-self:end}}
 
 /* Toast */
 .toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
