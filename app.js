@@ -52,8 +52,8 @@
       fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'engineers' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
-    serviceJobs: { one: 'Service Job Card', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, { k: 'subtasks', l: 'Sub Tasks', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
+    serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
       cols: ['no', 'date', 'customer', 'jobType', 'engineer', 'subtasks', 'status'],
       invoiceOn: { status: 'Closed', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
       guard: (r) => (r.status === 'Closed' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before closing it (Service → FSR Reports).' : '' },
@@ -63,7 +63,7 @@
       cols: ['no', 'date', 'type', 'jobNo', 'customer', 'status'] },
 
     fsr: { one: 'Field Service Report', prefix: 'FSR', label: (r) => `${r.no} — ${r.jobNo || ''}`,
-      fields: [F.date, { k: 'jobNo', l: 'Service job card', t: 'ref', ref: 'serviceJobs', req: true }, F.engineer, { k: 'checkIn', l: 'Check-in time', t: 'text', hint: 'e.g. 10:30' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'voltage', l: 'Voltage (V)', t: 'text' }, { k: 'frequency', l: 'Frequency (Hz)', t: 'text' }, { k: 'load', l: 'Load / current (A)', t: 'text' }, { k: 'battery', l: 'Battery voltage', t: 'text' }, { k: 'oilPressure', l: 'Oil pressure', t: 'text' }, { k: 'coolant', l: 'Coolant temp (°C)', t: 'text' }, { k: 'partsUsed', l: 'Parts consumed', t: 'textarea', wide: true }, { k: 'workDone', l: 'Work done', t: 'textarea', wide: true, req: true }, { k: 'recommendation', l: 'Recommendations', t: 'textarea', wide: true }, { k: 'nextService', l: 'Next service due', t: 'date' }, { k: 'customerName', l: 'Customer sign-off name', t: 'text', req: true }, st(['Submitted', 'Approved'])],
+      fields: [F.date, { k: 'jobNo', l: 'Job', t: 'ref', ref: 'serviceJobs', req: true }, F.engineer, { k: 'checkIn', l: 'Check-in time', t: 'text', hint: 'e.g. 10:30' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'voltage', l: 'Voltage (V)', t: 'text' }, { k: 'frequency', l: 'Frequency (Hz)', t: 'text' }, { k: 'load', l: 'Load / current (A)', t: 'text' }, { k: 'battery', l: 'Battery voltage', t: 'text' }, { k: 'oilPressure', l: 'Oil pressure', t: 'text' }, { k: 'coolant', l: 'Coolant temp (°C)', t: 'text' }, { k: 'partsUsed', l: 'Parts consumed', t: 'textarea', wide: true }, { k: 'workDone', l: 'Work done', t: 'textarea', wide: true, req: true }, { k: 'recommendation', l: 'Recommendations', t: 'textarea', wide: true }, { k: 'nextService', l: 'Next service due', t: 'date' }, { k: 'customerName', l: 'Customer sign-off name', t: 'text', req: true }, st(['Submitted', 'Approved'])],
       cols: ['no', 'date', 'jobNo', 'engineer', 'customerName', 'status'] },
 
     invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -154,12 +154,12 @@
 
   // ---------- modules & menus ----------
   const M = {
-    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job Card (auto no.)', 'Assign Engineer', 'Charge / Parts lines', 'Delivery Challan', 'FSR', 'Close Job', 'Invoice to Accounts'],
+    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Job Items', 'Charge / Parts lines', 'Delivery Challan', 'FSR', 'Close Job', 'Invoice to Accounts'],
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
-        { id: 'jobs', label: 'Job Cards', entity: 'serviceJobs' },
-        { id: 'subtasks', label: 'Sub Tasks', view: 'subtasks' },
+        { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
+        { id: 'subtasks', label: 'Job Items', view: 'subtasks' },
         { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['visitDate', 'engineer', 'no', 'customer', 'jobType', 'status'], sort: 'visitDate', filter: { status: ['Open', 'Assigned', 'In Progress'] } },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
         { id: 'fsr', label: 'FSR Reports', entity: 'fsr' },
@@ -421,14 +421,14 @@
       <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add engineers in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <input class="s-done" type="date" value="${esc(t.completed || '')}" aria-label="Complete date">
       <input class="s-rem" placeholder="Remarks" value="${esc(t.remarks || '')}" aria-label="Remarks">
-      <button type="button" class="x" data-sub="del" aria-label="Remove sub task"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
+      <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
   function viewSubtasks(main, q) {
     const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, n: i + 1, job: j })));
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
     let active = q.get('status') || ''; let who = ''; let term = '';
-    main.innerHTML = `<div class="page-head"><div><h1>Sub Tasks</h1><p class="sub">Every sub task across all job cards, with its own assignee. A sub task is Completed once its Complete Date is filled. Tap one to open its job card.</p></div></div>
-      <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search sub tasks…" id="q" aria-label="Search sub tasks">
+    main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1><p class="sub">Every job item across all jobs, with its own assignee. An item is Completed once its Complete Date is filled. Tap one to open its job.</p></div></div>
+      <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search job items…" id="q" aria-label="Search job items">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
       <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div></div><div id="rows"></div></div>`;
     const draw = () => {
@@ -436,7 +436,7 @@
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
       $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Status</th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Status">${badge(subStatus(r))}</td></tr>`).join('')}</tbody></table></div>`
-        : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No sub tasks yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job card and use “+ Add sub task”.'}</p></div>`;
+        : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
@@ -598,7 +598,7 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div><button type="button" class="btn btn-sm" data-sub="add">+ Add sub task</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
@@ -612,7 +612,7 @@
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}" role="dialog" aria-modal="true" aria-labelledby="dh">
-      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job Card ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
+      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${rec && rec.no ? `<div class="fld wide"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="max-width:260px;background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div>` : ''}
@@ -653,7 +653,7 @@
       const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
       const fresh = all(ent).find((r) => r.id === saved.id) || saved;
       const newJob = ent === 'leads' && fresh.jobNo && !(rec && rec.jobNo) && fresh.chargeable === 'Yes';
-      closeDrawer(); toast(newJob ? `Lead ${fresh.no} saved · Job Card ${fresh.jobNo} created automatically` : `${cfg.one} ${saved.no || ''} saved`); route();
+      closeDrawer(); toast(newJob ? `Lead ${fresh.no} saved · Job ${fresh.jobNo} created automatically` : `${cfg.one} ${saved.no || ''} saved`); route();
     });
   }
   function confirmDel(what) { return window.confirm(`Delete this ${what.toLowerCase()}? This cannot be undone.`); }
