@@ -214,7 +214,7 @@
         { id: 'branches', label: 'Company & Branches', entity: 'branches' },
         { id: 'warehouses', label: 'Warehouses', entity: 'warehouses' },
         { id: 'users', label: 'Users & Roles', entity: 'users' },
-        { id: 'customers', label: 'Customers & Sites', entity: 'customers' },
+        { id: 'customers', label: 'Customer', entity: 'customers' },
         { id: 'engineers', label: 'Engineers', entity: 'engineers' },
         { id: 'items', label: 'Items / Parts', entity: 'items' },
         { id: 'charges', label: 'Service Charges', entity: 'serviceCharges' },
