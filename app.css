@@ -137,6 +137,14 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 .overlay.qa{z-index:70}
 .overlay.qa .drawer{width:min(640px,100%)}
 
+/* Sub tasks */
+.subs{display:flex;flex-direction:column;gap:6px;border:1px solid #E2E8F0;border-radius:10px;padding:8px;background:#F8FAFC}
+.subhead,.subrow{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 38px;gap:6px;align-items:center}
+.subhead span{font-size:11px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:.04em;padding:0 2px}
+.sublist{display:flex;flex-direction:column;gap:6px}
+.subs .btn{align-self:flex-start}
+@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;padding:8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff}.subrow .s-task{grid-column:1/-1}.subrow .x{justify-self:end}}
+
 /* Toast */
 .toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
 .toast{background:#0F172A;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 24px rgba(15,23,42,.3);animation:up .2s ease}

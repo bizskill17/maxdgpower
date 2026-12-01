@@ -53,8 +53,8 @@
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Service Job Card', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
-      cols: ['no', 'date', 'customer', 'jobType', 'engineer', 'visitDate', 'status'],
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, { k: 'subtasks', l: 'Sub Tasks', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
+      cols: ['no', 'date', 'customer', 'jobType', 'engineer', 'subtasks', 'status'],
       invoiceOn: { status: 'Closed', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
       guard: (r) => (r.status === 'Closed' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before closing it (Service → FSR Reports).' : '' },
 
@@ -159,6 +159,7 @@
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
         { id: 'jobs', label: 'Job Cards', entity: 'serviceJobs' },
+        { id: 'subtasks', label: 'Sub Tasks', view: 'subtasks' },
         { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['visitDate', 'engineer', 'no', 'customer', 'jobType', 'status'], sort: 'visitDate', filter: { status: ['Open', 'Assigned', 'In Progress'] } },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
         { id: 'fsr', label: 'FSR Reports', entity: 'fsr' },
@@ -323,7 +324,7 @@
   function setField(ent, id, k, v) { const list = all(ent); const r = list.find((x) => x.id === id); if (r) { r[k] = v; persist(ent); } }
 
   function leadSeed(lead) {
-    return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n') };
+    return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n'), subtasks: JSON.stringify([{ task: 'Site visit / inspection', assignee: lead.visitTo || '', due: '', status: 'Pending' }]) };
   }
   function convertLead(lead) {
     const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
@@ -370,6 +371,7 @@
     if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
+    else if (item.view === 'subtasks') viewSubtasks(main, q);
     else viewList(main, mod, item, q);
     if (item.autoNew || q.get('new') === '1') setTimeout(() => openForm(item.entity, null, { ...(item.filterDefaults || defaultsFrom(item.filter)) }), 30);
     if (q.get('id')) setTimeout(() => openForm(item.entity, q.get('id')), 30);
@@ -408,6 +410,38 @@
       <div class="card"><div class="tbl-wrap"><table class="cards rep"><thead><tr><th>Register</th><th>Records</th><th>By status</th><th>Value</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
   }
 
+  const SUB_ST = ['Pending', 'In Progress', 'Done'];
+  const parseSubs = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  function subRow(t) {
+    const eng = refOptions({ ref: 'engineers' }); if (t.assignee && !eng.includes(t.assignee)) eng.push(t.assignee);
+    return `<div class="subrow">
+      <input class="s-task" placeholder="Sub task, e.g. Replace AVR" value="${esc(t.task || '')}" aria-label="Sub task">
+      <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add engineers in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
+      <input class="s-due" type="date" value="${esc(t.due || '')}" aria-label="Due date">
+      <select class="s-st" aria-label="Status">${SUB_ST.map((o) => `<option${o === (t.status || 'Pending') ? ' selected' : ''}>${o}</option>`).join('')}</select>
+      <button type="button" class="x" data-sub="del" aria-label="Remove sub task"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
+  }
+  function viewSubtasks(main, q) {
+    const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, n: i + 1, job: j })));
+    const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
+    let active = q.get('status') || ''; let who = ''; let term = '';
+    main.innerHTML = `<div class="page-head"><div><h1>Sub Tasks</h1><p class="sub">Every sub task across all job cards, with its own assignee. Tap one to open its job card.</p></div></div>
+      <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search sub tasks…" id="q" aria-label="Search sub tasks">
+      <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
+      <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => (r.status || 'Pending') === s).length}</b></button>`).join('')}</div></div><div id="rows"></div></div>`;
+    const draw = () => {
+      const t = term.toLowerCase();
+      const list = rows.filter((r) => (!active || (r.status || 'Pending') === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.job.no, r.job.customer].join(' ').toLowerCase().includes(t)))
+        .sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
+      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Sub task</th><th>Assignee</th><th>Due</th><th>Status</th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Sub task">${esc(r.task)}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Due">${esc(fmtDate(r.due))}</td><td data-label="Status">${badge(r.status || 'Pending')}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No sub tasks yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job card and use “+ Add sub task”.'}</p></div>`;
+      main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    };
+    $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
+    $('#who').addEventListener('change', (e) => { who = e.target.value; draw(); });
+    main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; draw(); }));
+    draw();
+  }
   function viewMasters() {
     const items = M.masters.menu.filter((x) => x.entity);
     return `<div class="page-head"><div><h1>Masters</h1><p class="sub">Setup data used across Service, Trading, Rental and AMC.</p></div></div>
@@ -448,6 +482,7 @@
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
+    if (f.t === 'subtasks') { const l = parseSubs(v); return `<td data-label="${lab}">${l.length ? `${l.filter((t) => t.status === 'Done').length}/${l.length} done` : '—'}</td>`; }
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
     if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
@@ -495,6 +530,7 @@
         continue;
       }
       if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
+      else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assignee: r.querySelector('.s-who').value, due: r.querySelector('.s-due').value, status: r.querySelector('.s-st').value })).filter((t) => t.task || t.assignee));
       else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
       else vals[f.k] = el.value.trim();
       const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
@@ -560,6 +596,7 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subhead"><span>Sub task</span><span>Assignee</span><span>Due</span><span>Status</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div><button type="button" class="btn btn-sm" data-sub="add">+ Add sub task</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
@@ -585,6 +622,8 @@
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) return closeDrawer();
+      const sub = e.target.closest('[data-sub]');
+      if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else sub.closest('.subrow').remove(); return; }
       const plus = e.target.closest('[data-qa]');
       if (plus) return quickAdd(plus.dataset.qa, (newRec) => {
         const label = E[plus.dataset.qa].label(newRec);
@@ -629,7 +668,7 @@
     const head = ['No'].concat(E[ent].fields.map((f) => f.l));
     const line = (arr) => arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
     const isFile = (k) => (fieldOf(ent, k) || {}).t === 'file';
-    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : r[k])))).join('\n');
+    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : (fieldOf(ent, k) || {}).t === 'subtasks' ? parseSubs(r[k]).map((t) => `${t.task} [${t.assignee || '-'}] ${t.status}`).join('; ') : r[k])))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `${E[ent].one.replace(/\W+/g, '-')}${src ? '-' + src : ''}-${today()}.csv`; a.click();
   }
 
