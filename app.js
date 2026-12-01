@@ -644,6 +644,28 @@
   });
   document.addEventListener('keydown', (e) => { const row = e.target.closest && e.target.closest('tr[data-open]'); if (row && e.key === 'Enter') openForm(row.dataset.open, row.dataset.id); });
 
+  // one-time renumbering of records saved before the new formats (LD → 26-27/LN…, SJC → 26-27/JN…)
+  function migrateNumbers() {
+    const plan = [['leads', /(^|\/)LD\//], ['serviceJobs', /(^|\/)SJC\//]];
+    const map = {};
+    plan.forEach(([ent, re]) => {
+      const old = all(ent).filter((r) => re.test(r.no || '')).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+      old.forEach((r) => { const was = r.no; r.no = ''; r.no = nextNo(ent, r); map[was] = r.no; });
+      if (old.length) persist(ent);
+    });
+    const olds = Object.keys(map); if (!olds.length) return;
+    Object.keys(E).forEach((ent) => {
+      let touched = false;
+      all(ent).forEach((r) => Object.keys(r).forEach((k) => {
+        const v = r[k]; if (typeof v !== 'string' || v.startsWith('data:')) return;
+        olds.forEach((o) => { if (v === o || v.startsWith(o + ' ') || v.includes(o)) { r[k] = r[k].split(o).join(map[o]); touched = true; } });
+      }));
+      if (touched) persist(ent);
+    });
+    toast(`Updated ${olds.length} old number${olds.length > 1 ? 's' : ''} to the new format`);
+  }
+  try { migrateNumbers(); } catch (e) { /* keep app usable */ }
+
   let pending = null;
   function route() {
     const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [mod, view] = path.split('/');
