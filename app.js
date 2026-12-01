@@ -1,0 +1,548 @@
+/* Max DG Power — DG Set ERP (browser prototype; data is saved in this browser's localStorage) */
+(function () {
+  'use strict';
+
+  // ---------- helpers ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const inr = (n) => (n === '' || n == null || isNaN(n)) ? '' : '₹ ' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const fmtDate = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${dd}-${m}-${y}`; };
+  const fy = (d) => { const dt = d ? new Date(d) : new Date(); let y = dt.getFullYear(); if (dt.getMonth() < 3) y -= 1; return `${String(y).slice(2)}-${String(y + 1).slice(2)}`; };
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+  const ICON = {
+    service: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    trading: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+    rental: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+    amc: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><polyline points="9 16 11 18 15 14"/>',
+    quotations: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+    masters: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>',
+  };
+  const svg = (k, size = 24, stroke = '#fff') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+  // ---------- option lists ----------
+  const O = {
+    leadType: ['Service', 'Trading', 'Rental', 'AMC'],
+    source: ['Call', 'Walk-in', 'WhatsApp', 'Website', 'Reference', 'Existing Customer'],
+    jobType: ['Breakdown', 'Preventive Maintenance', 'AMC Visit', 'Warranty', 'Installation & Commissioning', 'Overhauling', 'Inspection'],
+    make: ['Cummins', 'Kirloskar', 'Mahindra', 'Escorts', 'Ashok Leyland', 'Perkins', 'Other'],
+    gst: ['18', '28', '12', '5', '0'],
+    uom: ['Nos', 'Ltr', 'Set', 'Kg', 'Mtr'],
+    category: ['Filters', 'Oil & Lubricants', 'Spares', 'Batteries', 'AVR & Controllers', 'Others'],
+    roles: ['Super Admin', 'Branch Manager', 'Sales / CRM', 'Service Coordinator', 'Engineer', 'Store Keeper', 'Rental Coordinator', 'Accounts'],
+    state: ['Andhra Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Other'],
+  };
+
+  // ---------- entities ----------
+  // field: k key, l label, t type (text|number|money|date|select|ref|textarea), o options, ref entity, req, def, wide, hint
+  const F = {
+    date: { k: 'date', l: 'Date', t: 'date', def: today },
+    branch: { k: 'branch', l: 'Branch', t: 'ref', ref: 'branches' },
+    customer: { k: 'customer', l: 'Customer', t: 'ref', ref: 'customers', req: true },
+    leadNo: { k: 'leadNo', l: 'Lead No', t: 'ref', ref: 'leads' },
+    engineer: { k: 'engineer', l: 'Engineer', t: 'ref', ref: 'engineers' },
+    remarks: { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
+  };
+  const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, def: def || o[0] });
+
+  const E = {
+    leads: { one: 'Lead', prefix: 'LD', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, { k: 'type', l: 'Lead type', t: 'select', o: O.leadType, req: true }, F.customer, { k: 'contact', l: 'Contact person', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'source', l: 'Source', t: 'select', o: O.source }, F.branch, { k: 'followUp', l: 'Follow-up date', t: 'date' }, { k: 'requirement', l: 'Requirement', t: 'textarea', wide: true }, st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost'])],
+      cols: ['no', 'date', 'type', 'customer', 'phone', 'followUp', 'status'] },
+
+    serviceJobs: { one: 'Service Job Card', prefix: 'SJC', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
+      cols: ['no', 'date', 'customer', 'jobType', 'engineer', 'visitDate', 'status'],
+      invoiceOn: { status: 'Closed', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
+      guard: (r) => (r.status === 'Closed' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before closing it (Service → FSR Reports).' : '' },
+
+    challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], req: true }, { k: 'jobNo', l: 'Job card no', t: 'text' }, F.customer, { k: 'items', l: 'Items / DG set', t: 'textarea', wide: true }, { k: 'vehicle', l: 'Vehicle no', t: 'text' }, { k: 'ewb', l: 'E-way bill no', t: 'text' }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'] }, st(['Draft', 'Dispatched', 'Delivered', 'Returned'])],
+      cols: ['no', 'date', 'type', 'jobNo', 'customer', 'status'] },
+
+    fsr: { one: 'Field Service Report', prefix: 'FSR', label: (r) => `${r.no} — ${r.jobNo || ''}`,
+      fields: [F.date, { k: 'jobNo', l: 'Service job card', t: 'ref', ref: 'serviceJobs', req: true }, F.engineer, { k: 'checkIn', l: 'Check-in time', t: 'text', hint: 'e.g. 10:30' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'voltage', l: 'Voltage (V)', t: 'text' }, { k: 'frequency', l: 'Frequency (Hz)', t: 'text' }, { k: 'load', l: 'Load / current (A)', t: 'text' }, { k: 'battery', l: 'Battery voltage', t: 'text' }, { k: 'oilPressure', l: 'Oil pressure', t: 'text' }, { k: 'coolant', l: 'Coolant temp (°C)', t: 'text' }, { k: 'partsUsed', l: 'Parts consumed', t: 'textarea', wide: true }, { k: 'workDone', l: 'Work done', t: 'textarea', wide: true, req: true }, { k: 'recommendation', l: 'Recommendations', t: 'textarea', wide: true }, { k: 'nextService', l: 'Next service due', t: 'date' }, { k: 'customerName', l: 'Customer sign-off name', t: 'text', req: true }, st(['Submitted', 'Approved'])],
+      cols: ['no', 'date', 'jobNo', 'engineer', 'customerName', 'status'] },
+
+    invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Trading', 'Rental', 'AMC'], req: true }, { k: 'jobNo', l: 'Job / contract no', t: 'text' }, F.customer, F.branch, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state }, F.remarks, st(['Draft', 'Final', 'Paid'])],
+      cols: ['no', 'date', 'source', 'customer', 'taxable', 'total', 'status'] },
+
+    customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
+      fields: [F.customer, { k: 'site', l: 'Site', t: 'text' }, { k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text' }, { k: 'kva', l: 'Rating (kVA)', t: 'number', req: true }, { k: 'engineSerial', l: 'Engine serial no', t: 'text', req: true }, { k: 'altSerial', l: 'Alternator serial no', t: 'text' }, { k: 'installDate', l: 'Installation date', t: 'date' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'warranty', l: 'Coverage', t: 'select', o: ['In Warranty', 'Under AMC', 'Out of Warranty'], def: 'Out of Warranty' }],
+      cols: ['no', 'customer', 'make', 'kva', 'engineSerial', 'warranty'] },
+
+    counterSales: { one: 'Counter Sale', prefix: 'CS', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'items', l: 'Parts line items', t: 'textarea', wide: true, hint: 'Add all parts before dispatch' }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money' }, st(['Open', 'Items Added', 'Dispatched', 'Closed'])],
+      cols: ['no', 'date', 'customer', 'amount', 'status'],
+      invoiceOn: { status: 'Closed', source: 'Trading', amount: (r) => +r.amount || 0 },
+      challanOn: { status: 'Dispatched', type: 'Trading' } },
+
+    items: { one: 'Item / Part', prefix: null, label: (r) => `${r.code || ''} — ${r.name || ''}`, statusKey: 'category',
+      fields: [{ k: 'code', l: 'Item code', t: 'text', req: true }, { k: 'name', l: 'Item name', t: 'text', req: true }, { k: 'category', l: 'Category', t: 'select', o: O.category }, { k: 'hsn', l: 'HSN', t: 'text' }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom }, { k: 'price', l: 'Sale price (₹)', t: 'money' }, F.branch, { k: 'stock', l: 'Stock on hand', t: 'number', def: '0' }, { k: 'reorder', l: 'Reorder level', t: 'number', def: '0' }],
+      cols: ['code', 'name', 'category', 'branch', 'stock', 'stockFlag', 'price'] },
+
+    purchaseOrders: { one: 'Purchase Order', prefix: 'PO', label: (r) => `${r.no} — ${r.vendor || ''}`,
+      fields: [F.date, { k: 'vendor', l: 'Vendor', t: 'ref', ref: 'vendors', req: true }, F.branch, { k: 'items', l: 'Items', t: 'textarea', wide: true }, { k: 'amount', l: 'Amount (₹)', t: 'money' }, { k: 'grnNo', l: 'GRN / bill no', t: 'text', hint: 'Fill when material is received' }, st(['Draft', 'Ordered', 'Received (GRN)'])],
+      cols: ['no', 'date', 'vendor', 'branch', 'amount', 'status'] },
+
+    stockTransfers: { one: 'Stock Transfer', prefix: 'ST', label: (r) => r.no,
+      fields: [F.date, { k: 'fromBranch', l: 'From branch', t: 'ref', ref: 'branches', req: true }, { k: 'toBranch', l: 'To branch', t: 'ref', ref: 'branches', req: true }, { k: 'item', l: 'Item', t: 'ref', ref: 'items', req: true }, { k: 'qty', l: 'Quantity', t: 'number', req: true }, st(['In Transit', 'Received'])],
+      cols: ['no', 'date', 'fromBranch', 'toBranch', 'item', 'qty', 'status'] },
+
+    stockAdjust: { one: 'Stock Adjustment', prefix: 'SA', label: (r) => r.no,
+      fields: [F.date, { k: 'item', l: 'Item', t: 'ref', ref: 'items', req: true }, { k: 'qty', l: 'Quantity (+ / −)', t: 'number', req: true, hint: 'Use a minus sign to reduce stock' }, { k: 'reason', l: 'Reason', t: 'select', o: ['Count correction', 'Damage', 'Expired', 'Other'] }, F.remarks, st(['Pending Approval', 'Approved', 'Rejected'])],
+      cols: ['no', 'date', 'item', 'qty', 'reason', 'status'] },
+
+    rentalJobs: { one: 'Rental Job Card', prefix: 'RJC', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site address', t: 'text', req: true }, { k: 'dgUnit', l: 'Rental DG set', t: 'ref', ref: 'fleet', req: true, filterRef: (r) => r.status === 'Available' }, { k: 'rent', l: 'Rent amount (₹)', t: 'money', req: true }, { k: 'cycle', l: 'Billing cycle', t: 'select', o: ['Monthly', 'Daily', 'Hourly'] }, { k: 'startDate', l: 'Start date', t: 'date', def: today }, { k: 'expectedReturn', l: 'Expected return', t: 'date' }, { k: 'deposit', l: 'Security deposit (₹)', t: 'money' }, { k: 'transport', l: 'Transport charges (₹)', t: 'money' }, { k: 'openingHours', l: 'Opening hour meter', t: 'number' }, { k: 'fuel', l: 'Fuel by', t: 'select', o: ['Customer', 'Company'] }, F.remarks, st(['On Rent', 'Return Due', 'Returned', 'Closed'])],
+      cols: ['no', 'date', 'customer', 'dgUnit', 'rent', 'cycle', 'status'] },
+
+    fleet: { one: 'Rental DG Unit', prefix: null, label: (r) => `${r.assetCode || ''} · ${r.kva || ''} kVA`,
+      fields: [{ k: 'assetCode', l: 'Asset code', t: 'text', req: true }, { k: 'make', l: 'Make', t: 'select', o: O.make }, { k: 'model', l: 'Model', t: 'text' }, { k: 'kva', l: 'Rating (kVA)', t: 'number', req: true }, { k: 'engineSerial', l: 'Engine serial no', t: 'text' }, F.branch, { k: 'hourMeter', l: 'Hour meter', t: 'number' }, { k: 'location', l: 'Current location', t: 'text' }, st(['Available', 'On Rent', 'Under Maintenance'])],
+      cols: ['assetCode', 'make', 'kva', 'branch', 'location', 'hourMeter', 'status'] },
+
+    returns: { one: 'DG Return', prefix: 'RET', label: (r) => r.no,
+      fields: [F.date, { k: 'rentalJob', l: 'Rental job card', t: 'ref', ref: 'rentalJobs', req: true, filterRef: (r) => r.status === 'On Rent' || r.status === 'Return Due' }, { k: 'closingHours', l: 'Closing hour meter', t: 'number' }, { k: 'condition', l: 'Condition', t: 'select', o: ['Good', 'Minor Damage', 'Major Damage'] }, { k: 'fuelLevel', l: 'Fuel level', t: 'text' }, { k: 'damage', l: 'Damage / shortage charges (₹)', t: 'money' }, F.remarks, st(['Inspected', 'Settled'])],
+      cols: ['no', 'date', 'rentalJob', 'condition', 'damage', 'status'] },
+
+    rentalBilling: { one: 'Rental Bill', prefix: 'RB', label: (r) => r.no,
+      fields: [{ k: 'rentalJob', l: 'Rental job card', t: 'ref', ref: 'rentalJobs', req: true }, { k: 'from', l: 'Period from', t: 'date', req: true }, { k: 'to', l: 'Period to', t: 'date', req: true }, { k: 'amount', l: 'Amount (₹)', t: 'money', req: true }, st(['Due', 'Invoiced'])],
+      cols: ['no', 'rentalJob', 'from', 'to', 'amount', 'status'],
+      invoiceOn: { status: 'Invoiced', source: 'Rental', amount: (r) => +r.amount || 0, job: (r) => r.rentalJob } },
+
+    fleetMaint: { one: 'Fleet Maintenance', prefix: 'FM', label: (r) => r.no,
+      fields: [F.date, { k: 'dgUnit', l: 'Rental DG set', t: 'ref', ref: 'fleet', req: true }, { k: 'work', l: 'Work', t: 'textarea', wide: true, req: true }, F.engineer, { k: 'cost', l: 'Cost (₹)', t: 'money' }, st(['Scheduled', 'In Progress', 'Done'])],
+      cols: ['no', 'date', 'dgUnit', 'engineer', 'cost', 'status'] },
+
+    amcContracts: { one: 'AMC Contract', prefix: 'AMC', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.leadNo, F.customer, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'startDate', l: 'Start date', t: 'date', req: true, def: today }, { k: 'endDate', l: 'End date', t: 'date', req: true }, { k: 'visits', l: 'PM visits in period', t: 'number', def: '4' }, { k: 'value', l: 'Contract value (₹)', t: 'money' }, { k: 'type', l: 'AMC type', t: 'select', o: ['Comprehensive', 'Non-comprehensive (labour only)'] }, st(['Active', 'Expiring', 'Expired'])],
+      cols: ['no', 'customer', 'startDate', 'endDate', 'visits', 'value', 'status'] },
+
+    pmVisits: { one: 'PM Visit', prefix: 'PM', label: (r) => r.no,
+      fields: [{ k: 'contract', l: 'AMC contract', t: 'ref', ref: 'amcContracts', req: true }, F.customer, { k: 'dueDate', l: 'Due date', t: 'date', req: true }, F.engineer, { k: 'jobNo', l: 'Service job card', t: 'text' }, st(['Scheduled', 'Due', 'Overdue', 'Done'])],
+      cols: ['no', 'contract', 'customer', 'dueDate', 'engineer', 'status'] },
+
+    quotations: { one: 'Quotation', prefix: 'QT', label: (r) => `${r.no} — ${r.customer || ''}`,
+      fields: [F.date, { k: 'type', l: 'Quotation for', t: 'select', o: O.leadType, req: true }, F.leadNo, F.customer, F.branch, { k: 'items', l: 'Items / scope', t: 'textarea', wide: true }, { k: 'amount', l: 'Amount (₹)', t: 'money' }, { k: 'validTill', l: 'Valid till', t: 'date' }, { k: 'followUp', l: 'Next follow-up', t: 'date' }, st(['Draft', 'Sent', 'Follow-up', 'Won', 'Lost'])],
+      cols: ['no', 'date', 'type', 'customer', 'amount', 'validTill', 'status'] },
+
+    templates: { one: 'Template', prefix: null, label: (r) => r.name, statusKey: 'type',
+      fields: [{ k: 'name', l: 'Template name', t: 'text', req: true }, { k: 'type', l: 'Used for', t: 'select', o: ['Quotation', 'Invoice', 'Delivery Challan', 'FSR', 'WhatsApp message'] }, { k: 'body', l: 'Text / terms', t: 'textarea', wide: true }],
+      cols: ['name', 'type'] },
+
+    // masters
+    branches: { one: 'Branch', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Branch name', t: 'text', req: true }, { k: 'code', l: 'Code (for numbering)', t: 'text', req: true, hint: 'e.g. DEL' }, { k: 'gstin', l: 'GSTIN', t: 'text' }, { k: 'state', l: 'State', t: 'select', o: O.state }, { k: 'city', l: 'City', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }], cols: ['name', 'code', 'gstin', 'state', 'city'] },
+    warehouses: { one: 'Warehouse', prefix: null, label: (r) => r.name, statusKey: 'type', fields: [{ k: 'name', l: 'Warehouse name', t: 'text', req: true }, F.branch, { k: 'type', l: 'Type', t: 'select', o: ['Main Store', 'Service Van', 'Site Store'] }], cols: ['name', 'branch', 'type'] },
+    users: { one: 'User', prefix: null, label: (r) => r.name, statusKey: 'role', fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'role', l: 'Role', t: 'select', o: O.roles }, F.branch], cols: ['name', 'role', 'branch', 'mobile'] },
+    customers: { one: 'Customer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Customer name', t: 'text', req: true }, { k: 'gstin', l: 'GSTIN', t: 'text' }, { k: 'contact', l: 'Contact person', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'state', l: 'State', t: 'select', o: O.state }, { k: 'city', l: 'City', t: 'text' }, { k: 'terms', l: 'Payment terms', t: 'ref', ref: 'lists', filterRef: (r) => r.listType === 'Payment Term' }, { k: 'address', l: 'Address / sites', t: 'textarea', wide: true }], cols: ['name', 'contact', 'phone', 'city', 'gstin'] },
+    engineers: { one: 'Engineer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, F.branch, { k: 'skills', l: 'Skills', t: 'text', hint: 'e.g. Cummins, electrical' }, { k: 'active', l: 'Active', t: 'select', o: ['Yes', 'No'] }], cols: ['name', 'mobile', 'branch', 'skills'] },
+    serviceCharges: { one: 'Service Charge', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Charge name', t: 'text', req: true, hint: 'e.g. Visit charge' }, { k: 'sac', l: 'SAC', t: 'text' }, { k: 'rate', l: 'Rate (₹)', t: 'money' }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }], cols: ['name', 'sac', 'rate', 'gstRate'] },
+    dgModels: { one: 'DG Model', prefix: null, label: (r) => `${r.make} ${r.model}`, statusKey: 'make', fields: [{ k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text', req: true }, { k: 'kva', l: 'Rating (kVA)', t: 'number' }, { k: 'engine', l: 'Engine model', t: 'text' }], cols: ['make', 'model', 'kva', 'engine'] },
+    vendors: { one: 'Vendor', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Vendor name', t: 'text', req: true }, { k: 'gstin', l: 'GSTIN', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'city', l: 'City', t: 'text' }], cols: ['name', 'phone', 'city', 'gstin'] },
+    gst: { one: 'HSN / SAC Code', prefix: null, label: (r) => r.code, statusKey: 'kind', fields: [{ k: 'code', l: 'Code', t: 'text', req: true }, { k: 'kind', l: 'Type', t: 'select', o: ['HSN', 'SAC'] }, { k: 'rate', l: 'GST %', t: 'select', o: O.gst }, { k: 'description', l: 'Description', t: 'text', wide: true }], cols: ['code', 'kind', 'rate', 'description'] },
+    numberSeries: { one: 'Number Series', prefix: null, label: (r) => r.docType, fields: [{ k: 'docType', l: 'Document', t: 'text', req: true }, { k: 'format', l: 'Format', t: 'text', hint: 'e.g. {BRANCH}/SJC/{FY}/{SEQ}' }, { k: 'note', l: 'Note', t: 'text', wide: true }], cols: ['docType', 'format', 'note'] },
+    lists: { one: 'List Value', prefix: null, label: (r) => r.value, statusKey: 'listType', fields: [{ k: 'listType', l: 'List', t: 'select', o: ['Price List', 'Payment Term', 'Lead Source'], req: true }, { k: 'value', l: 'Value', t: 'text', req: true }], cols: ['listType', 'value'] },
+  };
+
+  const COL_LABEL = { no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status' };
+  const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
+  const colLabel = (ent, k) => COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
+
+  // ---------- modules & menus ----------
+  const M = {
+    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job Card (auto no.)', 'Assign Engineer', 'Charge / Parts lines', 'Delivery Challan', 'FSR', 'Close Job', 'Invoice to Accounts'],
+      menu: [
+        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
+        { id: 'jobs', label: 'Job Cards', entity: 'serviceJobs' },
+        { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['visitDate', 'engineer', 'no', 'customer', 'jobType', 'status'], sort: 'visitDate', filter: { status: ['Open', 'Assigned', 'In Progress'] } },
+        { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
+        { id: 'fsr', label: 'FSR Reports', entity: 'fsr' },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
+        { id: 'equipment', label: 'Customer DG Sets', entity: 'customerDG' },
+        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Service', 'serviceJobs', 'fsr', 'invoices:Service'] },
+      ] },
+    trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
+      menu: [
+        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Trading' } },
+        { id: 'sales', label: 'Counter Sales', entity: 'counterSales' },
+        { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: 'Trading' } },
+        { id: 'stock', label: 'Stock', entity: 'items' },
+        { id: 'po', label: 'Purchase Orders & GRN', entity: 'purchaseOrders' },
+        { id: 'transfers', label: 'Stock Transfers', entity: 'stockTransfers' },
+        { id: 'adjust', label: 'Stock Adjustments', entity: 'stockAdjust' },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Trading' } },
+        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Trading', 'counterSales', 'purchaseOrders', 'invoices:Trading'] },
+      ] },
+    rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
+      menu: [
+        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' } },
+        { id: 'jobs', label: 'Rental Job Cards', entity: 'rentalJobs' },
+        { id: 'fleet', label: 'DG Fleet', entity: 'fleet' },
+        { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: 'Rental' } },
+        { id: 'returns', label: 'Returns', entity: 'returns' },
+        { id: 'billing', label: 'Rental Billing', entity: 'rentalBilling' },
+        { id: 'maintenance', label: 'Fleet Maintenance', entity: 'fleetMaint' },
+        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Rental', 'rentalJobs', 'fleet', 'rentalBilling'] },
+      ] },
+    amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts', flow: ['Lead', 'AMC Contract', 'PM Visits (auto schedule)', 'Service Job per Visit', 'Renewal', 'AMC Billing'],
+      menu: [
+        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
+        { id: 'contracts', label: 'Contracts', entity: 'amcContracts' },
+        { id: 'visits', label: 'PM Visit Schedule', entity: 'pmVisits', sort: 'dueDate' },
+        { id: 'due', label: 'Visits Due / Overdue', entity: 'pmVisits', filter: { status: ['Due', 'Overdue'] }, sort: 'dueDate' },
+        { id: 'renewals', label: 'Renewals', entity: 'amcContracts', filter: { status: ['Expiring', 'Expired'] }, sort: 'endDate' },
+        { id: 'billing', label: 'AMC Billing', entity: 'invoices', filter: { source: 'AMC' } },
+        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:AMC', 'amcContracts', 'pmVisits', 'invoices:AMC'] },
+      ] },
+    quotations: { name: 'Quotations', color: '#16A34A', ink: '#15803D', tint: '#DCFCE7', main: 'quotations', flow: ['Lead', 'Quotation', 'Sent', 'Follow-up', 'Won → Job Card / Lost'],
+      menu: [
+        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
+        { id: 'all', label: 'All Quotations', entity: 'quotations' },
+        { id: 'new', label: 'New Quotation', entity: 'quotations', autoNew: true },
+        { id: 'followups', label: 'Follow-ups', entity: 'quotations', filter: { status: ['Sent', 'Follow-up'] }, sort: 'followUp' },
+        { id: 'templates', label: 'Templates & Terms', entity: 'templates' },
+        { id: 'reports', label: 'Reports', view: 'reports', ents: ['quotations', 'leads'] },
+      ] },
+    masters: { name: 'Masters', color: '#DB2777', ink: '#BE185D', tint: '#FCE7F3', main: null,
+      menu: [
+        { id: 'dashboard', label: 'All Masters', view: 'masters' },
+        { id: 'branches', label: 'Company & Branches', entity: 'branches' },
+        { id: 'warehouses', label: 'Warehouses', entity: 'warehouses' },
+        { id: 'users', label: 'Users & Roles', entity: 'users' },
+        { id: 'customers', label: 'Customers & Sites', entity: 'customers' },
+        { id: 'engineers', label: 'Engineers', entity: 'engineers' },
+        { id: 'items', label: 'Items / Parts', entity: 'items' },
+        { id: 'charges', label: 'Service Charges', entity: 'serviceCharges' },
+        { id: 'models', label: 'DG Makes & Models', entity: 'dgModels' },
+        { id: 'vendors', label: 'Vendors', entity: 'vendors' },
+        { id: 'gst', label: 'GST & HSN/SAC', entity: 'gst' },
+        { id: 'series', label: 'Number Series', entity: 'numberSeries' },
+        { id: 'lists', label: 'Price Lists, Terms, Sources', entity: 'lists' },
+        { id: 'templates', label: 'Print & WhatsApp Templates', entity: 'templates' },
+      ] },
+  };
+  const HOME_ORDER = ['service', 'trading', 'rental', 'amc', 'quotations', 'masters'];
+
+  // ---------- store ----------
+  const KEY = 'maxdg:';
+  const cache = {};
+  function all(ent) {
+    if (!cache[ent]) { try { cache[ent] = JSON.parse(localStorage.getItem(KEY + ent) || '[]'); } catch (e) { cache[ent] = []; } }
+    return cache[ent];
+  }
+  function persist(ent) { try { localStorage.setItem(KEY + ent, JSON.stringify(cache[ent])); } catch (e) { toast('Could not save in this browser.'); } }
+  function nextNo(ent, rec) {
+    const p = E[ent].prefix; if (!p) return '';
+    const br = rec.branch ? (all('branches').find((b) => b.name === rec.branch) || {}).code : '';
+    const f = fy(rec.date || rec.startDate);
+    const seq = all(ent).filter((r) => (r.no || '').includes(`/${p}/${f}/`) || (r.no || '').startsWith(`${p}/${f}/`)).length + 1;
+    return `${br ? br.toUpperCase() + '/' : ''}${p}/${f}/${String(seq).padStart(4, '0')}`;
+  }
+  function insert(ent, rec, silent) {
+    rec.id = uid(); rec.createdAt = new Date().toISOString();
+    (E[ent].fields || []).forEach((f) => { if (rec[f.k] == null && f.def != null) rec[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
+    rec.no = rec.no || nextNo(ent, rec);
+    all(ent).unshift(rec); persist(ent);
+    if (!silent) afterSave(ent, rec, null);
+    return rec;
+  }
+  function update(ent, id, patch) {
+    const list = all(ent); const i = list.findIndex((r) => r.id === id); if (i < 0) return null;
+    const before = { ...list[i] }; list[i] = { ...list[i], ...patch }; persist(ent);
+    afterSave(ent, list[i], before); return list[i];
+  }
+  function remove(ent, id) { cache[ent] = all(ent).filter((r) => r.id !== id); persist(ent); }
+  const byNoPrefix = (ent, val) => all(ent).find((r) => val && (val === r.no || val.startsWith(r.no + ' ')));
+  const byLabel = (ent, val) => all(ent).find((r) => val && E[ent].label(r) === val);
+
+  // ---------- workflow automation (from the process notes) ----------
+  function afterSave(ent, rec, before) {
+    const changed = (k) => !before || before[k] !== rec[k];
+    const cfg = E[ent];
+    if (cfg.invoiceOn && rec.status === cfg.invoiceOn.status && changed('status') && !rec.invoiceNo) {
+      const jobNo = cfg.invoiceOn.job ? cfg.invoiceOn.job(rec) : rec.no;
+      const inv = insert('invoices', { date: today(), source: cfg.invoiceOn.source, jobNo, customer: rec.customer || (byNoPrefix('rentalJobs', jobNo) || {}).customer || '', branch: rec.branch || '', taxable: String(cfg.invoiceOn.amount(rec)), gstRate: '18', status: 'Draft' }, true);
+      const list = all(ent); const i = list.findIndex((r) => r.id === rec.id); list[i].invoiceNo = inv.no; persist(ent);
+      toast(`Draft invoice ${inv.no} sent to Accounts`);
+    }
+    if (cfg.challanOn && rec.status === cfg.challanOn.status && changed('status') && !rec.challanNo) {
+      const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
+      setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
+    }
+    if (ent === 'rentalJobs') {
+      if (!before) {
+        const unit = byLabel('fleet', rec.dgUnit);
+        const dc = insert('challans', { date: rec.startDate || today(), type: 'Rental', jobNo: rec.no, customer: rec.customer, items: `Rental DG set ${rec.dgUnit || ''}`, returnable: 'Yes', status: 'Dispatched' }, true);
+        setField(ent, rec.id, 'challanNo', dc.no);
+        if (unit) { setField('fleet', unit.id, 'status', 'On Rent'); setField('fleet', unit.id, 'location', rec.site || rec.customer || ''); }
+        toast(`Delivery challan ${dc.no} created automatically · DG set marked On Rent`);
+      }
+    }
+    if (ent === 'returns' && !before) {
+      const job = byNoPrefix('rentalJobs', rec.rentalJob);
+      if (job) {
+        setField('rentalJobs', job.id, 'status', 'Returned');
+        const unit = byLabel('fleet', job.dgUnit);
+        if (unit) { setField('fleet', unit.id, 'status', rec.condition === 'Major Damage' ? 'Under Maintenance' : 'Available'); setField('fleet', unit.id, 'location', unit.branch || 'Yard'); if (rec.closingHours) setField('fleet', unit.id, 'hourMeter', rec.closingHours); }
+        const ch = all('challans').find((c) => c.jobNo === job.no && c.type === 'Rental'); if (ch) setField('challans', ch.id, 'status', 'Returned');
+        toast(`${job.no} marked Returned · DG set back in fleet`);
+      }
+    }
+    if (ent === 'fleetMaint' && changed('status')) {
+      const unit = byLabel('fleet', rec.dgUnit);
+      if (unit && unit.status !== 'On Rent') setField('fleet', unit.id, 'status', rec.status === 'Done' ? 'Available' : 'Under Maintenance');
+    }
+    if (ent === 'fsr' && !before) {
+      const job = byNoPrefix('serviceJobs', rec.jobNo);
+      if (job && job.status !== 'Closed') { setField('serviceJobs', job.id, 'status', 'FSR Pending'); toast(`FSR saved · ${job.no} is ready to close`); }
+    }
+    if (ent === 'amcContracts' && !before && rec.startDate && rec.endDate && +rec.visits > 0) {
+      const s = new Date(rec.startDate), e = new Date(rec.endDate), n = +rec.visits; const step = (e - s) / n;
+      for (let i = 0; i < n; i++) { const d = new Date(+s + step * (i + 0.5)); insert('pmVisits', { contract: E.amcContracts.label(rec), customer: rec.customer, dueDate: d.toISOString().slice(0, 10), status: 'Scheduled' }, true); }
+      toast(`${n} PM visits scheduled for ${rec.no}`);
+    }
+    if (ent === 'stockAdjust' && rec.status === 'Approved' && changed('status')) {
+      const it = byLabel('items', rec.item); if (it) { setField('items', it.id, 'stock', String((+it.stock || 0) + (+rec.qty || 0))); toast('Stock updated'); }
+    }
+  }
+  function setField(ent, id, k, v) { const list = all(ent); const r = list.find((x) => x.id === id); if (r) { r[k] = v; persist(ent); } }
+
+  function convertLead(lead) {
+    const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
+    const [ent, mod, view] = map[lead.type] || map.Service;
+    update('leads', lead.id, { status: 'Won' });
+    const seed = { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today() };
+    closeDrawer();
+    pending = () => openForm(ent, null, seed, `Converted from ${lead.no}. Fill the remaining details and save.`);
+    const target = `#/${mod}/${view}`;
+    if (location.hash === target) route(); else location.hash = target;
+  }
+
+  // ---------- rendering ----------
+  const app = () => $('#app');
+  function topbar(mod) {
+    const m = mod && M[mod];
+    return `<header class="topbar"><div class="topbar-in">
+      ${m ? `<button class="menu-btn" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>` : ''}
+      <a class="brand" href="#/"><span class="logo">DG</span><span class="brand-name">DG Set ERP${m ? ` <span class="crumb">/ ${esc(m.name)}</span>` : ''}</span></a>
+      <button type="button" class="avatar" aria-label="Account">AD</button>
+    </div></header>`;
+  }
+
+  function renderHome() {
+    document.title = 'Max DG Power — DG Set ERP';
+    app().innerHTML = topbar() + `<main class="home">
+      <div class="home-head"><span class="muted" style="font-size:14px;font-weight:500">Welcome back</span>
+        <a class="btn btn-primary" href="#/service/leads?new=1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Lead</a></div>
+      <nav class="tiles" aria-label="Modules">${HOME_ORDER.map((k) => `<a class="tile" href="#/${k}" style="background:${M[k].color}"><span class="tile-ic">${svg(k, 30)}</span><span class="tile-name">${M[k].name}</span></a>`).join('')}</nav>
+    </main>`;
+  }
+
+  function renderModule(mod, viewId, q) {
+    const m = M[mod]; const item = m.menu.find((x) => x.id === viewId) || m.menu[0];
+    document.title = `${item.label} · ${m.name} — DG Set ERP`;
+    app().innerHTML = topbar(mod) + `<div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
+      <aside class="side" id="side">
+        <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
+        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
+        <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="sample">Load sample masters</button></div>
+      </aside><div class="scrim" id="scrim" data-act="menu"></div>
+      <main class="main" id="main"></main></div>`;
+    const main = $('#main');
+    if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
+    else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
+    else if (item.view === 'masters') main.innerHTML = viewMasters();
+    else viewList(main, mod, item, q);
+    if (item.autoNew || q.get('new') === '1') setTimeout(() => openForm(item.entity, null, { ...(item.filterDefaults || defaultsFrom(item.filter)) }), 30);
+    if (q.get('id')) setTimeout(() => openForm(item.entity, q.get('id')), 30);
+  }
+  const defaultsFrom = (filter) => { const d = {}; Object.entries(filter || {}).forEach(([k, v]) => { if (!Array.isArray(v)) d[k] = v; }); return d; };
+
+  function matches(r, filter) { return Object.entries(filter || {}).every(([k, v]) => Array.isArray(v) ? v.includes(r[k]) : r[k] === v); }
+
+  function viewDashboard(mod) {
+    const m = M[mod]; const ent = m.main; const cfg = E[ent]; const recs = all(ent);
+    const statuses = (fieldOf(ent, 'status') || {}).o || [];
+    const listId = m.menu.find((x) => x.entity === ent && !x.filter && !x.autoNew).id;
+    const kpis = [`<a class="kpi" href="#/${mod}/${listId}"><span class="kpi-n">${recs.length}</span><span class="kpi-l">All ${esc(cfg.one)}s</span></a>`]
+      .concat(statuses.map((s) => `<a class="kpi" href="#/${mod}/${listId}?status=${encodeURIComponent(s)}"><span class="kpi-n">${recs.filter((r) => r.status === s).length}</span><span class="kpi-l">${esc(s)}</span></a>`));
+    if (mod === 'rental') ['Available', 'On Rent', 'Under Maintenance'].forEach((s) => kpis.push(`<a class="kpi" href="#/rental/fleet?status=${encodeURIComponent(s)}"><span class="kpi-n">${all('fleet').filter((r) => r.status === s).length}</span><span class="kpi-l">Fleet · ${s}</span></a>`));
+    if (mod === 'trading') kpis.push(`<a class="kpi" href="#/trading/stock"><span class="kpi-n">${all('items').filter((r) => +r.stock <= +r.reorder).length}</span><span class="kpi-l">Low-stock items</span></a>`);
+    if (mod === 'amc') kpis.push(`<a class="kpi" href="#/amc/due"><span class="kpi-n">${all('pmVisits').filter((r) => r.status === 'Due' || r.status === 'Overdue').length}</span><span class="kpi-l">PM visits due</span></a>`);
+    const recent = recs.slice(0, 6);
+    return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(cfg.one.toLowerCase())}s. Tap a number to open the list.</p></div>
+      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button></div>
+      <div class="kpis">${kpis.join('')}</div>
+      ${m.flow ? `<div class="card" style="margin-bottom:20px"><div class="card-h"><h2>How ${m.name.toLowerCase()} works</h2></div><div class="flow">${m.flow.map((s, i) => `${i ? '<span class="arr" aria-hidden="true">→</span>' : ''}<span class="step">${esc(s)}</span>`).join('')}</div></div>` : ''}
+      <div class="card"><div class="card-h"><h2>Recent ${esc(cfg.one.toLowerCase())}s</h2><a href="#/${mod}/${listId}" class="btn btn-sm">View all</a></div>
+      ${recent.length ? table(ent, cfg.cols, recent) : emptyState(ent)}</div>`;
+  }
+
+  function viewReports(mod, item) {
+    const rows = item.ents.map((spec) => {
+      const [ent, src] = spec.split(':'); const filt = src ? (ent === 'invoices' ? { source: src } : { type: src }) : null;
+      const recs = all(ent).filter((r) => matches(r, filt)); const sts = (fieldOf(ent, 'status') || {}).o || [];
+      const money = ['taxable', 'amount', 'rent', 'value'].find((k) => fieldOf(ent, k));
+      const total = money ? recs.reduce((a, r) => a + (+r[money] || 0), 0) : null;
+      return `<tr data-ent="${ent}"><td><b>${esc(E[ent].one)}s${src ? ' · ' + esc(src) : ''}</b></td><td>${recs.length}</td><td>${sts.map((s) => `${esc(s)}: <b>${recs.filter((r) => r.status === s).length}</b>`).join(' · ') || '—'}</td><td>${total != null ? inr(total) : '—'}</td><td><button class="btn btn-sm" type="button" data-act="csv" data-ent="${ent}" data-src="${esc(src || '')}">Export CSV</button></td></tr>`;
+    });
+    return `<div class="page-head"><div><h1>${M[mod].name} Reports</h1><p class="sub">Summary of every register in this module. Export any register to Excel as CSV.</p></div></div>
+      <div class="card"><div class="tbl-wrap"><table class="cards rep"><thead><tr><th>Register</th><th>Records</th><th>By status</th><th>Value</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div></div>`;
+  }
+
+  function viewMasters() {
+    const items = M.masters.menu.filter((x) => x.entity);
+    return `<div class="page-head"><div><h1>Masters</h1><p class="sub">Setup data used across Service, Trading, Rental and AMC.</p></div><button class="btn" type="button" data-act="sample">Load sample masters</button></div>
+      <div class="mgrid">${items.map((x) => `<a class="kpi" href="#/masters/${x.id}"><span class="kpi-n">${all(x.entity).length}</span><span class="kpi-l">${esc(x.label)}</span></a>`).join('')}</div>`;
+  }
+
+  function viewList(main, mod, item, q) {
+    const ent = item.entity; const cfg = E[ent];
+    const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
+    let base = all(ent).filter((r) => matches(r, item.filter));
+    if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
+    const opts = sf ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
+    let active = q.get('status') || ''; let term = '';
+    const cols = item.cols || cfg.cols;
+    main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
+      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button></div>
+      <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
+      ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
+      <div id="rows"></div></div>`;
+    const draw = () => {
+      const t = term.toLowerCase();
+      const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => String(v).toLowerCase().includes(t))));
+      $('#rows').innerHTML = rows.length ? table(ent, cols, rows) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    };
+    $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
+    main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; draw(); }));
+    main.dataset.filter = JSON.stringify(defaultsFrom(item.filter));
+    draw();
+  }
+
+  const BADGE = { green: ['Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
+  const badge = (v) => { const c = Object.keys(BADGE).find((k) => BADGE[k].includes(v)) || 'gray'; return v ? `<span class="badge b-${c}">${esc(v)}</span>` : ''; };
+
+  function cell(ent, k, r) {
+    if (k === 'no') return `<td class="no" data-label="No">${esc(r.no)}</td>`;
+    const lab = esc(colLabel(ent, k));
+    if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
+    if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
+    const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
+    if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
+    if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
+    return `<td data-label="${lab}">${esc(v)}</td>`;
+  }
+  function table(ent, cols, rows) {
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr tabindex="0" data-open="${ent}" data-id="${r.id}">${cols.map((k) => cell(ent, k, r)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  function emptyState(ent, item) {
+    return `<div class="empty"><h3>No ${esc(E[ent].one.toLowerCase())}s yet</h3><p>Create the first one to see it here.</p><button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(E[ent].one)}</button></div>`;
+  }
+
+  // ---------- form drawer ----------
+  function refOptions(f) {
+    let recs = all(f.ref); if (f.filterRef) recs = recs.filter(f.filterRef);
+    return recs.map((r) => E[f.ref].label(r));
+  }
+  function input(f, v) {
+    const id = 'f_' + f.k; const val = esc(v ?? '');
+    if (f.t === 'select') return `<select id="${id}" name="${f.k}">${f.req ? '' : '<option value=""></option>'}${f.o.map((o) => `<option${String(v) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    if (f.t === 'textarea') return `<textarea id="${id}" name="${f.k}">${val}</textarea>`;
+    if (f.t === 'ref') { const opts = refOptions(f); return `<input id="${id}" name="${f.k}" list="dl_${f.k}" value="${val}" autocomplete="off" placeholder="${opts.length ? 'Type or pick' : 'Type a name'}"><datalist id="dl_${f.k}">${opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`; }
+    const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : 'text';
+    return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
+  }
+  function openForm(ent, id, seed, note) {
+    const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
+    const data = rec ? { ...rec } : { ...(seed || {}) };
+    if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
+    closeDrawer();
+    const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
+    wrap.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="dh">
+      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
+      <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
+        ${cfg.fields.map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+      </form>
+      <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+        <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
+    document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
+    const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) return closeDrawer();
+      const a = e.target.closest('[data-act]'); if (!a) return;
+      if (a.dataset.act === 'close') closeDrawer();
+      if (a.dataset.act === 'del' && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
+      if (a.dataset.act === 'convert') convertLead(rec);
+    });
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+    $('#frm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const vals = {}; let bad = null;
+      cfg.fields.forEach((f) => { const el = $('#f_' + f.k); vals[f.k] = el.value.trim(); const box = el.closest('.fld'); const miss = f.req && !vals[f.k]; box.classList.toggle('err', miss); if (miss && !bad) bad = el; });
+      if (bad) { bad.focus(); return toast('Please fill the required fields marked *'); }
+      if (cfg.guard) { const msg = cfg.guard({ ...data, ...vals }); if (msg) return toast(msg); }
+      const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
+      closeDrawer(); toast(`${cfg.one} ${saved.no || ''} saved`); route();
+    });
+  }
+  function confirmDel(what) { return window.confirm(`Delete this ${what.toLowerCase()}? This cannot be undone.`); }
+  function closeDrawer() { const o = $('#overlay'); if (o) o.remove(); document.body.style.overflow = ''; }
+
+  function toast(msg) {
+    let box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; while (box.children.length > 1) box.firstChild.remove(); box.appendChild(t); setTimeout(() => t.remove(), 3600);
+  }
+
+  function exportCsv(ent, src) {
+    const filt = src ? (ent === 'invoices' ? { source: src } : { type: src }) : null;
+    const recs = all(ent).filter((r) => matches(r, filt)); const keys = ['no'].concat(E[ent].fields.map((f) => f.k));
+    const head = ['No'].concat(E[ent].fields.map((f) => f.l));
+    const line = (arr) => arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => r[k])))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `${E[ent].one.replace(/\W+/g, '-')}${src ? '-' + src : ''}-${today()}.csv`; a.click();
+  }
+
+  function loadSample() {
+    if (all('branches').length && !window.confirm('Some masters already exist. Add the sample masters as well?')) return;
+    [['Delhi Branch', 'DEL', 'Delhi', 'New Delhi'], ['Jaipur Branch', 'JPR', 'Rajasthan', 'Jaipur']].forEach(([name, code, state, city]) => insert('branches', { name, code, state, city }, true));
+    [['Sample Customer — Textiles', 'Delhi'], ['Sample Customer — Hospital', 'Jaipur'], ['Sample Customer — Mall', 'Delhi']].forEach(([name, city]) => insert('customers', { name, city }, true));
+    [['Sample Engineer A', 'Delhi Branch'], ['Sample Engineer B', 'Jaipur Branch']].forEach(([name, branch]) => insert('engineers', { name, branch, active: 'Yes' }, true));
+    [['FLT-001', 'Fuel filter', 'Filters', '8421'], ['OIL-15W40', 'Engine oil 15W-40', 'Oil & Lubricants', '2710'], ['BAT-12V', 'Battery 12V 150Ah', 'Batteries', '8507']].forEach(([code, name, category, hsn]) => insert('items', { code, name, category, hsn, gstRate: '18', uom: 'Nos', branch: 'Delhi Branch', stock: '10', reorder: '5' }, true));
+    [['RDG-01', '62.5'], ['RDG-02', '125'], ['RDG-03', '250']].forEach(([assetCode, kva]) => insert('fleet', { assetCode, kva, make: 'Cummins', branch: 'Delhi Branch', status: 'Available' }, true));
+    [['Visit charge', '998719'], ['Labour charge', '998719'], ['Preventive maintenance', '998719']].forEach(([name, sac]) => insert('serviceCharges', { name, sac, gstRate: '18' }, true));
+    ['Advance', '15 days', '30 days'].forEach((value) => insert('lists', { listType: 'Payment Term', value }, true));
+    insert('vendors', { name: 'Sample Parts Supplier', city: 'Delhi' }, true);
+    toast('Sample masters loaded: 2 branches, 3 customers, 2 engineers, 3 parts, 3 rental DG sets'); route();
+  }
+
+  // ---------- events & router ----------
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('tr[data-open]'); if (row && !e.target.closest('button')) return openForm(row.dataset.open, row.dataset.id);
+    const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
+    const act = a.dataset.act;
+    if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed); }
+    if (act === 'menu') { $('#side').classList.toggle('open'); $('#scrim').classList.toggle('open'); }
+    if (act === 'sample') loadSample();
+    if (act === 'csv') exportCsv(a.dataset.ent, a.dataset.src);
+  });
+  document.addEventListener('keydown', (e) => { const row = e.target.closest && e.target.closest('tr[data-open]'); if (row && e.key === 'Enter') openForm(row.dataset.open, row.dataset.id); });
+
+  let pending = null;
+  function route() {
+    const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [mod, view] = path.split('/');
+    const q = new URLSearchParams(qs || '');
+    if (M[mod]) renderModule(mod, view || 'dashboard', q); else renderHome();
+    window.scrollTo(0, 0);
+    if (pending) { const p = pending; pending = null; setTimeout(p, 30); }
+  }
+  window.addEventListener('hashchange', () => { closeDrawer(); route(); });
+  route();
+})();
