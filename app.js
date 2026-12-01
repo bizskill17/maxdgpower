@@ -449,6 +449,13 @@
   }
 
   // ---------- form drawer ----------
+  // Enter in a field moves to the next field instead of submitting the form
+  const enterNext = (e) => {
+    if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON') return;
+    e.preventDefault();
+    const els = [...e.currentTarget.querySelectorAll('input,select,textarea')]; const i = els.indexOf(e.target);
+    if (i > -1 && els[i + 1]) els[i + 1].focus();
+  };
   const clearErr = (e) => { const fl = e.target.closest && e.target.closest('.fld'); if (fl) fl.classList.remove('err'); };
   const MAX_FILE = 1.5 * 1024 * 1024;
   function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
@@ -496,6 +503,7 @@
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     ['input', 'change'].forEach((ev) => box.addEventListener(ev, clearErr));
     const first = box.querySelector('input,select,textarea'); if (first) first.focus();
+    $('#qafrm').addEventListener('keydown', enterNext);
     $('#qafrm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(fields, 'qa_', null); if (!vals) return;
@@ -551,6 +559,7 @@
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
+    $('#frm').addEventListener('keydown', enterNext);
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
