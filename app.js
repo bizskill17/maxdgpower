@@ -350,7 +350,7 @@
       <aside class="side" id="side">
         <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
         <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
-        <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="sample">Load sample masters</button></div>
+        <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a></div>
       </aside><div class="scrim" id="scrim" data-act="menu"></div>
       <main class="main" id="main"></main></div>`;
     const main = $('#main');
@@ -397,7 +397,7 @@
 
   function viewMasters() {
     const items = M.masters.menu.filter((x) => x.entity);
-    return `<div class="page-head"><div><h1>Masters</h1><p class="sub">Setup data used across Service, Trading, Rental and AMC.</p></div><button class="btn" type="button" data-act="sample">Load sample masters</button></div>
+    return `<div class="page-head"><div><h1>Masters</h1><p class="sub">Setup data used across Service, Trading, Rental and AMC.</p></div></div>
       <div class="mgrid">${items.map((x) => `<a class="kpi" href="#/masters/${x.id}"><span class="kpi-n">${all(x.entity).length}</span><span class="kpi-l">${esc(x.label)}</span></a>`).join('')}</div>`;
   }
 
@@ -576,19 +576,6 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `${E[ent].one.replace(/\W+/g, '-')}${src ? '-' + src : ''}-${today()}.csv`; a.click();
   }
 
-  function loadSample() {
-    if (all('branches').length && !window.confirm('Some masters already exist. Add the sample masters as well?')) return;
-    [['Delhi Branch', 'DEL', 'Delhi', 'New Delhi'], ['Jaipur Branch', 'JPR', 'Rajasthan', 'Jaipur']].forEach(([name, code, state, city]) => insert('branches', { name, code, state, city }, true));
-    [['Sample Customer — Textiles', 'Delhi Branch'], ['Sample Customer — Hospital', 'Jaipur Branch'], ['Sample Customer — Mall', 'Delhi Branch']].forEach(([name, branch]) => insert('customers', { name, branch, address: '[Client address]', contact: '[Contact person]', phone: '[Mobile no.]' }, true));
-    [['Sample Engineer A', 'Delhi Branch'], ['Sample Engineer B', 'Jaipur Branch']].forEach(([name, branch]) => insert('engineers', { name, branch, active: 'Yes' }, true));
-    [['FLT-001', 'Fuel filter', 'Filters', '8421'], ['OIL-15W40', 'Engine oil 15W-40', 'Oil & Lubricants', '2710'], ['BAT-12V', 'Battery 12V 150Ah', 'Batteries', '8507']].forEach(([code, name, category, hsn]) => insert('items', { code, name, category, hsn, gstRate: '18', uom: 'Nos', branch: 'Delhi Branch', stock: '10', reorder: '5' }, true));
-    [['RDG-01', '62.5'], ['RDG-02', '125'], ['RDG-03', '250']].forEach(([assetCode, kva]) => insert('fleet', { assetCode, kva, make: 'Cummins', branch: 'Delhi Branch', status: 'Available' }, true));
-    [['Visit charge', '998719'], ['Labour charge', '998719'], ['Preventive maintenance', '998719']].forEach(([name, sac]) => insert('serviceCharges', { name, sac, gstRate: '18' }, true));
-    ['Advance', '15 days', '30 days'].forEach((value) => insert('lists', { listType: 'Payment Term', value }, true));
-    insert('vendors', { name: 'Sample Parts Supplier', city: 'Delhi' }, true);
-    toast('Sample masters loaded: 2 branches, 3 customers, 2 engineers, 3 parts, 3 rental DG sets'); route();
-  }
-
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
     const row = e.target.closest('tr[data-open]'); if (row && !e.target.closest('button')) return openForm(row.dataset.open, row.dataset.id);
@@ -596,7 +583,6 @@
     const act = a.dataset.act;
     if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed); }
     if (act === 'menu') { $('#side').classList.toggle('open'); $('#scrim').classList.toggle('open'); }
-    if (act === 'sample') loadSample();
     if (act === 'csv') exportCsv(a.dataset.ent, a.dataset.src);
   });
   document.addEventListener('keydown', (e) => { const row = e.target.closest && e.target.closest('tr[data-open]'); if (row && e.key === 'Enter') openForm(row.dataset.open, row.dataset.id); });
