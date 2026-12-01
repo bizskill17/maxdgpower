@@ -94,7 +94,7 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 .drawer-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 20px;border-bottom:1px solid #E2E8F0}
 .drawer-h h2{margin:0;font-size:18px;font-family:Fraunces,Georgia,serif;font-weight:600}
 .x{width:40px;height:40px;border-radius:10px;border:1px solid #E2E8F0;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.drawer-b{flex:1;overflow-y:auto;padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.drawer-b{flex:1;overflow-y:auto;padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld.wide{grid-column:1/-1}
 .fld label{font-size:13px;font-weight:600;color:#334155}

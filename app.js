@@ -133,7 +133,7 @@
       cols: ['name', 'type'] },
 
     // masters
-    branches: { one: 'Branch', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Branch name', t: 'text', req: true }, { k: 'code', l: 'Code (for numbering)', t: 'text', req: true, hint: 'e.g. DEL' }, { k: 'gstin', l: 'GSTIN', t: 'text' }, { k: 'state', l: 'State', t: 'select', o: O.state }, { k: 'city', l: 'City', t: 'text' }, { k: 'phone', l: 'Phone', t: 'text' }], cols: ['name', 'code', 'gstin', 'state', 'city'] },
+    branches: { one: 'Branch', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Branch name', t: 'text', req: true, wide: true }], cols: ['name'] },
     warehouses: { one: 'Warehouse', prefix: null, label: (r) => r.name, statusKey: 'type', fields: [{ k: 'name', l: 'Warehouse name', t: 'text', req: true }, F.branch, { k: 'type', l: 'Type', t: 'select', o: ['Main Store', 'Service Van', 'Site Store'] }], cols: ['name', 'branch', 'type'] },
     users: { one: 'User', prefix: null, label: (r) => r.name, statusKey: 'role', fields: [{ k: 'name', l: 'Name', t: 'text', req: true }, { k: 'mobile', l: 'Mobile', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'role', l: 'Role', t: 'select', o: O.roles }, F.branch], cols: ['name', 'role', 'branch', 'mobile'] },
     customers: { one: 'Customer', prefix: null, label: (r) => r.name, fields: [{ k: 'name', l: 'Client Name', t: 'text', req: true }, { k: 'address', l: 'Client Address', t: 'textarea', req: true, wide: true }, { k: 'contact', l: 'Contact Person', t: 'text', req: true }, { k: 'phone', l: 'Mobile No.', t: 'tel', req: true }, { k: 'email', l: 'Email Id', t: 'email' }, { k: 'gstin', l: 'Client GST', t: 'text' }, { k: 'billingName', l: 'Billing Name', t: 'text' }, { k: 'billingAddress', l: 'Billing Address', t: 'textarea', wide: true }, { k: 'gstCert', l: 'GST Certificate', t: 'file', wide: true, hint: 'PDF or image, up to 1.5 MB' }, { k: 'branch', l: 'Branch', t: 'ref', ref: 'branches', req: true }], cols: ['name', 'contact', 'phone', 'branch', 'gstin', 'gstCert'] },
@@ -147,6 +147,7 @@
   };
 
   const COL_LABEL = { no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status' };
+  const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
   const colLabel = (ent, k) => COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
 
@@ -369,17 +370,17 @@
     const m = M[mod]; const ent = m.main; const cfg = E[ent]; const recs = all(ent);
     const statuses = (fieldOf(ent, 'status') || {}).o || [];
     const listId = m.menu.find((x) => x.entity === ent && !x.filter && !x.autoNew).id;
-    const kpis = [`<a class="kpi" href="#/${mod}/${listId}"><span class="kpi-n">${recs.length}</span><span class="kpi-l">All ${esc(cfg.one)}s</span></a>`]
+    const kpis = [`<a class="kpi" href="#/${mod}/${listId}"><span class="kpi-n">${recs.length}</span><span class="kpi-l">All ${esc(plural(cfg.one))}</span></a>`]
       .concat(statuses.map((s) => `<a class="kpi" href="#/${mod}/${listId}?status=${encodeURIComponent(s)}"><span class="kpi-n">${recs.filter((r) => r.status === s).length}</span><span class="kpi-l">${esc(s)}</span></a>`));
     if (mod === 'rental') ['Available', 'On Rent', 'Under Maintenance'].forEach((s) => kpis.push(`<a class="kpi" href="#/rental/fleet?status=${encodeURIComponent(s)}"><span class="kpi-n">${all('fleet').filter((r) => r.status === s).length}</span><span class="kpi-l">Fleet · ${s}</span></a>`));
     if (mod === 'trading') kpis.push(`<a class="kpi" href="#/trading/stock"><span class="kpi-n">${all('items').filter((r) => +r.stock <= +r.reorder).length}</span><span class="kpi-l">Low-stock items</span></a>`);
     if (mod === 'amc') kpis.push(`<a class="kpi" href="#/amc/due"><span class="kpi-n">${all('pmVisits').filter((r) => r.status === 'Due' || r.status === 'Overdue').length}</span><span class="kpi-l">PM visits due</span></a>`);
     const recent = recs.slice(0, 6);
-    return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(cfg.one.toLowerCase())}s. Tap a number to open the list.</p></div>
+    return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(plural(cfg.one.toLowerCase()))}. Tap a number to open the list.</p></div>
       <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button></div>
       <div class="kpis">${kpis.join('')}</div>
       ${m.flow ? `<div class="card" style="margin-bottom:20px"><div class="card-h"><h2>How ${m.name.toLowerCase()} works</h2></div><div class="flow">${m.flow.map((s, i) => `${i ? '<span class="arr" aria-hidden="true">→</span>' : ''}<span class="step">${esc(s)}</span>`).join('')}</div></div>` : ''}
-      <div class="card"><div class="card-h"><h2>Recent ${esc(cfg.one.toLowerCase())}s</h2><a href="#/${mod}/${listId}" class="btn btn-sm">View all</a></div>
+      <div class="card"><div class="card-h"><h2>Recent ${esc(plural(cfg.one.toLowerCase()))}</h2><a href="#/${mod}/${listId}" class="btn btn-sm">View all</a></div>
       ${recent.length ? table(ent, cfg.cols, recent) : emptyState(ent)}</div>`;
   }
 
@@ -444,7 +445,7 @@
     return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr tabindex="0" data-open="${ent}" data-id="${r.id}">${cols.map((k) => cell(ent, k, r)).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   function emptyState(ent, item) {
-    return `<div class="empty"><h3>No ${esc(E[ent].one.toLowerCase())}s yet</h3><p>Create the first one to see it here.</p><button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(E[ent].one)}</button></div>`;
+    return `<div class="empty"><h3>No ${esc(plural(E[ent].one.toLowerCase()))} yet</h3><p>Create the first one to see it here.</p><button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(E[ent].one)}</button></div>`;
   }
 
   // ---------- form drawer ----------
@@ -472,7 +473,7 @@
   const canQuickAdd = (ent) => !TRANSACTIONAL.includes(ent);
   function refOptionsHtml(f, v) {
     const opts = refOptions(f); const one = E[f.ref].one.toLowerCase();
-    const first = opts.length ? `Select ${one}` : (canQuickAdd(f.ref) ? `No ${one}s yet — tap + to add` : `No ${one}s yet`);
+    const first = opts.length ? `Select ${one}` : (canQuickAdd(f.ref) ? `No ${plural(one)} yet — tap + to add` : `No ${plural(one)} yet`);
     const keep = v && !opts.includes(v) ? `<option selected>${esc(v)}</option>` : '';
     return `<option value="">${esc(first)}</option>${keep}${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
   }
