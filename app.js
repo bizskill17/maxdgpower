@@ -447,6 +447,39 @@
   }
 
   // ---------- form drawer ----------
+  const TRANSACTIONAL = ['leads', 'serviceJobs', 'rentalJobs', 'amcContracts', 'counterSales', 'quotations'];
+  const canQuickAdd = (ent) => !TRANSACTIONAL.includes(ent);
+  function refOptionsHtml(f, v) {
+    const opts = refOptions(f); const one = E[f.ref].one.toLowerCase();
+    const first = opts.length ? `Select ${one}` : (canQuickAdd(f.ref) ? `No ${one}s yet — tap + to add` : `No ${one}s yet`);
+    const keep = v && !opts.includes(v) ? `<option selected>${esc(v)}</option>` : '';
+    return `<option value="">${esc(first)}</option>${keep}${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
+  }
+  function quickAdd(ent, done) {
+    const cfg = E[ent]; const old = $('#qa'); if (old) old.remove();
+    const box = document.createElement('div'); box.className = 'overlay qa'; box.id = 'qa';
+    const fields = cfg.fields;
+    box.innerHTML = `<div class="drawer" role="dialog" aria-modal="true" aria-labelledby="qah">
+      <div class="drawer-h"><div><h2 id="qah">Add ${esc(cfg.one)}</h2><span class="docno">Saved to Masters and selected in your form</span></div>
+      <button class="x" type="button" aria-label="Close" data-qact="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      <form class="drawer-b" id="qafrm" novalidate>${fields.map((f) => {
+        let ctl = input(f, typeof f.def === 'function' ? f.def() : f.def);
+        ctl = ctl.replace(/id="f_/g, 'id="qa_').replace(/<button type="button" class="plus"[\s\S]*?<\/button>/, '');
+        return `<div class="fld${f.wide ? ' wide' : ''}"><label for="qa_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${ctl}</div>`;
+      }).join('')}</form>
+      <div class="drawer-f"><span class="sp"></span><button class="btn" type="button" data-qact="close">Cancel</button><button class="btn btn-primary" type="submit" form="qafrm">Add ${esc(cfg.one)}</button></div></div>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-qact=close]')) close(); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    const first = box.querySelector('input,select,textarea'); if (first) first.focus();
+    $('#qafrm').addEventListener('submit', (e) => {
+      e.preventDefault(); const vals = {}; let bad = null;
+      fields.forEach((f) => { const el = $('#qa_' + f.k); vals[f.k] = el.value.trim(); const miss = f.req && !vals[f.k]; el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el; });
+      if (bad) { bad.focus(); return toast('Please fill the required fields marked *'); }
+      const rec = insert(ent, vals); close(); toast(`${cfg.one} added`); done(rec);
+    });
+  }
   function refOptions(f) {
     let recs = all(f.ref); if (f.filterRef) recs = recs.filter(f.filterRef);
     return recs.map((r) => E[f.ref].label(r));
@@ -455,7 +488,11 @@
     const id = 'f_' + f.k; const val = esc(v ?? '');
     if (f.t === 'select') return `<select id="${id}" name="${f.k}">${f.req ? '' : '<option value=""></option>'}${f.o.map((o) => `<option${String(v) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     if (f.t === 'textarea') return `<textarea id="${id}" name="${f.k}">${val}</textarea>`;
-    if (f.t === 'ref') { const opts = refOptions(f); return `<input id="${id}" name="${f.k}" list="dl_${f.k}" value="${val}" autocomplete="off" placeholder="${opts.length ? 'Type or pick' : 'Type a name'}"><datalist id="dl_${f.k}">${opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>`; }
+    if (f.t === 'ref') {
+      const sel = `<select id="${id}" name="${f.k}">${refOptionsHtml(f, v)}</select>`;
+      if (!canQuickAdd(f.ref)) return sel;
+      return `<div class="refrow">${sel}<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
+    }
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
   }
@@ -477,12 +514,18 @@
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) return closeDrawer();
+      const plus = e.target.closest('[data-qa]');
+      if (plus) return quickAdd(plus.dataset.qa, (newRec) => {
+        const label = E[plus.dataset.qa].label(newRec);
+        cfg.fields.filter((f) => f.ref === plus.dataset.qa).forEach((f) => { const el = $('#f_' + f.k); const cur = f.k === plus.dataset.for ? label : el.value; el.innerHTML = refOptionsHtml(f, cur); el.value = cur; });
+        const el = $('#f_' + plus.dataset.for); el.closest('.fld').classList.remove('err'); el.focus();
+      });
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'close') closeDrawer();
       if (a.dataset.act === 'del' && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
       if (a.dataset.act === 'convert') convertLead(rec);
     });
-    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     $('#frm').addEventListener('submit', (e) => {
       e.preventDefault();
       const vals = {}; let bad = null;
@@ -494,7 +537,7 @@
     });
   }
   function confirmDel(what) { return window.confirm(`Delete this ${what.toLowerCase()}? This cannot be undone.`); }
-  function closeDrawer() { const o = $('#overlay'); if (o) o.remove(); document.body.style.overflow = ''; }
+  function closeDrawer() { const q = $('#qa'); if (q) q.remove(); const o = $('#overlay'); if (o) o.remove(); document.body.style.overflow = ''; }
 
   function toast(msg) {
     let box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.className = 'toasts'; box.setAttribute('role', 'status'); document.body.appendChild(box); }
