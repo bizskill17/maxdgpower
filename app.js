@@ -456,6 +456,16 @@
     const els = [...e.currentTarget.querySelectorAll('input,select,textarea')]; const i = els.indexOf(e.target);
     if (i > -1 && els[i + 1]) els[i + 1].focus();
   };
+  // picking a customer fills its contact, phone, branch and site/address from the Customer master
+  function fillFromCustomer(name) {
+    const c = all('customers').find((r) => r.name === name); if (!c) return;
+    const map = { contact: c.contact, phone: c.phone, branch: c.branch, site: c.address, email: c.email };
+    Object.entries(map).forEach(([k, v]) => {
+      const el = $('#f_' + k); if (!el || !v) return;
+      if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
+      el.value = v; const fl = el.closest('.fld'); if (fl) fl.classList.remove('err');
+    });
+  }
   const clearErr = (e) => { const fl = e.target.closest && e.target.closest('.fld'); if (fl) fl.classList.remove('err'); };
   const MAX_FILE = 1.5 * 1024 * 1024;
   function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
@@ -551,6 +561,7 @@
         const label = E[plus.dataset.qa].label(newRec);
         cfg.fields.filter((f) => f.ref === plus.dataset.qa).forEach((f) => { const el = $('#f_' + f.k); const cur = f.k === plus.dataset.for ? label : el.value; el.innerHTML = refOptionsHtml(f, cur); el.value = cur; });
         const el = $('#f_' + plus.dataset.for); el.closest('.fld').classList.remove('err'); el.focus();
+        if (plus.dataset.qa === 'customers') fillFromCustomer(el.value);
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'close') closeDrawer();
@@ -560,6 +571,7 @@
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     $('#frm').addEventListener('keydown', enterNext);
+    const custEl = $('#f_customer'); if (custEl) custEl.addEventListener('change', () => fillFromCustomer(custEl.value));
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
