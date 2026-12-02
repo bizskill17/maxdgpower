@@ -723,7 +723,7 @@
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       const columns = [...config.columns, ['status', 'Status']];
       main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
-        ${config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
+        ${item.id === 'jobs' ? '<button type="button" class="btn btn-dark" data-act="new" data-ent="serviceJobs">+ New Job</button>' : config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
         <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}"></div><div id="rows"></div></div>`;
       const search = $('#common-job-search');
@@ -743,8 +743,7 @@
         const type = event.target.value;
         if (!types.includes(type)) return;
         event.target.value = '';
-        if (item.id === 'jobs') openForm(COMMON_JOB_TYPES[type]);
-        else if (item.id === 'challans') openForm('challans', null, { type });
+        if (item.id === 'challans') openForm('challans', null, { type });
         else openForm('invoices', null, { source: type });
       });
     }
