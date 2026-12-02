@@ -362,7 +362,7 @@
   function renderModule(mod, viewId, q) {
     const m = M[mod]; const item = m.menu.find((x) => x.id === viewId) || m.menu[0];
     document.title = `${item.label} · ${m.name} — DG Set ERP`;
-    app().innerHTML = topbar(mod) + `<div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
+    app().innerHTML = `<button class="menu-btn float" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
       <aside class="side" id="side">
         <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
         <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
