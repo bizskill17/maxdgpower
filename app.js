@@ -488,7 +488,7 @@
       const t = term.toLowerCase();
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
-      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos</th><th>Status</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Delete</span></th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Photos">${(r.photos || []).length ? `<span class="minithumbs"><img src="${r.photos[0]}" alt="">${r.photos.length}</span>` : ''}</td><td data-label="Status">${badge(subStatus(r))}</td><td data-label=""><button type="button" class="x" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td></tr>`).join('')}</tbody></table></div>`
+      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${list.map((r) => `<tr><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Photos">${(r.photos || []).length ? `<span class="minithumbs"><img src="${r.photos[0]}" alt="">${r.photos.length}</span>` : ''}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
@@ -552,8 +552,17 @@
     if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
     return `<td data-label="${lab}">${esc(v)}</td>`;
   }
+  const IC = {
+    view: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    edit: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    del: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+  };
+  function actionsCell(ent, id, what, opts = {}) {
+    const n = esc(what || E[ent].one);
+    return `<td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="${ent}" data-id="${id}" aria-label="Edit ${n}" title="Edit">${IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
+  }
   function table(ent, cols, rows) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr tabindex="0" data-open="${ent}" data-id="${r.id}">${cols.map((k) => cell(ent, k, r)).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r))}</tr>`).join('')}</tbody></table></div>`;
   }
   function emptyState(ent, item) {
     return `<div class="empty"><h3>No ${esc(plural(E[ent].one.toLowerCase()))} yet</h3><p>Create the first one to see it here.</p><button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(E[ent].one)}</button></div>`;
@@ -707,21 +716,21 @@
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
   }
-  function openForm(ent, id, seed, note) {
+  function openForm(ent, id, seed, note, readOnly) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const data = rec ? { ...rec } : { ...(seed || {}) };
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     closeDrawer(); cur = data;
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
-    wrap.innerHTML = `<div class="drawer ${size}" role="dialog" aria-modal="true" aria-labelledby="dh">
-      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
+    wrap.innerHTML = `<div class="drawer ${size}${readOnly ? ' ro' : ''}" role="dialog" aria-modal="true" aria-labelledby="dh">
+      <div class="drawer-h"><div><h2 id="dh">${rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
-      <div class="drawer-f">${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
-        <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
+      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">Close</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+        <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
     wrap.addEventListener('click', (e) => {
@@ -753,11 +762,13 @@
       if (a.dataset.act === 'close') closeDrawer();
       if (a.dataset.act === 'del' && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
       if (a.dataset.act === 'convert') convertLead(rec);
+      if (a.dataset.act === 'toedit') openForm(ent, rec.id);
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
+    if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value);
       if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value);
@@ -804,14 +815,19 @@
 
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
-    const row = e.target.closest('tr[data-open]'); if (row && !e.target.closest('button')) return openForm(row.dataset.open, row.dataset.id);
+    const ra = e.target.closest('[data-rowact]');
+    if (ra) {
+      const { ent, id } = ra.dataset;
+      if (ra.dataset.rowact === 'view') return openForm(ent, id, null, null, true);
+      if (ra.dataset.rowact === 'edit') return openForm(ent, id);
+      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
+    }
     const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
     const act = a.dataset.act;
     if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed); }
     if (act === 'menu') { $('#side').classList.toggle('open'); $('#scrim').classList.toggle('open'); }
     if (act === 'csv') exportCsv(a.dataset.ent, a.dataset.src);
   });
-  document.addEventListener('keydown', (e) => { const row = e.target.closest && e.target.closest('tr[data-open]'); if (row && e.key === 'Enter') openForm(row.dataset.open, row.dataset.id); });
 
   // one-time renumbering of records saved before the new formats (LD → 26-27/LN…, SJC → 26-27/JN…)
   function migrateNumbers() {
