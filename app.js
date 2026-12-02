@@ -55,8 +55,7 @@
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel'])],
       cols: ['no', 'date', 'leadNo', 'customer', 'site', 'jobType', 'subtasks', 'status'], noDelete: true,
-      invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
-      guard: (r) => (r.status === 'Complete' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before marking it Complete (Service → FSR Reports).' : '' },
+      invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], req: true }, { k: 'jobNo', l: 'Job card no', t: 'text' }, F.customer, { k: 'items', l: 'Items / DG set', t: 'textarea', wide: true }, { k: 'vehicle', l: 'Vehicle no', t: 'text' }, { k: 'ewb', l: 'E-way bill no', t: 'text' }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'] }, st(['Draft', 'Dispatched', 'Delivered', 'Returned'])],
@@ -154,18 +153,14 @@
 
   // ---------- modules & menus ----------
   const M = {
-    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Job Items', 'Charge / Parts lines', 'Delivery Challan', 'FSR', 'Close Job', 'Invoice to Accounts'],
+    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Job Items', 'Delivery Challan', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Job Items', view: 'subtasks' },
-        { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['date', 'no', 'customer', 'site', 'jobType', 'subtasks', 'status'], sort: 'date', filter: { status: ['Open'] } },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
-        { id: 'fsr', label: 'FSR Reports', entity: 'fsr' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
-        { id: 'equipment', label: 'Customer DG Sets', entity: 'customerDG' },
-        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Service', 'serviceJobs', 'fsr', 'invoices:Service'] },
       ] },
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
       menu: [
@@ -460,7 +455,7 @@
     const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, n: i + 1, job: j })));
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
     let active = q.get('status') || ''; let who = ''; let term = '';
-    main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1><p class="sub">Every job item across all jobs, with its own assignee. An item is Completed once its Complete Date is filled. Tap one to open its job.</p></div></div>
+    main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search job items…" id="q" aria-label="Search job items">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
       <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div></div><div id="rows"></div></div>`;
