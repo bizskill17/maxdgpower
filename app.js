@@ -81,9 +81,10 @@
       invoiceOn: { status: 'Closed', source: 'Trading', amount: (r) => +r.amount || 0 },
       challanOn: { status: 'Dispatched', type: 'Trading' } },
 
-    items: { one: 'Item', prefix: null, label: (r) => (r.code ? `${r.code} — ${r.name || ''}` : (r.name || '')), statusKey: 'category',
-      fields: [{ k: 'code', l: 'Item code', t: 'text', req: true }, { k: 'name', l: 'Item name', t: 'text', req: true }, { k: 'category', l: 'Category', t: 'select', o: O.category }, { k: 'hsn', l: 'HSN', t: 'text' }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom }, { k: 'price', l: 'Sale price (₹)', t: 'money' }, F.branch, { k: 'stock', l: 'Stock on hand', t: 'number', def: '0' }, { k: 'reorder', l: 'Reorder level', t: 'number', def: '0' }],
-      cols: ['code', 'name', 'category', 'branch', 'stock', 'stockFlag', 'price'] },
+    items: { one: 'Item', prefix: null, label: (r) => (r.code ? `${r.code} — ${r.name || ''}` : (r.name || '')),
+      fields: [{ k: 'name', l: 'Item name', t: 'text', req: true, wide: true }, { k: 'hsn', l: 'HSN', t: 'text' }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom }, { k: 'reorder', l: 'Reorder level', t: 'number' },
+        { k: 'code', l: 'Item code', t: 'text', hidden: true }, { k: 'category', l: 'Category', t: 'select', o: O.category, hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'price', l: 'Sale price (₹)', t: 'money', hidden: true }, { ...F.branch, hidden: true }, { k: 'stock', l: 'Stock on hand', t: 'number', hidden: true }],
+      cols: ['name', 'hsn', 'uom', 'reorder'] },
 
     purchaseOrders: { one: 'Purchase Order', prefix: 'PO', label: (r) => `${r.no} — ${r.vendor || ''}`,
       fields: [F.date, { k: 'vendor', l: 'Vendor', t: 'ref', ref: 'vendors', req: true }, F.branch, { k: 'items', l: 'Items', t: 'textarea', wide: true }, { k: 'amount', l: 'Amount (₹)', t: 'money' }, { k: 'grnNo', l: 'GRN / bill no', t: 'text', hint: 'Fill when material is received' }, st(['Draft', 'Ordered', 'Received (GRN)'])],
