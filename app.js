@@ -49,8 +49,8 @@
 
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
-      cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo'], noChips: true },
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
+      cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.leadNo, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
@@ -335,7 +335,7 @@
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
-    if (ent === 'leads' && rec.type === 'Service' && rec.chargeable === 'Yes' && !rec.jobNo) {
+    if (ent === 'leads' && rec.type === 'Service' && rec.chargeable === 'Yes' && canCancelLead(rec)) {
       const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
       setField('leads', rec.id, 'jobNo', job.no); setField('leads', rec.id, 'status', 'Won');
     }
@@ -391,6 +391,7 @@
     return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n'), subtasks: JSON.stringify(leadItems(lead)) };
   }
   function convertLead(lead) {
+    if (!canCancelLead(lead) || ['Won', 'Lost'].includes(lead.status)) return;
     const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
     const [ent, mod, view] = map[lead.type] || map.Service;
     update('leads', lead.id, { status: 'Won' });
@@ -602,7 +603,7 @@
     draw();
   }
 
-  const BADGE = { green: ['Complete', 'Attached', 'Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Cancel', 'Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
+  const BADGE = { green: ['Complete', 'Attached', 'Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Cancel', 'Cancelled', 'Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
   const badge = (v) => { const c = Object.keys(BADGE).find((k) => BADGE[k].includes(v)) || 'gray'; return v ? `<span class="badge b-${c}">${esc(v)}</span>` : ''; };
 
   function cell(ent, k, r) {
@@ -797,6 +798,20 @@
       .map((job) => ({ ent, job })));
   }
 
+  function canCancelLead(lead) {
+    return Boolean(lead && lead.status !== 'Cancelled' && !lead.jobNo && !leadJobs(lead).length);
+  }
+
+  function cancelLead(id) {
+    const lead = all('leads').find((rec) => rec.id === id);
+    if (!canCancelLead(lead)) return;
+    if (!window.confirm(`Cancel lead ${lead.no}?`)) return;
+    update('leads', id, { status: 'Cancelled' });
+    closeDrawer();
+    route();
+    toast('Lead cancelled');
+  }
+
   function recordButton(ent, rec) {
     return `<button type="button" class="lead-record" data-detail-entity="${ent}" data-detail-id="${esc(rec.id)}">${esc(rec.no || E[ent].one)}</button>`;
   }
@@ -876,7 +891,8 @@
           ${detailTable(['Quotation No.', 'Date', 'Amount', 'Status'], quotations.map((rec) => [recordButton('quotations', rec), esc(fmtDate(rec.date)), inr(rec.amount), badge(rec.status)]), '')}
         </section>` : ''}
       </div>
-      <div class="drawer-f"><span class="sp"></span><button type="button" class="btn btn-primary" data-lead-action="edit">Edit Lead</button></div>
+      <div class="drawer-f">${canCancelLead(lead) ? '<button type="button" class="btn btn-danger" data-lead-action="cancel">Cancel Lead</button>' : ''}
+        <span class="sp"></span><button type="button" class="btn btn-primary" data-lead-action="edit">Edit Lead</button></div>
     </div>`;
     document.body.appendChild(wrap);
     document.body.style.overflow = 'hidden';
@@ -885,6 +901,7 @@
       const action = event.target.closest('[data-lead-action]')?.dataset.leadAction;
       if (action === 'back') (onClose || closeDrawer)();
       if (action === 'edit') openForm('leads', id);
+      if (action === 'cancel') cancelLead(id);
       const link = event.target.closest('[data-detail-entity]');
       if (link) openDetailRecord(link.dataset.detailEntity, link.dataset.detailId, () => openLeadDetails(id, onClose));
     });
@@ -911,7 +928,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
@@ -944,7 +961,8 @@
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'close') (onClose || closeDrawer)();
-      if (a.dataset.act === 'del' && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
+      if (a.dataset.act === 'cancel-lead') cancelLead(rec?.id);
+      if (a.dataset.act === 'del' && !cfg.noDelete && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
       if (a.dataset.act === 'convert') convertLead(rec);
       if (a.dataset.act === 'toedit') openForm(ent, rec.id);
     });
@@ -1004,7 +1022,7 @@
       const { ent, id } = ra.dataset;
       if (ra.dataset.rowact === 'view') return openDetailRecord(ent, id);
       if (ra.dataset.rowact === 'edit') return openForm(ent, id);
-      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
+      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && !E[ent].noDelete && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
     }
     const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
     const act = a.dataset.act;
