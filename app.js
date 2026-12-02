@@ -53,8 +53,8 @@
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel'])],
-      cols: ['no', 'date', 'leadNo', 'customer', 'site', 'jobType', 'subtasks', 'status'], noDelete: true,
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }],
+      cols: ['no', 'date', 'leadNo', 'customer', 'site', 'jobType', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -585,6 +585,7 @@
     for (const f of fields) {
       if (f.hidden) continue;
       const el = $('#' + prefix + f.k);
+      if (f.showIf && el.closest('.fld').hidden) { vals[f.k] = ''; continue; }
       if (f.t === 'file') {
         const file = el.files && el.files[0];
         if (file && file.size > MAX_FILE) { toast('File is larger than 1.5 MB. Please attach a smaller PDF or photo.'); return null; }
@@ -683,7 +684,7 @@
       <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
       <div class="drawer-f">${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
@@ -723,6 +724,7 @@
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
     wrap.addEventListener('change', (e) => {
+      if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
       if (e.target.id === 'f_jobNo' && ent === 'challans') { const job = byNoPrefix('serviceJobs', e.target.value); if (job && job.customer) { const c = $('#f_customer'); if (![...c.options].some((o) => o.value === job.customer)) c.insertAdjacentHTML('beforeend', `<option>${esc(job.customer)}</option>`); c.value = job.customer; c.closest('.fld').classList.remove('err'); } }
     });
