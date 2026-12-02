@@ -185,6 +185,9 @@ tbody tr{cursor:default}
 .drawer.ro input:disabled:not([type=radio]):not([type=checkbox]),.drawer.ro select:disabled,.drawer.ro textarea:disabled{background:#F8FAFC;color:#0F172A;opacity:1;-webkit-text-fill-color:#0F172A;cursor:default}
 .drawer.ro select:disabled{-webkit-appearance:none;appearance:none}
 
+.drawer.ro ::placeholder{color:transparent;-webkit-text-fill-color:transparent}
+.drawer.ro input[type=date]:disabled:invalid,.drawer.ro input[type=date]:disabled[value='']{color:transparent;-webkit-text-fill-color:transparent}
+
 /* item picker cell */
 .l-itemcell{display:flex;align-items:stretch;background:#fff}
 .subs .subrow .l-itemcell select{flex:1;border:0;min-width:0}
