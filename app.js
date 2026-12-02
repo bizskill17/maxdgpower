@@ -219,7 +219,6 @@
         { id: 'users', label: 'Users & Roles', entity: 'users' },
         { id: 'customers', label: 'Customer', entity: 'customers' },
         { id: 'items', label: 'Item', entity: 'items' },
-        { id: 'models', label: 'DG Makes & Models', entity: 'dgModels' },
         { id: 'vendors', label: 'Vendors', entity: 'vendors' },
         { id: 'templates', label: 'Print & WhatsApp Templates', entity: 'templates' },
       ] },
