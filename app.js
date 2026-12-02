@@ -53,8 +53,8 @@
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, F.engineer, { k: 'visitDate', l: 'Visit date', t: 'date' }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hint: 'Optional' }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hint: 'Optional' }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
-      cols: ['no', 'date', 'customer', 'jobType', 'engineer', 'subtasks', 'status'],
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
+      cols: ['no', 'date', 'leadNo', 'customer', 'jobType', 'subtasks', 'status'],
       invoiceOn: { status: 'Closed', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
       guard: (r) => (r.status === 'Closed' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before closing it (Service → FSR Reports).' : '' },
 
@@ -160,7 +160,7 @@
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Job Items', view: 'subtasks' },
-        { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['visitDate', 'engineer', 'no', 'customer', 'jobType', 'status'], sort: 'visitDate', filter: { status: ['Open', 'Assigned', 'In Progress'] } },
+        { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['date', 'no', 'customer', 'jobType', 'subtasks', 'status'], sort: 'date', filter: { status: ['Open', 'Assigned', 'In Progress'] } },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
         { id: 'fsr', label: 'FSR Reports', entity: 'fsr' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
