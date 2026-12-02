@@ -854,6 +854,15 @@
     });
     toast(`Updated ${olds.length} old number${olds.length > 1 ? 's' : ''} to the new format`);
   }
+  // one-time clean-up requested on 2 Dec 2026: remove all leads, jobs, challans and invoices (masters are kept)
+  try {
+    if (!localStorage.getItem(KEY + 'reset-2026-12-02')) {
+      const had = ['leads', 'serviceJobs', 'challans', 'invoices'].reduce((n, ent) => n + all(ent).length, 0);
+      ['leads', 'serviceJobs', 'challans', 'invoices'].forEach((ent) => { localStorage.removeItem(KEY + ent); cache[ent] = []; });
+      localStorage.setItem(KEY + 'reset-2026-12-02', '1');
+      if (had) setTimeout(() => toast('All leads, jobs, delivery challans and invoices have been cleared'), 300);
+    }
+  } catch (e) { /* keep app usable */ }
   try { migrateNumbers(); } catch (e) { /* keep app usable */ }
   try {
     const map = { 'Assigned': 'Open', 'In Progress': 'Open', 'FSR Pending': 'Open', 'Closed': 'Complete' }; let ch = false;
