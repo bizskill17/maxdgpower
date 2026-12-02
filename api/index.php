@@ -7,6 +7,7 @@
  * GitHub secrets (it is never committed).
  */
 declare(strict_types=1);
+date_default_timezone_set('UTC');
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -40,15 +41,127 @@ function db(): PDO {
         pass_hash VARCHAR(255) NOT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS records (
-        ent VARCHAR(40) NOT NULL,
-        id VARCHAR(64) NOT NULL,
-        data LONGTEXT NOT NULL,
-        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        updated_by VARCHAR(60) NOT NULL DEFAULT '',
-        PRIMARY KEY (ent, id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(60) PRIMARY KEY, v TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     return $pdo;
+}
+
+// ---------- one table per form, one column per field (schema.php is generated from the forms) ----------
+function schema(): array { static $s = null; return $s ?? ($s = require __DIR__ . '/schema.php'); }
+function q(string $n): string { return '`' . str_replace('`', '', $n) . '`'; }
+function ensureSchema(): void {
+    static $done = false; if ($done) return; $done = true;
+    $pdo = db(); $hash = md5(serialize(schema()) . 'v2');
+    $st = $pdo->prepare('SELECT v FROM app_meta WHERE k = ?'); $st->execute(['schema_hash']);
+    if ($st->fetchColumn() === $hash) return;
+    $tables = [];
+    foreach (schema() as $ent => $s) {
+        $tables[$s['table']] = ['id' => 'VARCHAR(64) NOT NULL PRIMARY KEY'] + array_map(fn($c) => $c['type'] . ' NULL', array_column($s['cols'], null, 'col'));
+        $tables[$s['table']] = array_map(fn($c) => is_array($c) ? $c['type'] . ' NULL' : $c, $tables[$s['table']]);
+        foreach ($s['children'] as $ch) {
+            $cols = ['id' => 'INT AUTO_INCREMENT PRIMARY KEY', $ch['fk'] => 'VARCHAR(64) NOT NULL', 'sort_order' => 'INT NOT NULL DEFAULT 0'];
+            foreach ($ch['cols'] as $c) $cols[$c['col']] = $c['type'] . ' NULL';
+            $tables[$ch['table']] = $cols;
+            if (!empty($ch['photos'])) $tables[$ch['photos']['table']] = ['id' => 'INT AUTO_INCREMENT PRIMARY KEY', $ch['photos']['fk'] => 'INT NOT NULL', 'sort_order' => 'INT NOT NULL DEFAULT 0', $ch['photos']['col'] => 'VARCHAR(255) NOT NULL'];
+        }
+    }
+    foreach ($tables as $t => $cols) {
+        $defs = []; foreach ($cols as $c => $type) $defs[] = q($c) . ' ' . $type;
+        $pdo->exec('CREATE TABLE IF NOT EXISTS ' . q($t) . ' (' . implode(', ', $defs) . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $have = $pdo->query('SHOW COLUMNS FROM ' . q($t))->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($cols as $c => $type) if (!in_array($c, $have, true)) $pdo->exec('ALTER TABLE ' . q($t) . ' ADD COLUMN ' . q($c) . ' ' . str_replace(' PRIMARY KEY', '', $type));
+        if (str_ends_with($t, '_items') || $t === 'job_item_photos') {
+            $fk = array_keys($cols)[1];
+            $idx = $pdo->query('SHOW INDEX FROM ' . q($t) . ' WHERE Key_name = ' . $pdo->quote('ix_' . $fk))->fetch();
+            if (!$idx) $pdo->exec('ALTER TABLE ' . q($t) . ' ADD INDEX ' . q('ix_' . $fk) . ' (' . q($fk) . ')');
+        }
+    }
+    $pdo->prepare('REPLACE INTO app_meta (k, v) VALUES (?, ?)')->execute(['schema_hash', $hash]);
+    migrateJsonRecords();
+}
+function toDb(string $type, $v) {
+    if ($v === null || $v === '' || is_array($v)) return null;
+    $v = (string) $v;
+    if (str_starts_with($type, 'DECIMAL')) { $v = str_replace([',', '₹', ' '], '', $v); return is_numeric($v) ? $v : null; }
+    if ($type === 'DATE') return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? $v : null;
+    if ($type === 'DATETIME') { $t = strtotime($v); return $t ? date('Y-m-d H:i:s', $t) : null; }
+    if (preg_match('/^VARCHAR\((\d+)\)/', $type, $m)) return mb_substr($v, 0, (int) $m[1]);
+    return $v;
+}
+function fromDb(string $type, $v) {
+    if ($v === null) return null;
+    if (str_starts_with($type, 'DECIMAL')) { $v = (string) $v; return str_contains($v, '.') ? rtrim(rtrim($v, '0'), '.') : $v; }
+    if ($type === 'DATETIME') return str_replace(' ', 'T', (string) $v) . '.000Z';
+    return (string) $v;
+}
+function saveRecord(string $ent, string $id, array $data): void {
+    $s = schema()[$ent] ?? null; if (!$s) return;
+    $pdo = db(); $cols = ['id']; $vals = [$id];
+    foreach ($s['cols'] as $key => $c) { $cols[] = $c['col']; $vals[] = toDb($c['type'], $data[$key] ?? null); }
+    $upd = implode(', ', array_map(fn($c) => q($c) . ' = VALUES(' . q($c) . ')', array_slice($cols, 1)));
+    $pdo->prepare('INSERT INTO ' . q($s['table']) . ' (' . implode(', ', array_map('q', $cols)) . ') VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ') ON DUPLICATE KEY UPDATE ' . $upd)->execute($vals);
+    foreach ($s['children'] as $key => $ch) {
+        deleteChildren($ch, $id);
+        $list = json_decode((string) ($data[$key] ?? '[]'), true); if (!is_array($list)) continue;
+        $ccols = array_merge([$ch['fk'], 'sort_order'], array_column($ch['cols'], 'col'));
+        $ins = $pdo->prepare('INSERT INTO ' . q($ch['table']) . ' (' . implode(', ', array_map('q', $ccols)) . ') VALUES (' . implode(', ', array_fill(0, count($ccols), '?')) . ')');
+        foreach (array_values($list) as $i => $row) {
+            if (!is_array($row)) continue;
+            $v = [$id, $i]; foreach ($ch['cols'] as $k => $c) $v[] = toDb($c['type'], $row[$k] ?? null);
+            $ins->execute($v);
+            if (!empty($ch['photos']) && !empty($row[$ch['photos']['key']]) && is_array($row[$ch['photos']['key']])) {
+                $rid = (int) $pdo->lastInsertId(); $p = $ch['photos'];
+                $pi = $pdo->prepare('INSERT INTO ' . q($p['table']) . ' (' . q($p['fk']) . ', sort_order, ' . q($p['col']) . ') VALUES (?, ?, ?)');
+                foreach (array_values($row[$p['key']]) as $j => $url) if (is_string($url) && $url !== '') $pi->execute([$rid, $j, mb_substr($url, 0, 255)]);
+            }
+        }
+    }
+}
+function deleteChildren(array $ch, string $id): void {
+    $pdo = db();
+    if (!empty($ch['photos'])) $pdo->prepare('DELETE p FROM ' . q($ch['photos']['table']) . ' p JOIN ' . q($ch['table']) . ' c ON c.id = p.' . q($ch['photos']['fk']) . ' WHERE c.' . q($ch['fk']) . ' = ?')->execute([$id]);
+    $pdo->prepare('DELETE FROM ' . q($ch['table']) . ' WHERE ' . q($ch['fk']) . ' = ?')->execute([$id]);
+}
+function deleteRecord(string $ent, string $id): void {
+    $s = schema()[$ent] ?? null; if (!$s) return;
+    foreach ($s['children'] as $ch) deleteChildren($ch, $id);
+    db()->prepare('DELETE FROM ' . q($s['table']) . ' WHERE id = ?')->execute([$id]);
+}
+function loadAll(): array {
+    $pdo = db(); $by = [];
+    foreach (schema() as $ent => $s) {
+        $rows = $pdo->query('SELECT * FROM ' . q($s['table']) . ' ORDER BY created_at DESC')->fetchAll(); if (!$rows) continue;
+        $kids = [];
+        foreach ($s['children'] as $key => $ch) {
+            $photos = [];
+            if (!empty($ch['photos'])) foreach ($pdo->query('SELECT * FROM ' . q($ch['photos']['table']) . ' ORDER BY sort_order') as $p) $photos[$p[$ch['photos']['fk']]][] = $p[$ch['photos']['col']];
+            foreach ($pdo->query('SELECT * FROM ' . q($ch['table']) . ' ORDER BY sort_order') as $r) {
+                $o = []; foreach ($ch['cols'] as $k => $c) { $v = fromDb($c['type'], $r[$c['col']]); $o[$k] = $v ?? ''; }
+                if (!empty($ch['photos'])) $o[$ch['photos']['key']] = $photos[$r['id']] ?? [];
+                $kids[$key][$r[$ch['fk']]][] = $o;
+            }
+        }
+        foreach ($rows as $r) {
+            $o = ['id' => $r['id']];
+            foreach ($s['cols'] as $k => $c) { $v = fromDb($c['type'], $r[$c['col']] ?? null); if ($v !== null) $o[$k] = $v; }
+            foreach ($s['children'] as $key => $ch) $o[$key] = json_encode($kids[$key][$r['id']] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $by[$ent][] = $o;
+        }
+    }
+    return $by;
+}
+// data saved before the switch (one JSON row per record) moves into the new tables once, then that table is removed
+function migrateJsonRecords(): void {
+    $pdo = db();
+    if (!$pdo->query("SHOW TABLES LIKE 'records'")->fetch()) return;
+    $pdo->beginTransaction();
+    $n = 0;
+    foreach ($pdo->query('SELECT ent, id, data FROM records') as $row) {
+        $d = json_decode($row['data'], true); if (!is_array($d) || !isset(schema()[$row['ent']])) continue;
+        saveRecord($row['ent'], $row['id'], $d); $n++;
+    }
+    $pdo->commit();
+    $pdo->exec('DROP TABLE records');
+    error_log("[maxdg api] moved $n records into separate tables");
 }
 
 function userCount(): int { return (int) db()->query('SELECT COUNT(*) FROM app_users')->fetchColumn(); }
@@ -79,7 +192,7 @@ $r = $_GET['r'] ?? '';
 try {
     switch ($r) {
         case 'status':
-            seedAdmin();
+            seedAdmin(); ensureSchema();
             out(['ok' => true, 'setup' => userCount() === 0, 'user' => me()]);
 
         case 'setup': // first admin account; needs the one-time setup code
@@ -110,26 +223,20 @@ try {
     // ---- everything below needs a login ----
     $user = requireLogin();
     switch ($r) {
-        case 'all': // every record, grouped by entity
-            $by = [];
-            foreach (db()->query('SELECT ent, data FROM records ORDER BY updated_at DESC') as $row) {
-                $d = json_decode($row['data'], true); if (is_array($d)) $by[$row['ent']][] = $d;
-            }
-            out(['data' => (object) $by]);
+        case 'all': // every record, grouped by form
+            ensureSchema();
+            out(['data' => (object) loadAll()]);
 
         case 'save': // batch of upserts / deletes: {ops:[{ent,id,data}|{ent,id,del:true}]}
             post(); $in = body(); $ops = $in['ops'] ?? [];
             if (!is_array($ops) || count($ops) > 2000) out(['error' => 'Bad request'], 400);
-            $pdo = db(); $pdo->beginTransaction();
-            $up = $pdo->prepare('INSERT INTO records (ent, id, data, updated_by) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data), updated_by = VALUES(updated_by)');
-            $del = $pdo->prepare('DELETE FROM records WHERE ent = ? AND id = ?');
+            ensureSchema(); $pdo = db(); $pdo->beginTransaction();
             foreach ($ops as $op) {
                 $ent = (string) ($op['ent'] ?? ''); $id = (string) ($op['id'] ?? '');
-                if (!preg_match('/^[A-Za-z]{1,40}$/', $ent) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) { $pdo->rollBack(); out(['error' => 'Bad record id'], 400); }
-                if (!empty($op['del'])) { $del->execute([$ent, $id]); continue; }
+                if (!isset(schema()[$ent]) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) { $pdo->rollBack(); out(['error' => 'Bad record'], 400); }
+                if (!empty($op['del'])) { deleteRecord($ent, $id); continue; }
                 $data = $op['data'] ?? null; if (!is_array($data)) { $pdo->rollBack(); out(['error' => 'Bad record'], 400); }
-                $data['id'] = $id;
-                $up->execute([$ent, $id, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $user['username']]);
+                saveRecord($ent, $id, $data);
             }
             $pdo->commit();
             out(['ok' => true, 'saved' => count($ops)]);

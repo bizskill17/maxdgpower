@@ -14,6 +14,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Build database schema from the forms
+        run: node tools/gen-schema.js
+
       - name: Write server config from secrets
         env:
           DB_NAME: ${{ secrets.DB_NAME }}
@@ -41,11 +44,11 @@ jobs:
           set net:max-retries 3
           set net:timeout 30
           set cmd:fail-exit no
-          rm -rf public_html .git .github docs design README.md
+          rm -rf public_html .git .github docs design tools README.md
           set cmd:fail-exit yes
           mirror --reverse --verbose --only-newer \
             --exclude '^\.git' --exclude '^\.github/' \
-            --exclude '^docs/' --exclude '^design/' \
+            --exclude '^docs/' --exclude '^design/' --exclude '^tools/' \
             --exclude '^README\.md$' \
             ./ ./
           bye
