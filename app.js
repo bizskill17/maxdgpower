@@ -68,8 +68,11 @@
       cols: ['no', 'date', 'jobNo', 'engineer', 'customerName', 'status'] },
 
     invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Trading', 'Rental', 'AMC'], req: true }, { k: 'jobNo', l: 'Job / contract no', t: 'text' }, F.customer, F.branch, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state }, F.remarks, st(['Draft', 'Final', 'Paid'])],
-      cols: ['no', 'date', 'source', 'customer', 'taxable', 'total', 'status'] },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, F.branch,
+        { k: 'billNo', l: 'Bill No.', t: 'text' }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB' }, { k: 'billDate', l: 'Bill Date', t: 'date' }, { k: 'billAmount', l: 'Bill Amount (₹)', t: 'money' }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
+        { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
+        { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
+      cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billNo', 'billDate', 'billAmount', 'pdf'], noChips: true },
 
     customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
       fields: [F.customer, { k: 'site', l: 'Site', t: 'text' }, { k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text' }, { k: 'kva', l: 'Rating (kVA)', t: 'number', req: true }, { k: 'engineSerial', l: 'Engine serial no', t: 'text', req: true }, { k: 'altSerial', l: 'Alternator serial no', t: 'text' }, { k: 'installDate', l: 'Installation date', t: 'date' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'warranty', l: 'Coverage', t: 'select', o: ['In Warranty', 'Under AMC', 'Out of Warranty'], def: 'Out of Warranty' }],
@@ -421,6 +424,15 @@
   // generic item table (used by Delivery Challan)
   const parseLines = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + ' 46px';
+  function jobInfoHtml(jobVal) {
+    const job = byNoPrefix('serviceJobs', jobVal);
+    if (!job) return '<p class="hint" style="margin:0">Select a Job No. to see its job items and delivery challans.</p>';
+    const items = parseSubs(job.subtasks);
+    const dcs = all('challans').filter((c) => c.jobNo && (c.jobNo === job.no || c.jobNo.startsWith(job.no + ' ')));
+    const t1 = items.length ? `<table class="infotbl"><thead><tr><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Status</th></tr></thead><tbody>${items.map((t) => `<tr><td>${esc(t.task)}</td><td>${esc(fmtDate(t.assigned))}</td><td>${esc(t.assignee || '')}</td><td>${esc(fmtDate(t.completed))}</td><td>${esc(t.remarks || '')}</td><td>${badge(subStatus(t))}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No job items on this job.</p>';
+    const t2 = dcs.length ? `<table class="infotbl"><thead><tr><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
+    return `<h3 class="infoh">Job Items — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Delivery Challans</h3>${t2}`;
+  }
   function itemOptions(v) {
     const opts = all('items').map((r) => E.items.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
     return `<option value="">${opts.length ? 'Select item' : 'No items yet — tap + to add'}</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
@@ -565,6 +577,7 @@
   // picking a linked record fills (and locks) fields copied from it
   const LINKS = {
     challans: { jobNo: { ent: 'serviceJobs', map: { customer: 'customer' } } },
+    invoices: { jobNo: { ent: 'serviceJobs', map: { customer: 'customer', branch: 'branch' } } },
     serviceJobs: { leadNo: { ent: 'leads', map: { customer: 'customer', branch: 'branch', site: 'address' } } },
   };
   function setVal(k, v) {
@@ -609,7 +622,7 @@
   async function collect(fields, prefix, existing) {
     const vals = {}; let bad = null;
     for (const f of fields) {
-      if (f.hidden) continue;
+      if (f.hidden || f.virtual) continue;
       const el = $('#' + prefix + f.k);
       if (f.showIf && el.closest('.fld').hidden) { vals[f.k] = ''; continue; }
       if (f.t === 'file') {
@@ -689,13 +702,14 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
+    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo)}</div>`;
     if (f.t === 'lines') {
       let list = parseLines(v); if (!list.length) list = [{}];
       return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div><button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button></div>`;
     }
     if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
-    if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
+    if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept="${f.accept || '.pdf,image/*'}">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
   }
@@ -710,7 +724,7 @@
       <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
       <div class="drawer-f">${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
@@ -752,6 +766,7 @@
     applyLocks(ent);
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value);
+      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value);
       if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
     });
@@ -785,8 +800,8 @@
 
   function exportCsv(ent, src) {
     const filt = src ? (ent === 'invoices' ? { source: src } : { type: src }) : null;
-    const recs = all(ent).filter((r) => matches(r, filt)); const keys = ['no'].concat(E[ent].fields.map((f) => f.k));
-    const head = ['No'].concat(E[ent].fields.map((f) => f.l));
+    const recs = all(ent).filter((r) => matches(r, filt)); const flds = E[ent].fields.filter((f) => !f.virtual); const keys = ['no'].concat(flds.map((f) => f.k));
+    const head = ['No'].concat(flds.map((f) => f.l));
     const line = (arr) => arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
     const isFile = (k) => (fieldOf(ent, k) || {}).t === 'file';
     const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : (fieldOf(ent, k) || {}).t === 'lines' ? parseLines(r[k]).map((x) => `${x.item} x ${x.qty || ''} ${x.unit || ''}${x.remarks ? ' (' + x.remarks + ')' : ''}`).join('; ') : (fieldOf(ent, k) || {}).t === 'subtasks' ? parseSubs(r[k]).map((t) => `${t.task} [${t.assignee || '-'}] assigned ${t.assigned || '-'} completed ${t.completed || '-'}${t.remarks ? ' (' + t.remarks + ')' : ''}${(t.photos || []).length ? ' [' + t.photos.length + ' photos]' : ''}`).join('; ') : r[k])))).join('\n');

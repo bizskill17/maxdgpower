@@ -165,6 +165,13 @@ td{word-break:break-word}
 .fld select.locked,.fld input.locked{background:#F1F5F9;color:#0F172A;opacity:1;cursor:not-allowed;-webkit-appearance:none;appearance:none}
 .refrow .plus[hidden]{display:none}
 
+/* job info (invoice) */
+.jobinfo{border-top:1px solid #E2E8F0;padding-top:6px}
+.infoh{margin:12px 0 6px;font-size:14px;font-weight:600;color:#0F172A}
+.infotbl{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+.infotbl th{background:#F1F5F9;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#475569;padding:8px 10px;border:1px solid #CBD5E1}
+.infotbl td{padding:8px 10px;border:1px solid #CBD5E1;vertical-align:top}
+
 /* item picker cell */
 .l-itemcell{display:flex;align-items:stretch;background:#fff}
 .subs .subrow .l-itemcell select{flex:1;border:0;min-width:0}
