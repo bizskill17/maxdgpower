@@ -645,7 +645,7 @@
       parseLines(rec.completedVisits).forEach((visit) => addEntry(visit.scheduledDate, rec, visit.completedDate));
     });
     const entry = (rec, day = rec.nextDate, completedDate) => `<div class="amc-event">
-      <button type="button" class="amc-entry${completedDate ? ' amc-completed' : ''}" data-amc-id="${esc(rec.id)}" aria-expanded="false">${completedDate ? '✓ ' : ''}${esc(rec.customer)}${rec.kva ? ` · ${esc(rec.kva)} kVA` : ''}</button>
+      <button type="button" class="amc-entry ${completedDate ? 'amc-completed' : day && day < now ? 'amc-overdue' : 'amc-scheduled'}" data-amc-id="${esc(rec.id)}" aria-expanded="false">${completedDate ? '✓ ' : ''}${esc(rec.customer)}${rec.kva ? ` · ${esc(rec.kva)} kVA` : ''}</button>
       <div class="amc-popup">
         <strong>${esc(rec.customer)}</strong>
         ${day ? `<div>Scheduled ${amcDateLabel(day)}</div>` : ''}
@@ -663,8 +663,9 @@
       if (number < 1 || number > dayCount) return '<div class="amc-day amc-blank" aria-hidden="true"></div>';
       const day = `${amcMonth}-${String(number).padStart(2, '0')}`;
       const records = dayEntries(day);
-      return `<div class="amc-day${day === amcDay ? ' amc-selected' : ''}">
-        <button type="button" class="amc-day-button" data-amc-day="${day}" aria-label="${amcDateLabel(day)}${records.length ? `, ${records.length} AMC` : ''}" aria-pressed="${day === amcDay}">${number}</button>
+      const selected = amcDayPicked && day === amcDay;
+      return `<div class="amc-day${selected ? ' amc-selected' : ''}">
+        <button type="button" class="amc-day-button" data-amc-day="${day}" aria-label="${amcDateLabel(day)}${records.length ? `, ${records.length} AMC` : ''}" aria-pressed="${selected}">${number}</button>
         ${records.length ? `<span class="amc-day-count" aria-hidden="true">${records.length}</span>` : ''}
         <div class="amc-day-entries">${records.join('')}</div></div>`;
     }).join('');
@@ -674,8 +675,10 @@
       <section class="card amc-calendar"><div class="amc-toolbar">
         <h2>${title}</h2><div class="amc-controls">
         <button type="button" class="btn btn-sm" data-amc-move="-1" aria-label="Previous month">‹</button>
-        <button type="button" class="btn btn-sm" data-amc-move="0">Today</button>
         <button type="button" class="btn btn-sm" data-amc-move="1" aria-label="Next month">›</button></div></div>
+        <div class="amc-legend" aria-label="Visit status">
+          <span class="amc-scheduled">Scheduled</span><span class="amc-overdue">Overdue</span><span class="amc-completed">Completed</span>
+        </div>
         <div class="amc-grid">${weeks.map((day) => `<div class="amc-weekday">${day}</div>`).join('')}${boxes}</div></section>
       <div class="amc-selected-summary"><section class="card amc-summary"><h2>${amcDateLabel(amcDay)}</h2>
         ${dayEntries(amcDay).join('') || '<p class="muted">No AMC scheduled on this date.</p>'}</section></div>
@@ -705,7 +708,7 @@
       } else if (button.dataset.amcMove) {
         const move = Number(button.dataset.amcMove);
         first.setUTCMonth(first.getUTCMonth() + move);
-        amcMonth = move ? first.toISOString().slice(0, 7) : now.slice(0, 7);
+        amcMonth = first.toISOString().slice(0, 7);
         amcDay = amcMonth === now.slice(0, 7) ? now : amcMonth + '-01';
         amcDayPicked = false;
       } else return;
