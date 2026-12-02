@@ -324,3 +324,14 @@ tbody tr{cursor:default}
   .amc-day-entries{display:none}
   .amc-selected-summary{display:block}
 }
+
+.amc-calendar,.amc-summary{overflow:visible}
+.amc-event{position:relative;min-width:0}
+.amc-popup{display:none;position:absolute;top:100%;left:0;z-index:12;width:min(270px,calc(100vw - 32px));padding:12px;background:#fff;border:1px solid #DDD6FE;border-radius:8px;box-shadow:0 8px 24px #0F172A26;color:#334155;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.amc-day:nth-child(7n) .amc-popup,.amc-day:nth-child(7n - 1) .amc-popup{left:auto;right:0}
+.amc-open > .amc-popup,.amc-event:focus-within > .amc-popup{display:block}
+@media(hover:hover){.amc-event:hover > .amc-popup{display:block}}
+.amc-popup > div{margin-top:4px}
+.amc-complete{display:flex;align-items:center;gap:7px;margin-top:9px;padding-top:8px;border-top:1px solid #E2E8F0}
+.amc-complete input{accent-color:#6D28D9;width:16px;height:16px}
+.amc-entry.amc-completed{background:#E1F5E9;color:#17643A}

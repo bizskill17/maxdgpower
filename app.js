@@ -135,6 +135,7 @@
         { k: 'kva', l: 'Rating/KVA', t: 'text' },
         { k: 'make', l: 'Make', t: 'select', o: O.make },
         { ...F.leadNo, hidden: true }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true },
+        { k: 'completedVisits', l: 'Completed AMC Visits', t: 'textarea', hidden: true },
         { k: 'endDate', l: 'End date', t: 'date', hidden: true }, { k: 'visits', l: 'PM visits in period', t: 'number', hidden: true },
         { k: 'value', l: 'Contract value (₹)', t: 'money', hidden: true }, { k: 'type', l: 'AMC type', t: 'select', o: ['Comprehensive', 'Non-comprehensive (labour only)'], hidden: true },
         { ...st(['Active', 'Expiring', 'Expired', 'Inactive']), hidden: true },
@@ -212,17 +213,10 @@
         { id: 'maintenance', label: 'Fleet Maintenance', entity: 'fleetMaint' },
         { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Rental', 'rentalJobs', 'fleet', 'rentalBilling'] },
       ] },
-    amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts', flow: ['Lead', 'AMC Contract', 'PM Visits', 'Service Job per Visit', 'Renewal', 'AMC Billing'],
+    amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts',
       menu: [
         { id: 'calendar', label: 'Calendar', view: 'amcCalendar', entity: 'amcContracts' },
-        { id: 'contracts', label: 'Contracts', entity: 'amcContracts', filter: { status: ['Active', 'Expiring', 'Expired'] } },
-        { id: 'inactive', label: 'Inactive AMC', entity: 'amcContracts', filter: { status: 'Inactive' }, noAdd: true },
-        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
-        { id: 'visits', label: 'PM Visit Schedule', entity: 'pmVisits', sort: 'dueDate' },
-        { id: 'due', label: 'Visits Due / Overdue', entity: 'pmVisits', filter: { status: ['Due', 'Overdue'] }, sort: 'dueDate' },
-        { id: 'renewals', label: 'Renewals', entity: 'amcContracts', filter: { status: ['Expiring', 'Expired'] }, sort: 'endDate' },
-        { id: 'billing', label: 'AMC Billing', entity: 'invoices', filter: { source: 'AMC' } },
-        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:AMC', 'amcContracts', 'pmVisits', 'invoices:AMC'] },
+        { id: 'contracts', label: 'AMC Master', entity: 'amcContracts' },
       ] },
     quotations: { name: 'Quotations', color: '#16A34A', ink: '#15803D', tint: '#DCFCE7', main: 'quotations', flow: ['Lead', 'Quotation', 'Sent', 'Follow-up', 'Won → Job Card / Lost'],
       menu: [
@@ -412,8 +406,8 @@
     return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n'), subtasks: JSON.stringify(leadItems(lead)) };
   }
   function convertLead(lead) {
-    if (!canCancelLead(lead) || ['Won', 'Lost'].includes(lead.status)) return;
-    const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
+    if (lead.type === 'AMC' || !canCancelLead(lead) || ['Won', 'Lost'].includes(lead.status)) return;
+    const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'] };
     const [ent, mod, view] = map[lead.type] || map.Service;
     update('leads', lead.id, { status: 'Won' });
     const seed = leadSeed(lead);
@@ -444,6 +438,10 @@
   }
 
   function renderModule(mod, viewId, q) {
+    if (mod === 'amc' && viewId === 'inactive') {
+      viewId = 'contracts';
+      q.set('status', 'Inactive');
+    }
     const m = M[mod]; const item = m.menu.find((x) => x.id === viewId) || m.menu[0];
     document.title = `${item.label} · ${m.name} — DG Set ERP`;
     app().innerHTML = `<button class="menu-btn float" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
@@ -615,6 +613,17 @@
     return date.toISOString().slice(0, 10);
   }
 
+  function amcCompletionPatch(rec, scheduledDate, completedDate) {
+    const history = parseLines(rec.completedVisits);
+    if (!scheduledDate || rec.status === 'Inactive' || rec.nextDate !== scheduledDate ||
+        history.some((visit) => visit.scheduledDate === scheduledDate)) return null;
+    history.push({ scheduledDate, completedDate });
+    return {
+      completedVisits: JSON.stringify(history),
+      nextDate: suggestedAmcDate(scheduledDate, rec.periodDays),
+    };
+  }
+
   function viewAmcCalendar(main) {
     const now = amcToday();
     amcMonth ||= now.slice(0, 7);
@@ -625,18 +634,39 @@
     const weeks = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const title = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
     const active = all('amcContracts').filter((rec) => rec.status !== 'Inactive');
-    const entry = (rec) => `<button type="button" class="amc-entry" data-amc-id="${esc(rec.id)}">${esc(rec.customer)}${rec.kva ? ` · ${esc(rec.kva)} kVA` : ''}</button>`;
+    const entriesByDate = new Map();
+    const addEntry = (date, rec, completedDate) => {
+      if (!date) return;
+      if (!entriesByDate.has(date)) entriesByDate.set(date, []);
+      entriesByDate.get(date).push({ rec, completedDate });
+    };
+    all('amcContracts').forEach((rec) => {
+      if (rec.status !== 'Inactive') addEntry(rec.nextDate, rec);
+      parseLines(rec.completedVisits).forEach((visit) => addEntry(visit.scheduledDate, rec, visit.completedDate));
+    });
+    const entry = (rec, day = rec.nextDate, completedDate) => `<div class="amc-event">
+      <button type="button" class="amc-entry${completedDate ? ' amc-completed' : ''}" data-amc-id="${esc(rec.id)}" aria-expanded="false">${completedDate ? '✓ ' : ''}${esc(rec.customer)}${rec.kva ? ` · ${esc(rec.kva)} kVA` : ''}</button>
+      <div class="amc-popup">
+        <strong>${esc(rec.customer)}</strong>
+        ${day ? `<div>Scheduled ${amcDateLabel(day)}</div>` : ''}
+        ${rec.phone ? `<div>Mobile ${esc(rec.phone)}</div>` : ''}
+        ${rec.address ? `<div>${esc(rec.address)}</div>` : ''}
+        ${[rec.make, rec.modelNo, rec.engineSerial, rec.kva ? rec.kva + ' kVA' : ''].some(Boolean) ? `<div>${[rec.make, rec.modelNo, rec.engineSerial, rec.kva ? rec.kva + ' kVA' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+        ${day ? `<label class="amc-complete"><input type="checkbox" data-amc-complete="${esc(rec.id)}" data-amc-scheduled="${esc(day)}"${completedDate ? ' checked disabled' : ''}>
+          ${completedDate ? `Completed on ${amcDateLabel(completedDate)}` : 'Mark complete'}</label>` : '<div class="muted">Set a date in AMC Master.</div>'}
+      </div></div>`;
+    const dayEntries = (day) => (entriesByDate.get(day) || []).map(({ rec, completedDate }) => entry(rec, day, completedDate));
     const summaries = (heading, records, empty) => `<section class="card amc-summary"><h2>${heading}</h2>
       ${records.length ? records.map((rec) => `<div class="amc-summary-row">${entry(rec)}${rec.nextDate ? `<time datetime="${esc(rec.nextDate)}">${amcDateLabel(rec.nextDate)}</time>` : ''}</div>`).join('') : `<p class="muted">${empty}</p>`}</section>`;
     const boxes = Array.from({ length: Math.ceil((offset + dayCount) / 7) * 7 }, (_, i) => {
       const number = i - offset + 1;
       if (number < 1 || number > dayCount) return '<div class="amc-day amc-blank" aria-hidden="true"></div>';
       const day = `${amcMonth}-${String(number).padStart(2, '0')}`;
-      const records = active.filter((rec) => rec.nextDate === day);
+      const records = dayEntries(day);
       return `<div class="amc-day${day === amcDay ? ' amc-selected' : ''}">
         <button type="button" class="amc-day-button" data-amc-day="${day}" aria-label="${amcDateLabel(day)}${records.length ? `, ${records.length} AMC` : ''}" aria-pressed="${day === amcDay}">${number}</button>
         ${records.length ? `<span class="amc-day-count" aria-hidden="true">${records.length}</span>` : ''}
-        <div class="amc-day-entries">${records.map(entry).join('')}</div></div>`;
+        <div class="amc-day-entries">${records.join('')}</div></div>`;
     }).join('');
     const overdue = active.filter((rec) => rec.nextDate && rec.nextDate < now).sort((a, b) => a.nextDate.localeCompare(b.nextDate));
     main.innerHTML = `<div class="page-head"><div><h1>AMC Calendar</h1></div>
@@ -647,7 +677,8 @@
         <button type="button" class="btn btn-sm" data-amc-move="0">Today</button>
         <button type="button" class="btn btn-sm" data-amc-move="1" aria-label="Next month">›</button></div></div>
         <div class="amc-grid">${weeks.map((day) => `<div class="amc-weekday">${day}</div>`).join('')}${boxes}</div></section>
-      <div class="amc-selected-summary">${summaries(amcDateLabel(amcDay), active.filter((rec) => rec.nextDate === amcDay), 'No AMC scheduled on this date.')}</div>
+      <div class="amc-selected-summary"><section class="card amc-summary"><h2>${amcDateLabel(amcDay)}</h2>
+        ${dayEntries(amcDay).join('') || '<p class="muted">No AMC scheduled on this date.</p>'}</section></div>
       ${summaries('Overdue', overdue, 'No overdue AMCs.')}
       ${summaries('Unscheduled', active.filter((rec) => !rec.nextDate), 'No unscheduled AMCs.')}`;
     main.onclick = (event) => {
@@ -657,7 +688,17 @@
         const seed = amcDayPicked ? { nextDate: amcDay, startDate: amcDay < now ? amcDay : now } : {};
         return openForm('amcContracts', null, seed);
       }
-      if (button.dataset.amcId) return openDetailRecord('amcContracts', button.dataset.amcId);
+      if (button.dataset.amcId) {
+        const eventCard = button.closest('.amc-event');
+        const open = !eventCard.classList.contains('amc-open');
+        main.querySelectorAll('.amc-open').forEach((el) => {
+          el.classList.remove('amc-open');
+          el.querySelector('.amc-entry').setAttribute('aria-expanded', 'false');
+        });
+        eventCard.classList.toggle('amc-open', open);
+        button.setAttribute('aria-expanded', String(open));
+        return;
+      }
       if (button.dataset.amcDay) {
         amcDay = button.dataset.amcDay;
         amcDayPicked = true;
@@ -671,6 +712,17 @@
       viewAmcCalendar(main);
       const selector = button.dataset.amcDay ? `[data-amc-day="${amcDay}"]` : `[data-amc-move="${button.dataset.amcMove}"]`;
       main.querySelector(selector)?.focus();
+    };
+    main.onchange = (event) => {
+      const checkbox = event.target.closest('[data-amc-complete]');
+      if (!checkbox?.checked) return;
+      const rec = all('amcContracts').find((row) => row.id === checkbox.dataset.amcComplete);
+      const patch = rec && amcCompletionPatch(rec, checkbox.dataset.amcScheduled, amcToday());
+      if (!patch) return;
+      update('amcContracts', rec.id, patch);
+      viewAmcCalendar(main);
+      main.querySelector(`[data-amc-day="${amcDay}"]`)?.focus();
+      toast(patch.nextDate ? `AMC completed · Next visit ${amcDateLabel(patch.nextDate)}` : 'AMC completed');
     };
   }
 
@@ -1041,7 +1093,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
