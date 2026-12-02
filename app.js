@@ -531,7 +531,10 @@
     });
   }
   // text wraps: text boxes grow to fit their content
-  const grow = (t) => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+  const grow = (t) => {
+    if (t.closest('.subrow')) { t.style.minHeight = '0px'; t.style.minHeight = Math.max(42, t.scrollHeight) + 'px'; return; }
+    t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px';
+  };
   const growAll = (root) => root.querySelectorAll('textarea').forEach(grow);
   const onGrow = (e) => { if (e.target.tagName === 'TEXTAREA') grow(e.target); };
   const clearErr = (e) => { const fl = e.target.closest && e.target.closest('.fld'); if (fl) fl.classList.remove('err'); };
@@ -618,7 +621,7 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';

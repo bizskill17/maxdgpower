@@ -114,8 +114,6 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 #overlay .drawer{width:min(1440px,100%);height:calc(100vh - 32px);max-height:none}
 #overlay .drawer-b{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px 18px;padding:16px 22px}
 .fld textarea{overflow:hidden;resize:none;line-height:1.4;white-space:pre-wrap;word-break:break-word}
-.subs textarea{min-height:38px;height:38px;border:1px solid #CBD5E1;border-radius:9px;padding:8px;background:#fff;width:100%;font-size:13px;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
-.subrow{align-items:start}
 td{word-break:break-word}
 
 /* Multi-select chips */
@@ -145,14 +143,29 @@ td{word-break:break-word}
 .overlay.qa{z-index:70}
 .overlay.qa .drawer{width:min(640px,100%)}
 
-/* Sub tasks */
-.subs input,.subs select{min-height:38px;border:1px solid #CBD5E1;border-radius:9px;padding:6px 8px;background:#fff;width:100%;font-size:13px;min-width:0}
-.subs{display:flex;flex-direction:column;gap:6px;border:1px solid #E2E8F0;border-radius:10px;padding:8px;background:#F8FAFC}
-.subhead,.subrow{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.6fr) 38px;gap:6px;align-items:center}
-.subhead span{font-size:11px;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:.04em;padding:0 2px}
-.sublist{display:flex;flex-direction:column;gap:6px}
+/* Job items as a bordered grid */
+.subs{display:flex;flex-direction:column;gap:10px}
+.subgrid{border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;background:#fff}
+.subhead,.subrow{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.1fr) minmax(0,1.6fr) 46px}
+.subhead{background:#F1F5F9}
+.subhead span{font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-right:1px solid #CBD5E1;border-bottom:1px solid #CBD5E1}
+.subs .subrow>*{border:0;border-right:1px solid #CBD5E1;border-bottom:1px solid #CBD5E1;border-radius:0}
+.subhead span:last-child,.subs .subrow>*:last-child{border-right:0}
+.subs .sublist .subrow:last-child>*{border-bottom:0}
+.sublist:empty::before{content:'No job items yet';display:block;padding:12px 10px;color:#64748B;font-size:13px}
+.subs .subrow input,.subs .subrow select,.subs .subrow textarea{min-height:42px;padding:10px;background:#fff;width:100%;font-size:13px;min-width:0;outline:none}
+.subs .subrow textarea{height:auto;align-self:stretch;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
+.subs input:focus,.subs select:focus,.subs textarea:focus{box-shadow:inset 0 0 0 2px #2563EB}
+.subrow .x{width:auto;height:auto;min-height:42px;border-radius:0;background:#fff}
+.subrow .x:hover{background:#FEF2F2}
 .subs .btn{align-self:flex-start}
-@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;padding:8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff}.subrow .s-task,.subrow .s-rem{grid-column:1/-1}.subrow .x{justify-self:end}}
+@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;border-bottom:2px solid #94A3B8}.subrow .s-task,.subrow .s-rem{grid-column:1/-1}.subs .subrow>*{border-right:0}}
+
+/* Table cell borders */
+.card table th,.card table td{border:1px solid #E2E8F0}
+.card table{border-collapse:collapse}
+.card table tr>*:first-child{border-left:0}.card table tr>*:last-child{border-right:0}
+.card table thead th{border-top:0}
 
 /* Toast */
 .toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
@@ -184,6 +197,7 @@ td{word-break:break-word}
   table.cards thead{display:none}
   table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
   table.cards tr{border-bottom:1px solid #E2E8F0;padding:10px 4px}
+  .card table.cards td,.card table.cards th{border:0}
   table.cards td{border:0;padding:4px 12px;display:flex;justify-content:space-between;gap:12px}
   table.cards td::before{content:attr(data-label);font-size:12px;color:#64748B;font-weight:600}
 }
