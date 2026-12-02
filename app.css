@@ -352,3 +352,5 @@ tbody tr{cursor:default}
 .job-item-date{min-width:124px}
 .job-item-remarks{min-width:145px;resize:vertical}
 [data-job-item-row] .s-photo-cell{min-width:100px;padding:0;background:transparent}
+
+.job-items-table .acts{position:static;box-shadow:none}

@@ -822,7 +822,7 @@
       const draw = () => {
         const query = search.value.trim().toLowerCase();
         const found = rows.filter((row) => columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
-        table.innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards">
+        table.innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards${item.id === 'subtasks' ? ' job-items-table' : ''}">
           <thead><tr>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead>
           <tbody>${found.map((row) => `<tr${row.itemIndex == null ? '' : ` data-job-item-row="${row.inlineIndex}"`}>${columns.map(([key, label]) => `<td data-label="${label}">
             ${commonJobCell(row, key)}</td>`).join('')}
