@@ -2,6 +2,6 @@ Options -Indexes
 DirectoryIndex index.php
 
 # credentials file is never served
-<Files "config.php">
+<FilesMatch "^(config\.php|seed-admin\.json)$">
   Require all denied
-</Files>
+</FilesMatch>

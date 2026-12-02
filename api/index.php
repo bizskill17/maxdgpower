@@ -52,6 +52,18 @@ function db(): PDO {
 }
 
 function userCount(): int { return (int) db()->query('SELECT COUNT(*) FROM app_users')->fetchColumn(); }
+
+// one-time admin seed: a file uploaded straight to the server (never in git) becomes the first admin, then is deleted
+function seedAdmin(): void {
+    $f = __DIR__ . '/seed-admin.json';
+    if (!is_file($f)) return;
+    $d = json_decode((string) file_get_contents($f), true);
+    if (userCount() === 0 && is_array($d) && !empty($d['username']) && !empty($d['pass_hash'])) {
+        db()->prepare('INSERT INTO app_users (username, name, role, pass_hash) VALUES (?, ?, ?, ?)')
+            ->execute([cleanUser((string) $d['username']), (string) ($d['name'] ?? $d['username']), 'admin', (string) $d['pass_hash']]);
+    }
+    @unlink($f);
+}
 function me(): ?array { return $_SESSION['u'] ?? null; }
 function requireLogin(): array { $u = me(); if (!$u) out(['error' => 'login'], 401); return $u; }
 function requireAdmin(): array { $u = requireLogin(); if (($u['role'] ?? '') !== 'admin') out(['error' => 'Only an admin can do this'], 403); return $u; }
@@ -67,6 +79,7 @@ $r = $_GET['r'] ?? '';
 try {
     switch ($r) {
         case 'status':
+            seedAdmin();
             out(['ok' => true, 'setup' => userCount() === 0, 'user' => me()]);
 
         case 'setup': // first admin account; needs the one-time setup code
@@ -82,7 +95,7 @@ try {
             out(['ok' => true, 'user' => $_SESSION['u']]);
 
         case 'login':
-            post(); $in = body();
+            post(); seedAdmin(); $in = body();
             $u = cleanUser((string) ($in['username'] ?? '')); $p = (string) ($in['password'] ?? '');
             $st = db()->prepare('SELECT * FROM app_users WHERE username = ?'); $st->execute([$u]); $row = $st->fetch();
             if (!$row || !password_verify($p, $row['pass_hash'])) { usleep(400000); out(['error' => 'Wrong username or password'], 401); }

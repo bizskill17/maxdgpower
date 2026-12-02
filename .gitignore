@@ -1,3 +1,4 @@
 api/config.php
 api/files/*
 !api/files/.htaccess
+api/seed-admin.json
