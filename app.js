@@ -42,14 +42,14 @@
     branch: { k: 'branch', l: 'Branch', t: 'ref', ref: 'branches' },
     customer: { k: 'customer', l: 'Customer', t: 'ref', ref: 'customers', req: true },
     leadNo: { k: 'leadNo', l: 'Lead No', t: 'ref', ref: 'leads' },
-    engineer: { k: 'engineer', l: 'Engineer', t: 'ref', ref: 'engineers' },
+    engineer: { k: 'engineer', l: 'Engineer', t: 'ref', ref: 'users' },
     remarks: { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
   };
   const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, req: true, def: def || o[0] });
 
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'engineers' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, F.branch, { k: 'requirement', l: 'Lead Description', t: 'textarea', wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users' }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost']), hidden: true }],
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -216,17 +216,11 @@
       menu: [
         { id: 'dashboard', label: 'All Masters', view: 'masters' },
         { id: 'branches', label: 'Branch', entity: 'branches' },
-        { id: 'warehouses', label: 'Warehouses', entity: 'warehouses' },
         { id: 'users', label: 'Users & Roles', entity: 'users' },
         { id: 'customers', label: 'Customer', entity: 'customers' },
-        { id: 'engineers', label: 'Engineers', entity: 'engineers' },
         { id: 'items', label: 'Item', entity: 'items' },
-        { id: 'charges', label: 'Service Charges', entity: 'serviceCharges' },
         { id: 'models', label: 'DG Makes & Models', entity: 'dgModels' },
         { id: 'vendors', label: 'Vendors', entity: 'vendors' },
-        { id: 'gst', label: 'GST & HSN/SAC', entity: 'gst' },
-        { id: 'series', label: 'Number Series', entity: 'numberSeries' },
-        { id: 'lists', label: 'Price Lists, Terms, Sources', entity: 'lists' },
         { id: 'templates', label: 'Print & WhatsApp Templates', entity: 'templates' },
       ] },
   };
@@ -471,11 +465,11 @@
     v.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }); v.querySelector('.x').focus();
   }
   function subRow(t) {
-    const eng = refOptions({ ref: 'engineers' }); if (t.assignee && !eng.includes(t.assignee)) eng.push(t.assignee);
+    const eng = refOptions({ ref: 'users' }); if (t.assignee && !eng.includes(t.assignee)) eng.push(t.assignee);
     return `<div class="subrow">
       <textarea class="s-task" rows="1" placeholder="Particular, e.g. Replace AVR" aria-label="Particular">${esc(t.task || '')}</textarea>
       <input class="s-assigned" type="date" value="${esc(t.assigned || today())}" aria-label="Assigned date">
-      <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add engineers in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
+      <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add users in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <input class="s-done" type="date" value="${esc(t.completed || '')}" aria-label="Complete date">
       <textarea class="s-rem" rows="1" placeholder="Remarks" aria-label="Remarks">${esc(t.remarks || '')}</textarea>
       <div class="s-photo-cell"><input type="hidden" class="s-photos" value="${esc(JSON.stringify(t.photos || []))}"><div class="thumbs">${photoThumbs(t.photos || [])}</div>
@@ -843,6 +837,12 @@
   try {
     const map = { 'Assigned': 'Open', 'In Progress': 'Open', 'FSR Pending': 'Open', 'Closed': 'Complete' }; let ch = false;
     all('serviceJobs').forEach((j) => { if (map[j.status]) { j.status = map[j.status]; ch = true; } }); if (ch) persist('serviceJobs');
+  } catch (e) { /* keep app usable */ }
+
+  try {
+    const users = all('users'); let add = false;
+    all('engineers').forEach((e) => { if (e.name && !users.some((u) => u.name === e.name)) { users.push({ id: uid(), createdAt: new Date().toISOString(), no: '', name: e.name, mobile: e.mobile || '', branch: e.branch || '' }); add = true; } });
+    if (add) persist('users');
   } catch (e) { /* keep app usable */ }
 
   let pending = null;
