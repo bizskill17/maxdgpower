@@ -744,7 +744,9 @@
     if (statusCell) statusCell.innerHTML = badge(row.status);
   }
 
-  function wireJobItemEditors(table, rows) {
+  const jobItemFilterStatus = (row) => ['Completed', 'Closed', 'Returned'].includes(row.status) ? 'Completed' : 'Pending';
+
+  function wireJobItemEditors(table, rows, onStatusChange) {
     const rowFor = (target) => {
       const tr = target.closest('[data-job-item-row]');
       return tr ? { tr, row: rows[Number(tr.dataset.jobItemRow)] } : {};
@@ -755,7 +757,11 @@
       const { tr, row } = rowFor(field);
       if (!row) return;
       if (field.dataset.jobItemField === 'completed') {
-        if (field.validity.valid) saveInlineJobItem(row, { completed: field.value }, tr);
+        if (field.validity.valid) {
+          const previous = jobItemFilterStatus(row);
+          saveInlineJobItem(row, { completed: field.value }, tr);
+          if (jobItemFilterStatus(row) !== previous) onStatusChange();
+        }
       } else if (field.dataset.jobItemField === 'remarks') {
         saveInlineJobItem(row, { remarks: field.value.trim() }, tr);
       } else if (field.matches('.s-file')) {
@@ -810,21 +816,22 @@
       const config = COMMON_JOB_VIEWS[item.id];
       const rows = commonJobRows(item.id)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const isJobItems = item.id === 'subtasks';
+      const statuses = ['Pending', 'Completed', 'All'];
+      let selectedStatus = 'All';
       rows.forEach((row, index) => { row.inlineIndex = index; });
       const columns = [...config.columns, ['status', 'Status']];
       main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
         ${item.id === 'jobs' ? '<button type="button" class="btn btn-dark" data-act="new" data-ent="serviceJobs">+ New Job</button>' : config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
-        <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}"></div><div id="rows"></div></div>`;
+        <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}">
+        ${isJobItems ? `<div class="chips" role="group" aria-label="Job item status">${statuses.map((status) => `<button type="button" class="chip${status === 'All' ? ' on' : ''}" data-job-item-status="${status}" aria-pressed="${status === 'All'}">${status}</button>`).join('')}</div>` : ''}</div><div id="rows"></div></div>`;
       const search = $('#common-job-search');
       const table = $('#rows');
-      if (item.id === 'subtasks') {
-        wireJobItemEditors(table, rows);
-        table.addEventListener('input', onGrow);
-      }
       const draw = () => {
         const query = search.value.trim().toLowerCase();
-        const found = rows.filter((row) => columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
+        const found = rows.filter((row) => (selectedStatus === 'All' || jobItemFilterStatus(row) === selectedStatus)
+          && columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
         table.innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards${item.id === 'subtasks' ? ' job-items-table' : ''}">
           <thead><tr>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead>
           <tbody>${found.map((row) => `<tr${row.itemIndex == null ? '' : ` data-job-item-row="${row.inlineIndex}"`}>${columns.map(([key, label]) => `<td data-label="${label}">
@@ -833,6 +840,20 @@
           : `<div class="empty"><h3>${query ? 'No matches' : 'No records yet'}</h3></div>`;
         if (item.id === 'subtasks') requestAnimationFrame(() => growAll(table));
       };
+      if (isJobItems) {
+        const buttons = main.querySelectorAll('[data-job-item-status]');
+        buttons.forEach((button) => button.addEventListener('click', () => {
+          selectedStatus = button.dataset.jobItemStatus;
+          buttons.forEach((tab) => {
+            const active = tab === button;
+            tab.classList.toggle('on', active);
+            tab.setAttribute('aria-pressed', String(active));
+          });
+          draw();
+        }));
+        wireJobItemEditors(table, rows, () => { if (selectedStatus !== 'All') draw(); });
+        table.addEventListener('input', onGrow);
+      }
       search.addEventListener('input', draw);
       draw();
       $('#common-job-new')?.addEventListener('change', (event) => {
