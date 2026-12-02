@@ -61,7 +61,7 @@
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text' }, { k: 'cnNo', l: 'CN No.', t: 'text' },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
         { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
-      cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'] },
+      cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'], noChips: true },
 
     fsr: { one: 'Field Service Report', prefix: 'FSR', label: (r) => `${r.no} — ${r.jobNo || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job', t: 'ref', ref: 'serviceJobs', req: true }, F.engineer, { k: 'checkIn', l: 'Check-in time', t: 'text', hint: 'e.g. 10:30' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'voltage', l: 'Voltage (V)', t: 'text' }, { k: 'frequency', l: 'Frequency (Hz)', t: 'text' }, { k: 'load', l: 'Load / current (A)', t: 'text' }, { k: 'battery', l: 'Battery voltage', t: 'text' }, { k: 'oilPressure', l: 'Oil pressure', t: 'text' }, { k: 'coolant', l: 'Coolant temp (°C)', t: 'text' }, { k: 'partsUsed', l: 'Parts consumed', t: 'textarea', wide: true }, { k: 'workDone', l: 'Work done', t: 'textarea', wide: true, req: true }, { k: 'recommendation', l: 'Recommendations', t: 'textarea', wide: true }, { k: 'nextService', l: 'Next service due', t: 'date' }, { k: 'customerName', l: 'Customer sign-off name', t: 'text', req: true }, st(['Submitted', 'Approved'])],
@@ -510,7 +510,7 @@
     const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
     let base = all(ent).filter((r) => matches(r, item.filter));
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
-    const opts = sf ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
+    const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = '';
     const cols = item.cols || cfg.cols;
     main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
