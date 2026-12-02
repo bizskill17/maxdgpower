@@ -202,9 +202,11 @@
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' } },
-        { id: 'jobs', label: 'Rental Job Cards', entity: 'rentalJobs' },
-        { id: 'fleet', label: 'DG Fleet', entity: 'fleet' },
+        { id: 'jobs', label: 'Jobs', entity: 'rentalJobs' },
+        { id: 'subtasks', label: 'Job Items', view: 'rentalItems' },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: 'Rental' } },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Rental' } },
+        { id: 'fleet', label: 'DG Fleet', entity: 'fleet' },
         { id: 'returns', label: 'Returns', entity: 'returns' },
         { id: 'billing', label: 'Rental Billing', entity: 'rentalBilling' },
         { id: 'maintenance', label: 'Fleet Maintenance', entity: 'fleetMaint' },
@@ -454,7 +456,7 @@
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
     else if (item.view === 'subtasks') viewSubtasks(main, q);
-    else if (item.view === 'tradingItems') viewTradingItems(main);
+    else if (item.view === 'tradingItems' || item.view === 'rentalItems') viewJobItems(main, m.main);
     else if (item.view === 'amcCalendar') viewAmcCalendar(main);
     else viewList(main, mod, item, q);
     if (item.autoNew || q.get('new') === '1') setTimeout(() => openForm(item.entity, null, { ...(item.filterDefaults || defaultsFrom(item.filter)) }), 30);
@@ -504,11 +506,11 @@
   function challanTable(dcs) {
     return dcs.length ? `<table class="infotbl"><thead><tr><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job yet.</p>';
   }
-  function jobInfoHtml(jobVal, trading = false) {
-    const job = byNoPrefix(trading ? 'counterSales' : 'serviceJobs', jobVal);
+  function jobInfoHtml(jobVal, ent) {
+    const job = byNoPrefix(ent, jobVal);
     if (!job) return '<p class="hint" style="margin:0">Select a Job No. to see its job items and delivery challans.</p>';
-    if (trading) {
-      const rows = tradingParts(job).map((part) => [esc(part)]);
+    if (ent !== 'serviceJobs') {
+      const rows = listedJobItems(ent, job).map((part) => [esc(part)]);
       return `<h3 class="infoh">Job Items — ${esc(job.no)}</h3>${detailTable(['Particular'], rows, 'No job items on this job.')}
         <h3 class="infoh">Delivery Challans</h3>${challanTable(challansFor(job.no))}`;
     }
@@ -600,8 +602,12 @@
     return String(job.items || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   }
 
-  function viewTradingItems(main) {
-    const rows = all('counterSales').flatMap((job) => tradingParts(job).map((part) => ({ job, part })));
+  function listedJobItems(ent, job) {
+    return ent === 'rentalJobs' ? (job.dgUnit ? [job.dgUnit] : []) : tradingParts(job);
+  }
+
+  function viewJobItems(main, ent) {
+    const rows = all(ent).flatMap((job) => listedJobItems(ent, job).map((part) => ({ job, part })));
     main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" id="q" placeholder="Search job items…" aria-label="Search job items"></div>
       <div id="rows"></div></div>`;
@@ -612,8 +618,8 @@
         <thead><tr><th>Job No.</th><th>Customer</th><th>Particular</th><th>Job Status</th><th class="acts">Actions</th></tr></thead>
         <tbody>${found.map(({ job, part }) => `<tr><td class="no" data-label="Job No.">${esc(job.no)}</td>
           <td data-label="Customer">${esc(job.customer)}</td><td data-label="Particular">${esc(part)}</td>
-          <td data-label="Job Status">${badge(job.status)}</td>${actionsCell('counterSales', job.id, job.no, { noDel: true })}</tr>`).join('')}</tbody>
-        </table></div>` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Open a Trading job to add parts.'}</p></div>`;
+          <td data-label="Job Status">${badge(job.status)}</td>${actionsCell(ent, job.id, job.no, { noDel: true })}</tr>`).join('')}</tbody>
+        </table></div>` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Add items to a job to see them here.'}</p></div>`;
     };
     $('#q').addEventListener('input', draw);
     draw();
@@ -857,8 +863,10 @@
     invoices: { jobNo: { ent: 'serviceJobs', map: { customer: 'customer', branch: 'branch' } } },
     serviceJobs: { leadNo: { ent: 'leads', map: { customer: 'customer', branch: 'branch', site: 'address' } } },
   };
-  const isTradingJobDocument = (ent, record) =>
-    (ent === 'challans' && record.type === 'Trading') || (ent === 'invoices' && record.source === 'Trading');
+  function jobDocumentEntity(ent, record) {
+    const source = ent === 'challans' ? record.type : ent === 'invoices' ? record.source : '';
+    return { Trading: 'counterSales', Rental: 'rentalJobs' }[source] || 'serviceJobs';
+  }
 
   function setVal(k, v) {
     const el = $('#f_' + k); if (!el || v == null || v === '') return;
@@ -875,7 +883,7 @@
   }
   function onLinkChange(ent, k, value, data) {
     const link = (LINKS[ent] || {})[k]; if (!link) return false;
-    const rec = byNoPrefix(k === 'jobNo' && isTradingJobDocument(ent, data) ? 'counterSales' : link.ent, value);
+    const rec = byNoPrefix(k === 'jobNo' ? jobDocumentEntity(ent, data) : link.ent, value);
     if (rec && link.map.customer && ent !== 'challans') fillFromCustomer(rec.customer);
     if (rec) Object.entries(link.map).forEach(([to, from]) => setVal(to, rec[from]));
     applyLocks(ent); return true;
@@ -983,7 +991,7 @@
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
     if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Delivery Challans</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
-    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, cur.source === 'Trading')}</div>`;
+    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, jobDocumentEntity('invoices', cur))}</div>`;
     if (f.t === 'lines') {
       let list = parseLines(v); if (!list.length) list = [{}];
       return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div><button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button></div>`;
@@ -1129,8 +1137,9 @@
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
-    if (isTradingJobDocument(ent, data)) {
-      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: 'counterSales' } : f) };
+    if (['challans', 'invoices'].includes(ent)) {
+      const jobEntity = jobDocumentEntity(ent, data);
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'amcContracts' && !rec && data.customer) {
       const customer = all('customers').find((entry) => entry.name === data.customer);
@@ -1228,7 +1237,7 @@
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
-      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, data.source === 'Trading');
+      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, jobDocumentEntity(ent, data));
       if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
     });
