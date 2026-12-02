@@ -783,7 +783,82 @@
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
   }
-  function openForm(ent, id, seed, note, readOnly) {
+  function leadRelatedRecords(lead) {
+    const rows = [];
+    const matchesNo = (value, no) => no && typeof value === 'string' && (value === no || value.startsWith(no + ' '));
+    const add = (ent, records, parentNo) => {
+      records.forEach((rec) => rows.push({ ent, rec, parentNo }));
+    };
+    const linkedToLead = (ent) => all(ent).filter((rec) => matchesNo(rec.leadNo, lead.no));
+    add('quotations', linkedToLead('quotations'), lead.no);
+    const jobTypes = ['serviceJobs', 'counterSales', 'rentalJobs', 'amcContracts'];
+    for (const ent of jobTypes) {
+      const jobs = all(ent).filter((job) => matchesNo(job.leadNo, lead.no) || (!job.leadNo && matchesNo(lead.jobNo, job.no)));
+      for (const job of jobs) {
+        add(ent, [job], lead.no);
+        const children = {
+          serviceJobs: [['challans', 'jobNo'], ['fsr', 'jobNo'], ['invoices', 'jobNo']],
+          counterSales: [['challans', 'jobNo'], ['invoices', 'jobNo']],
+          rentalJobs: [['challans', 'jobNo'], ['returns', 'rentalJob'], ['rentalBilling', 'rentalJob'], ['invoices', 'jobNo']],
+          amcContracts: [['pmVisits', 'contract']],
+        };
+        for (const [child, field] of children[ent]) {
+          add(child, all(child).filter((rec) => matchesNo(rec[field], job.no)), job.no);
+        }
+      }
+    }
+    return rows;
+  }
+
+  function openLeadDetails(id) {
+    const lead = all('leads').find((rec) => rec.id === id);
+    if (!lead) return;
+    const related = leadRelatedRecords(lead);
+    const fields = E.leads.fields.filter((f) => !f.hidden && !['customer', 'date', 'type', 'requirement'].includes(f.k));
+    closeDrawer();
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.id = 'overlay';
+    wrap.innerHTML = `<div class="drawer lead-details" role="dialog" aria-modal="true" aria-labelledby="lead-title">
+      <div class="drawer-h">
+        <div><button type="button" class="btn btn-sm" data-lead-action="back">← Back to Leads</button>
+        <h2 id="lead-title">Lead ${esc(lead.no)}</h2>
+        <div class="muted">${[lead.customer, lead.type, fmtDate(lead.date)].filter(Boolean).map(esc).join(' · ')}</div></div>
+        ${badge(lead.status === 'Won' && lead.jobNo ? 'Converted' : lead.status)}
+      </div>
+      <div class="lead-detail-body">
+        <section class="lead-panel"><h3>Lead Details</h3>
+          <div class="lead-description"><span>Lead Description</span><p>${esc(lead.requirement || '—')}</p></div>
+          <dl class="lead-field-grid">${fields.map((f) => `<div><dt>${esc(f.l)}</dt><dd>${esc(lead[f.k] || '—')}</dd></div>`).join('')}</dl>
+        </section>
+        <section class="lead-panel"><h3>Related Records</h3>
+          ${related.length ? `<div class="tbl-wrap"><table class="lead-related-table">
+            <thead><tr><th scope="col">Record Type</th><th scope="col">Document No.</th><th scope="col">Linked To</th><th scope="col">Status</th></tr></thead>
+            <tbody>${related.map(({ ent, rec, parentNo }, i) => `<tr><td>${esc(ent === 'serviceJobs' ? 'Service Job' : E[ent].one)}</td>
+              <td><button type="button" class="lead-record" data-related-index="${i}">${esc(rec.no || E[ent].one)}</button></td>
+              <td>${esc(parentNo)}</td><td>${badge(rec.status) || '—'}</td></tr>`).join('')}</tbody>
+          </table></div>` : '<p class="muted">No related records yet.</p>'}
+        </section>
+      </div>
+      <div class="drawer-f"><span class="sp"></span><button type="button" class="btn btn-primary" data-lead-action="edit">Edit Lead</button></div>
+    </div>`;
+    document.body.appendChild(wrap);
+    document.body.style.overflow = 'hidden';
+    wrap.querySelector('[data-lead-action="back"]').focus();
+    wrap.addEventListener('click', (event) => {
+      const action = event.target.closest('[data-lead-action]')?.dataset.leadAction;
+      if (action === 'back') closeDrawer();
+      if (action === 'edit') openForm('leads', id);
+      const link = event.target.closest('[data-related-index]');
+      if (link) {
+        const { ent, rec } = related[Number(link.dataset.relatedIndex)];
+        openForm(ent, rec.id, null, null, true, () => openLeadDetails(id));
+      }
+    });
+    wrap.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDrawer(); });
+  }
+
+  function openForm(ent, id, seed, note, readOnly, onClose) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const data = rec ? { ...rec } : { ...(seed || {}) };
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
@@ -796,7 +871,7 @@
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly)).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
-      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">Close</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back to Lead' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
@@ -826,12 +901,12 @@
         if (plus.dataset.qa === 'customers') fillFromCustomer(el.value);
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
-      if (a.dataset.act === 'close') closeDrawer();
+      if (a.dataset.act === 'close') (onClose || closeDrawer)();
       if (a.dataset.act === 'del' && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
       if (a.dataset.act === 'convert') convertLead(rec);
       if (a.dataset.act === 'toedit') openForm(ent, rec.id);
     });
-    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) (onClose || closeDrawer)(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
@@ -885,7 +960,7 @@
     const ra = e.target.closest('[data-rowact]');
     if (ra) {
       const { ent, id } = ra.dataset;
-      if (ra.dataset.rowact === 'view') return openForm(ent, id, null, null, true);
+      if (ra.dataset.rowact === 'view') return ent === 'leads' ? openLeadDetails(id) : openForm(ent, id, null, null, true);
       if (ra.dataset.rowact === 'edit') return openForm(ent, id);
       if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
     }
