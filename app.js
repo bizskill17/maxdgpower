@@ -49,13 +49,15 @@
   };
   const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, req: true, def: def || o[0] });
 
+  const jobLeadField = { ...F.leadNo, filterRef: (lead) => canCancelLead(lead) };
+
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
+      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
       cols: ['no', 'date', 'leadNo', 'customer', 'site', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
@@ -81,7 +83,7 @@
       cols: ['no', 'customer', 'make', 'kva', 'engineSerial', 'warranty'] },
 
     counterSales: { one: 'Counter Sale', prefix: 'CS', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'items', l: 'Parts line items', t: 'textarea', wide: true, hint: 'Add all parts before dispatch' }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money' }, st(['Open', 'Items Added', 'Dispatched', 'Closed'])],
+      fields: [F.date, jobLeadField, F.branch, F.customer, { k: 'items', l: 'Parts line items', t: 'textarea', wide: true, hint: 'Add all parts before dispatch' }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money' }, st(['Open', 'Items Added', 'Dispatched', 'Closed'])],
       cols: ['no', 'date', 'customer', 'amount', 'status'],
       invoiceOn: { status: 'Closed', source: 'Trading', amount: (r) => +r.amount || 0 },
       challanOn: { status: 'Dispatched', type: 'Trading' } },
@@ -104,7 +106,7 @@
       cols: ['no', 'date', 'item', 'qty', 'reason', 'status'] },
 
     rentalJobs: { one: 'Rental Job Card', prefix: 'RJC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site address', t: 'textarea', req: true }, { k: 'dgUnit', l: 'Rental DG set', t: 'ref', ref: 'fleet', req: true, filterRef: (r) => r.status === 'Available' }, { k: 'rent', l: 'Rent amount (₹)', t: 'money', req: true }, { k: 'cycle', l: 'Billing cycle', t: 'select', o: ['Monthly', 'Daily', 'Hourly'] }, { k: 'startDate', l: 'Start date', t: 'date', def: today }, { k: 'expectedReturn', l: 'Expected return', t: 'date' }, { k: 'deposit', l: 'Security deposit (₹)', t: 'money' }, { k: 'transport', l: 'Transport charges (₹)', t: 'money' }, { k: 'openingHours', l: 'Opening hour meter', t: 'number' }, { k: 'fuel', l: 'Fuel by', t: 'select', o: ['Customer', 'Company'] }, F.remarks, st(['On Rent', 'Return Due', 'Returned', 'Closed'])],
+      fields: [F.date, jobLeadField, F.branch, F.customer, { k: 'site', l: 'Site address', t: 'textarea', req: true }, { k: 'dgUnit', l: 'Rental DG set', t: 'ref', ref: 'fleet', req: true, filterRef: (r) => r.status === 'Available' }, { k: 'rent', l: 'Rent amount (₹)', t: 'money', req: true }, { k: 'cycle', l: 'Billing cycle', t: 'select', o: ['Monthly', 'Daily', 'Hourly'] }, { k: 'startDate', l: 'Start date', t: 'date', def: today }, { k: 'expectedReturn', l: 'Expected return', t: 'date' }, { k: 'deposit', l: 'Security deposit (₹)', t: 'money' }, { k: 'transport', l: 'Transport charges (₹)', t: 'money' }, { k: 'openingHours', l: 'Opening hour meter', t: 'number' }, { k: 'fuel', l: 'Fuel by', t: 'select', o: ['Customer', 'Company'] }, F.remarks, st(['On Rent', 'Return Due', 'Returned', 'Closed'])],
       cols: ['no', 'date', 'customer', 'dgUnit', 'rent', 'cycle', 'status'] },
 
     fleet: { one: 'Rental DG Unit', prefix: null, label: (r) => `${r.assetCode || ''} · ${r.kva || ''} kVA`,
@@ -1396,6 +1398,11 @@
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
+      if (cfg.fields.includes(jobLeadField) && vals.leadNo) {
+        const lead = byNoPrefix('leads', vals.leadNo);
+        const previousLead = byNoPrefix('leads', rec?.leadNo);
+        if (lead !== previousLead && !canCancelLead(lead)) return toast('Select a lead that does not already have a job.');
+      }
       if (cfg.guard) { const msg = cfg.guard({ ...data, ...vals }); if (msg) return toast(msg); }
       if (showLoginFields) {
         const login = wrap.querySelector('#staff-login-id');
