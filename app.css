@@ -357,3 +357,15 @@ tbody tr{cursor:default}
 [data-job-item-row] .addphoto:focus-within{outline:2px solid #2563EB;outline-offset:2px}
 
 .job-items-table .acts{position:static;box-shadow:none}
+
+.sidebar-close{display:none}
+@media(min-width:861px){
+  .shell{position:relative;--sidebar-width:260px}
+  .shell.sidebar-hidden{--sidebar-width:0px}
+  .shell.sidebar-hidden .side{display:none}
+  .shell .menu-btn.float{position:absolute;top:23px;left:calc(var(--sidebar-width) + 28px);display:flex;width:36px;height:36px;box-shadow:none}
+  .shell .main > .page-head{padding-left:48px}
+}
+@media(max-width:860px){
+  .sidebar-close{display:inline-flex;margin-left:auto}
+}

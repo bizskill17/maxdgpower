@@ -476,6 +476,26 @@
     </main>`;
   }
 
+  const mobileMenu = window.matchMedia('(max-width:860px)');
+  const sidebarPreferenceKey = KEY + 'sidebar-hidden';
+  let sidebarHidden = false;
+  try { sidebarHidden = localStorage.getItem(sidebarPreferenceKey) === '1'; } catch (e) { /* optional preference */ }
+
+  function syncSidebarButton() {
+    const button = $('#module-menu-toggle');
+    if (!button) return;
+    const expanded = mobileMenu.matches ? $('#side').classList.contains('open') : !sidebarHidden;
+    button.setAttribute('aria-expanded', String(expanded));
+    button.setAttribute('aria-label', expanded ? 'Hide left menu' : 'Show left menu');
+    button.title = expanded ? 'Hide left menu' : 'Show left menu';
+  }
+
+  mobileMenu.addEventListener('change', () => {
+    $('#side')?.classList.remove('open');
+    $('#scrim')?.classList.remove('open');
+    syncSidebarButton();
+  });
+
   function renderModule(mod, viewId, q) {
     if (mod === 'amc' && viewId === 'inactive') {
       viewId = 'contracts';
@@ -484,13 +504,14 @@
     if (mod === 'trading' && viewId === 'sales') viewId = 'jobs';
     const m = M[mod]; const item = m.menu.find((x) => x.id === viewId) || m.menu[0];
     document.title = `${item.label} · ${m.name} — DG Set ERP`;
-    app().innerHTML = `<button class="menu-btn float" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
+    app().innerHTML = `<div class="shell${sidebarHidden ? ' sidebar-hidden' : ''}" style="--ink:${m.ink};--tint:${m.tint}"><button id="module-menu-toggle" class="menu-btn float" type="button" aria-label="Show left menu" aria-controls="side" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
       <aside class="side" id="side">
-        <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
+        <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span><button type="button" class="btn btn-sm sidebar-close" aria-label="Hide left menu" data-act="menu">×</button></div>
         <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
         <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="logout">Log out${ME ? ` (${esc(ME.name || ME.username)})` : ''}</button></div>
       </aside><div class="scrim" id="scrim" data-act="menu"></div>
       <main class="main" id="main"></main></div>`;
+    syncSidebarButton();
     const main = $('#main');
     if (item.view === 'commonJobs') return viewCommonJobs(main, item);
     if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
@@ -1587,7 +1608,20 @@
     const act = a.dataset.act;
     if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed); }
     if (act === 'logout') { if (window.confirm('Log out of DG Set ERP?')) logout(); return; }
-    if (act === 'menu') { $('#side').classList.toggle('open'); $('#scrim').classList.toggle('open'); }
+    if (act === 'menu') {
+      const side = $('#side');
+      if (!side) return;
+      if (mobileMenu.matches) {
+        const open = side.classList.toggle('open');
+        $('#scrim').classList.toggle('open', open);
+        (open ? side.querySelector('.sidebar-close') : $('#module-menu-toggle')).focus();
+      } else {
+        sidebarHidden = !sidebarHidden;
+        side.closest('.shell').classList.toggle('sidebar-hidden', sidebarHidden);
+        try { localStorage.setItem(sidebarPreferenceKey, sidebarHidden ? '1' : '0'); } catch (e) { /* optional preference */ }
+      }
+      syncSidebarButton();
+    }
     if (act === 'csv') exportCsv(a.dataset.ent, a.dataset.src);
   });
 
