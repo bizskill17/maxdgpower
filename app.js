@@ -12,6 +12,8 @@
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
   const ICON = {
+    leads: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m-3-3h6"/>',
+    jobs: '<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2m-6 6h6m-6 5h6"/>',
     service: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     trading: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
     rental: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
@@ -180,6 +182,13 @@
 
   // ---------- modules & menus ----------
   const M = {
+    leads: { name: 'Leads', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'leads',
+      menu: [
+        { id: 'service', label: 'Service', title: 'Service Leads', entity: 'leads', filter: { type: 'Service' } },
+        { id: 'trading', label: 'Trading', title: 'Trading Leads', entity: 'leads', filter: { type: 'Trading' } },
+        { id: 'rental', label: 'Rental', title: 'Rental Leads', entity: 'leads', filter: { type: 'Rental' } },
+        { id: 'master', label: 'Leads Master', entity: 'leads' },
+      ] },
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Job Items', 'Delivery Challan', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
@@ -232,7 +241,14 @@
         { id: 'templates', label: 'Print & WhatsApp Templates', entity: 'templates' },
       ] },
   };
-  const HOME_ORDER = ['service', 'trading', 'rental', 'amc', 'quotations', 'masters'];
+  const BUSINESS_LINES = ['service', 'trading', 'rental'];
+  const HOME_TILES = [
+    { key: 'leads', label: 'Leads', href: '#/leads/service', color: M.leads.color },
+    { key: 'jobs', label: 'Jobs', href: '#/jobs', color: '#EA580C' },
+    { key: 'masters', label: 'Master', href: '#/masters', color: M.masters.color },
+    { key: 'amc', label: 'AMC', href: '#/amc/calendar', color: M.amc.color },
+    { key: 'quotations', label: 'Quotation', href: '#/quotations/all', color: M.quotations.color },
+  ];
 
   // ---------- store: MySQL database through api/ ----------
   const KEY = 'maxdg:';
@@ -422,12 +438,32 @@
     </div></header>`;
   }
 
+  function homeTiles(tiles) {
+    return `<nav class="tiles" aria-label="Modules">${tiles.map(({ key, label, href, color }) => `<a class="tile" href="${href}" style="background:${color}"><span class="tile-ic">${svg(key, 30)}</span><span class="tile-name">${esc(label)}</span></a>`).join('')}</nav>`;
+  }
+
   function renderHome() {
     document.title = 'Max DG Power — DG Set ERP';
     app().innerHTML = topbar() + `<main class="home">
-      <div class="home-head"><span class="muted" style="font-size:14px;font-weight:500">Welcome back</span>
-        <a class="btn btn-primary" href="#/service/leads?new=1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Lead</a></div>
-      <nav class="tiles" aria-label="Modules">${HOME_ORDER.map((k) => `<a class="tile" href="#/${k}" style="background:${M[k].color}"><span class="tile-ic">${svg(k, 30)}</span><span class="tile-name">${M[k].name}</span></a>`).join('')}</nav>
+      <div class="home-head"><span class="muted">Welcome back</span>
+        <a class="btn btn-primary" href="#/new-lead">+ New Lead</a></div>
+      ${homeTiles(HOME_TILES)}
+    </main>`;
+  }
+
+  function renderBusinessChooser(mod) {
+    const isLead = mod === 'new-lead';
+    const title = isLead ? 'New Lead' : 'Jobs';
+    document.title = `${title} — DG Set ERP`;
+    const tiles = BUSINESS_LINES.map((key) => ({
+      key,
+      label: M[key].name,
+      color: M[key].color,
+      href: isLead ? `#/leads/${key}?new=1` : `#/${key}/jobs`,
+    }));
+    app().innerHTML = topbar() + `<main class="home">
+      <div class="home-head"><h1>${title}</h1><a class="btn" href="#/">← Home</a></div>
+      ${homeTiles(tiles)}
     </main>`;
   }
 
@@ -789,9 +825,10 @@
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = '';
+    const listTitle = item.title || item.label;
     const cols = ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols);
-    main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
+    main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
       ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
@@ -1132,6 +1169,9 @@
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
+    if (ent === 'leads' && !rec && !data.type) {
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'type' ? { ...f, placeholder: 'Select lead type' } : f) };
+    }
     if (['challans', 'invoices'].includes(ent)) {
       const jobEntity = jobDocumentEntity(ent, data);
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
@@ -1383,7 +1423,9 @@
   function route() {
     const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [mod, view] = path.split('/');
     const q = new URLSearchParams(qs || '');
-    if (M[mod]) renderModule(mod, view || (mod === 'amc' ? 'calendar' : 'dashboard'), q); else renderHome();
+    if (M[mod]) renderModule(mod, view || (mod === 'leads' ? 'service' : mod === 'amc' ? 'calendar' : 'dashboard'), q);
+    else if (mod === 'jobs' || mod === 'new-lead') renderBusinessChooser(mod);
+    else renderHome();
     window.scrollTo(0, 0);
     if (pending) { const p = pending; pending = null; setTimeout(p, 30); }
   }
