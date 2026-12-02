@@ -192,14 +192,10 @@
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Trading' } },
-        { id: 'sales', label: 'Counter Sales', entity: 'counterSales' },
+        { id: 'jobs', label: 'Jobs', entity: 'counterSales' },
+        { id: 'subtasks', label: 'Job Items', view: 'tradingItems' },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: 'Trading' } },
-        { id: 'stock', label: 'Stock', entity: 'items' },
-        { id: 'po', label: 'Purchase Orders & GRN', entity: 'purchaseOrders' },
-        { id: 'transfers', label: 'Stock Transfers', entity: 'stockTransfers' },
-        { id: 'adjust', label: 'Stock Adjustments', entity: 'stockAdjust' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Trading' } },
-        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Trading', 'counterSales', 'purchaseOrders', 'invoices:Trading'] },
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
       menu: [
@@ -407,7 +403,7 @@
   }
   function convertLead(lead) {
     if (lead.type === 'AMC' || !canCancelLead(lead) || ['Won', 'Lost'].includes(lead.status)) return;
-    const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'] };
+    const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'jobs'], Rental: ['rentalJobs', 'rental', 'jobs'] };
     const [ent, mod, view] = map[lead.type] || map.Service;
     update('leads', lead.id, { status: 'Won' });
     const seed = leadSeed(lead);
@@ -442,6 +438,7 @@
       viewId = 'contracts';
       q.set('status', 'Inactive');
     }
+    if (mod === 'trading' && viewId === 'sales') viewId = 'jobs';
     const m = M[mod]; const item = m.menu.find((x) => x.id === viewId) || m.menu[0];
     document.title = `${item.label} · ${m.name} — DG Set ERP`;
     app().innerHTML = `<button class="menu-btn float" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
@@ -456,6 +453,7 @@
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
     else if (item.view === 'subtasks') viewSubtasks(main, q);
+    else if (item.view === 'tradingItems') viewTradingItems(main);
     else if (item.view === 'amcCalendar') viewAmcCalendar(main);
     else viewList(main, mod, item, q);
     if (item.autoNew || q.get('new') === '1') setTimeout(() => openForm(item.entity, null, { ...(item.filterDefaults || defaultsFrom(item.filter)) }), 30);
@@ -505,9 +503,14 @@
   function challanTable(dcs) {
     return dcs.length ? `<table class="infotbl"><thead><tr><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job yet.</p>';
   }
-  function jobInfoHtml(jobVal) {
-    const job = byNoPrefix('serviceJobs', jobVal);
+  function jobInfoHtml(jobVal, trading = false) {
+    const job = byNoPrefix(trading ? 'counterSales' : 'serviceJobs', jobVal);
     if (!job) return '<p class="hint" style="margin:0">Select a Job No. to see its job items and delivery challans.</p>';
+    if (trading) {
+      const rows = tradingParts(job).map((part) => [esc(part)]);
+      return `<h3 class="infoh">Job Items — ${esc(job.no)}</h3>${detailTable(['Particular'], rows, 'No job items on this job.')}
+        <h3 class="infoh">Delivery Challans</h3>${challanTable(challansFor(job.no))}`;
+    }
     const items = parseSubs(job.subtasks);
     const dcs = all('challans').filter((c) => c.jobNo && (c.jobNo === job.no || c.jobNo.startsWith(job.no + ' ')));
     const t1 = items.length ? `<table class="infotbl"><thead><tr><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Status</th></tr></thead><tbody>${items.map((t) => `<tr><td>${esc(t.task)}</td><td>${esc(fmtDate(t.assigned))}</td><td>${esc(t.assignee || '')}</td><td>${esc(fmtDate(t.completed))}</td><td>${esc(t.remarks || '')}</td><td>${badge(subStatus(t))}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No job items on this job.</p>';
@@ -592,6 +595,29 @@
     main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; draw(); }));
     draw();
   }
+  function tradingParts(job) {
+    return String(job.items || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  }
+
+  function viewTradingItems(main) {
+    const rows = all('counterSales').flatMap((job) => tradingParts(job).map((part) => ({ job, part })));
+    main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
+      <div class="card"><div class="toolbar"><input class="search" type="search" id="q" placeholder="Search job items…" aria-label="Search job items"></div>
+      <div id="rows"></div></div>`;
+    const draw = () => {
+      const term = $('#q').value.trim().toLowerCase();
+      const found = rows.filter(({ job, part }) => [job.no, job.customer, part, job.status].join(' ').toLowerCase().includes(term));
+      $('#rows').innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards">
+        <thead><tr><th>Job No.</th><th>Customer</th><th>Particular</th><th>Job Status</th><th class="acts">Actions</th></tr></thead>
+        <tbody>${found.map(({ job, part }) => `<tr><td class="no" data-label="Job No.">${esc(job.no)}</td>
+          <td data-label="Customer">${esc(job.customer)}</td><td data-label="Particular">${esc(part)}</td>
+          <td data-label="Job Status">${badge(job.status)}</td>${actionsCell('counterSales', job.id, job.no, { noDel: true })}</tr>`).join('')}</tbody>
+        </table></div>` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Open a Trading job to add parts.'}</p></div>`;
+    };
+    $('#q').addEventListener('input', draw);
+    draw();
+  }
+
   function viewMasters() {
     const items = M.masters.menu.filter((x) => x.entity);
     return `<div class="page-head"><div><h1>Masters</h1><p class="sub">Setup data used across Service, Trading, Rental and AMC.</p></div></div>
@@ -805,6 +831,9 @@
     invoices: { jobNo: { ent: 'serviceJobs', map: { customer: 'customer', branch: 'branch' } } },
     serviceJobs: { leadNo: { ent: 'leads', map: { customer: 'customer', branch: 'branch', site: 'address' } } },
   };
+  const isTradingJobDocument = (ent, record) =>
+    (ent === 'challans' && record.type === 'Trading') || (ent === 'invoices' && record.source === 'Trading');
+
   function setVal(k, v) {
     const el = $('#f_' + k); if (!el || v == null || v === '') return;
     if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
@@ -818,9 +847,9 @@
       const plus = el.closest('.refrow') && el.closest('.refrow').querySelector('.plus'); if (plus) plus.hidden = locked;
     });
   }
-  function onLinkChange(ent, k, value) {
+  function onLinkChange(ent, k, value, data) {
     const link = (LINKS[ent] || {})[k]; if (!link) return false;
-    const rec = byNoPrefix(link.ent, value);
+    const rec = byNoPrefix(k === 'jobNo' && isTradingJobDocument(ent, data) ? 'counterSales' : link.ent, value);
     if (rec && link.map.customer && ent !== 'challans') fillFromCustomer(rec.customer);
     if (rec) Object.entries(link.map).forEach(([to, from]) => setVal(to, rec[from]));
     applyLocks(ent); return true;
@@ -928,7 +957,7 @@
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
     if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Delivery Challans</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
-    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo)}</div>`;
+    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, cur.source === 'Trading')}</div>`;
     if (f.t === 'lines') {
       let list = parseLines(v); if (!list.length) list = [{}];
       return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div><button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button></div>`;
@@ -1064,7 +1093,7 @@
   }
 
   function openForm(ent, id, seed, note, readOnly, onClose) {
-    const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
+    let cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const showLoginFields = ent === 'users' && !readOnly && ME?.role === 'admin';
     const amcAction = ent === 'amcContracts' && rec
       ? `<button type="button" class="btn ${rec.status === 'Inactive' ? '' : 'btn-danger'}" data-act="toggle-amc">${rec.status === 'Inactive' ? 'Reactivate AMC' : 'Mark Inactive'}</button>` : '';
@@ -1073,6 +1102,9 @@
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
+    if (isTradingJobDocument(ent, data)) {
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: 'counterSales' } : f) };
+    }
     if (ent === 'amcContracts' && !rec && data.customer) {
       const customer = all('customers').find((entry) => entry.name === data.customer);
       if (customer) Object.assign(data, { phone: customer.phone, address: customer.address });
@@ -1155,8 +1187,8 @@
     applyLocks(ent);
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
-      if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value);
-      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value);
+      if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
+      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, data.source === 'Trading');
       if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
     });
