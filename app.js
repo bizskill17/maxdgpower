@@ -53,12 +53,12 @@
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }],
+      fields: [F.date, F.leadNo, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }],
       cols: ['no', 'date', 'leadNo', 'customer', 'site', 'jobType', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs' }, { ...F.customer, l: 'Client Name' }, { k: 'dispatch', l: 'Dispatch Through', t: 'text' }, { k: 'cnNo', l: 'CN No.', t: 'text' },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text' }, { k: 'cnNo', l: 'CN No.', t: 'text' },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
         { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'] },
@@ -561,6 +561,31 @@
     if (i > -1 && els[i + 1]) els[i + 1].focus();
   };
   // picking a customer fills its contact, phone, branch and site/address from the Customer master
+  // picking a linked record fills (and locks) fields copied from it
+  const LINKS = {
+    challans: { jobNo: { ent: 'serviceJobs', map: { customer: 'customer' } } },
+    serviceJobs: { leadNo: { ent: 'leads', map: { customer: 'customer', branch: 'branch', site: 'address' } } },
+  };
+  function setVal(k, v) {
+    const el = $('#f_' + k); if (!el || v == null || v === '') return;
+    if (el.tagName === 'SELECT' && ![...el.options].some((o) => o.value === v)) el.insertAdjacentHTML('beforeend', `<option>${esc(v)}</option>`);
+    el.value = v; const fl = el.closest('.fld'); if (fl) fl.classList.remove('err'); if (el.tagName === 'TEXTAREA') grow(el);
+  }
+  function applyLocks(ent) {
+    (E[ent].fields || []).filter((f) => f.lockBy).forEach((f) => {
+      const src = $('#f_' + f.lockBy); const el = $('#f_' + f.k); if (!src || !el) return;
+      const locked = !!src.value || !!f.lockAlways; el.disabled = locked;
+      if (f.lockAlways && !src.value && el.tagName === 'SELECT') { el.value = ''; if (el.options[0]) el.options[0].textContent = `Select ${(fieldOf(ent, f.lockBy) || {}).l || 'link'} first`; } el.classList.toggle('locked', locked);
+      const plus = el.closest('.refrow') && el.closest('.refrow').querySelector('.plus'); if (plus) plus.hidden = locked;
+    });
+  }
+  function onLinkChange(ent, k, value) {
+    const link = (LINKS[ent] || {})[k]; if (!link) return false;
+    const rec = byNoPrefix(link.ent, value);
+    if (rec && link.map.customer && ent !== 'challans') fillFromCustomer(rec.customer);
+    if (rec) Object.entries(link.map).forEach(([to, from]) => setVal(to, rec[from]));
+    applyLocks(ent); return true;
+  }
   function fillFromCustomer(name) {
     const c = all('customers').find((r) => r.name === name); if (!c) return;
     const map = { contact: c.contact, phone: c.phone, branch: c.branch, site: c.address, address: c.address, email: c.email };
@@ -723,10 +748,11 @@
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
+    applyLocks(ent);
     wrap.addEventListener('change', (e) => {
+      if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value);
       if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
-      if (e.target.id === 'f_jobNo' && ent === 'challans') { const job = byNoPrefix('serviceJobs', e.target.value); if (job && job.customer) { const c = $('#f_customer'); if (![...c.options].some((o) => o.value === job.customer)) c.insertAdjacentHTML('beforeend', `<option>${esc(job.customer)}</option>`); c.value = job.customer; c.closest('.fld').classList.remove('err'); } }
     });
     wrap.addEventListener('change', async (e) => {
       if (!e.target.classList.contains('s-file')) return;

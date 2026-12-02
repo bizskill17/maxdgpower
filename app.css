@@ -162,6 +162,8 @@ td{word-break:break-word}
 @media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;border-bottom:2px solid #94A3B8}.subrow .s-task,.subrow .s-rem,.subrow .s-photo-cell,.subrow .l-itemcell,.subrow .l-remarks{grid-column:1/-1}.subrow[style]{grid-template-columns:1fr 1fr 46px !important}.subs .subrow>*{border-right:0}}
 
 .fld[hidden]{display:none}
+.fld select.locked,.fld input.locked{background:#F1F5F9;color:#0F172A;opacity:1;cursor:not-allowed;-webkit-appearance:none;appearance:none}
+.refrow .plus[hidden]{display:none}
 
 /* item picker cell */
 .l-itemcell{display:flex;align-items:stretch;background:#fff}
