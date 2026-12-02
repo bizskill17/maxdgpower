@@ -45,7 +45,7 @@
     engineer: { k: 'engineer', l: 'Engineer', t: 'ref', ref: 'engineers' },
     remarks: { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
   };
-  const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, def: def || o[0] });
+  const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, req: true, def: def || o[0] });
 
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -53,10 +53,10 @@
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
-      cols: ['no', 'date', 'leadNo', 'customer', 'jobType', 'subtasks', 'status'],
-      invoiceOn: { status: 'Closed', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
-      guard: (r) => (r.status === 'Closed' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before closing it (Service → FSR Reports).' : '' },
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel'])],
+      cols: ['no', 'date', 'leadNo', 'customer', 'jobType', 'subtasks', 'status'], noDelete: true,
+      invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
+      guard: (r) => (r.status === 'Complete' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before marking it Complete (Service → FSR Reports).' : '' },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], req: true }, { k: 'jobNo', l: 'Job card no', t: 'text' }, F.customer, { k: 'items', l: 'Items / DG set', t: 'textarea', wide: true }, { k: 'vehicle', l: 'Vehicle no', t: 'text' }, { k: 'ewb', l: 'E-way bill no', t: 'text' }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'] }, st(['Draft', 'Dispatched', 'Delivered', 'Returned'])],
@@ -160,7 +160,7 @@
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Job Items', view: 'subtasks' },
-        { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['date', 'no', 'customer', 'jobType', 'subtasks', 'status'], sort: 'date', filter: { status: ['Open', 'Assigned', 'In Progress'] } },
+        { id: 'schedule', label: 'Engineer Schedule', entity: 'serviceJobs', cols: ['date', 'no', 'customer', 'jobType', 'subtasks', 'status'], sort: 'date', filter: { status: ['Open'] } },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
         { id: 'fsr', label: 'FSR Reports', entity: 'fsr' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
@@ -279,7 +279,7 @@
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
     if (ent === 'leads' && rec.type === 'Service' && rec.chargeable === 'Yes' && !rec.jobNo) {
-      const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: rec.visitTo ? 'Assigned' : 'Open' }, true);
+      const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
       setField('leads', rec.id, 'jobNo', job.no); setField('leads', rec.id, 'status', 'Won');
     }
     if (ent === 'rentalJobs') {
@@ -310,7 +310,7 @@
     }
     if (ent === 'fsr' && !before) {
       const job = byNoPrefix('serviceJobs', rec.jobNo);
-      if (job && job.status !== 'Closed') { setField('serviceJobs', job.id, 'status', 'FSR Pending'); toast(`FSR saved · ${job.no} is ready to close`); }
+      if (job && job.status === 'Open') toast(`FSR saved · ${job.no} can now be marked Complete`);
     }
     if (ent === 'amcContracts' && !before && rec.startDate && rec.endDate && +rec.visits > 0) {
       const s = new Date(rec.startDate), e = new Date(rec.endDate), n = +rec.visits; const step = (e - s) / n;
@@ -490,7 +490,7 @@
     draw();
   }
 
-  const BADGE = { green: ['Attached', 'Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
+  const BADGE = { green: ['Complete', 'Attached', 'Closed', 'Won', 'Paid', 'Delivered', 'Available', 'Active', 'Done', 'Approved', 'Received', 'Received (GRN)', 'Settled', 'Invoiced', 'In Warranty', 'Under AMC', 'Final'], blue: ['Open', 'New', 'Assigned', 'Dispatched', 'On Rent', 'Ordered', 'Scheduled', 'Sent', 'Submitted', 'In Transit', 'Inspected', 'Items Added'], amber: ['In Progress', 'FSR Pending', 'Contacted', 'Quotation Sent', 'Follow-up', 'Draft', 'Return Due', 'Due', 'Expiring', 'Pending Approval', 'Under Maintenance', 'Low'], red: ['Cancel', 'Lost', 'Overdue', 'Expired', 'Rejected', 'Out of Warranty'], purple: ['Returned'] };
   const badge = (v) => { const c = Object.keys(BADGE).find((k) => BADGE[k].includes(v)) || 'gray'; return v ? `<span class="badge b-${c}">${esc(v)}</span>` : ''; };
 
   function cell(ent, k, r) {
@@ -637,7 +637,7 @@
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
-      <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button></div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
@@ -726,6 +726,10 @@
     toast(`Updated ${olds.length} old number${olds.length > 1 ? 's' : ''} to the new format`);
   }
   try { migrateNumbers(); } catch (e) { /* keep app usable */ }
+  try {
+    const map = { 'Assigned': 'Open', 'In Progress': 'Open', 'FSR Pending': 'Open', 'Closed': 'Complete' }; let ch = false;
+    all('serviceJobs').forEach((j) => { if (map[j.status]) { j.status = map[j.status]; ch = true; } }); if (ch) persist('serviceJobs');
+  } catch (e) { /* keep app usable */ }
 
   let pending = null;
   function route() {
