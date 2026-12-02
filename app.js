@@ -783,37 +783,72 @@
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
     return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
   }
-  function leadRelatedRecords(lead) {
-    const rows = [];
-    const matchesNo = (value, no) => no && typeof value === 'string' && (value === no || value.startsWith(no + ' '));
-    const add = (ent, records, parentNo) => {
-      records.forEach((rec) => rows.push({ ent, rec, parentNo }));
-    };
-    const linkedToLead = (ent) => all(ent).filter((rec) => matchesNo(rec.leadNo, lead.no));
-    add('quotations', linkedToLead('quotations'), lead.no);
-    const jobTypes = ['serviceJobs', 'counterSales', 'rentalJobs', 'amcContracts'];
-    for (const ent of jobTypes) {
-      const jobs = all(ent).filter((job) => matchesNo(job.leadNo, lead.no) || (!job.leadNo && matchesNo(lead.jobNo, job.no)));
-      for (const job of jobs) {
-        add(ent, [job], lead.no);
-        const children = {
-          serviceJobs: [['challans', 'jobNo'], ['fsr', 'jobNo'], ['invoices', 'jobNo']],
-          counterSales: [['challans', 'jobNo'], ['invoices', 'jobNo']],
-          rentalJobs: [['challans', 'jobNo'], ['returns', 'rentalJob'], ['rentalBilling', 'rentalJob'], ['invoices', 'jobNo']],
-          amcContracts: [['pmVisits', 'contract']],
-        };
-        for (const [child, field] of children[ent]) {
-          add(child, all(child).filter((rec) => matchesNo(rec[field], job.no)), job.no);
-        }
-      }
-    }
-    return rows;
+  const JOB_RECORDS = {
+    serviceJobs: [['challans', 'jobNo'], ['fsr', 'jobNo'], ['invoices', 'jobNo']],
+    counterSales: [['challans', 'jobNo'], ['invoices', 'jobNo']],
+    rentalJobs: [['challans', 'jobNo'], ['returns', 'rentalJob'], ['rentalBilling', 'rentalJob'], ['invoices', 'jobNo']],
+    amcContracts: [['pmVisits', 'contract']],
+  };
+  const matchesNo = (value, no) => Boolean(no && typeof value === 'string' && (value === no || value.startsWith(no + ' ')));
+
+  function leadJobs(lead) {
+    return Object.keys(JOB_RECORDS).flatMap((ent) => all(ent)
+      .filter((job) => matchesNo(job.leadNo, lead.no) || (!job.leadNo && matchesNo(lead.jobNo, job.no)))
+      .map((job) => ({ ent, job })));
   }
 
-  function openLeadDetails(id) {
+  function recordButton(ent, rec) {
+    return `<button type="button" class="lead-record" data-detail-entity="${ent}" data-detail-id="${esc(rec.id)}">${esc(rec.no || E[ent].one)}</button>`;
+  }
+
+  function detailTable(headers, rows, empty) {
+    if (!rows.length) return `<p class="muted">${esc(empty)}</p>`;
+    return `<div class="tbl-wrap"><table class="infotbl"><thead><tr>${headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell || '—'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+
+  function jobDetailSections(ent, job, includeItems) {
+    const related = Object.fromEntries(JOB_RECORDS[ent].map(([type, field]) => [
+      type, all(type).filter((rec) => matchesNo(rec[field], job.no)),
+    ]));
+    const jobItems = parseSubs(job.subtasks);
+    const items = job.items || job.dgUnit;
+    const jobRows = jobItems.map((item) => [
+      esc(item.task), esc(fmtDate(item.assigned)), esc(item.assignee),
+      esc(fmtDate(item.completed)), esc(item.remarks), badge(subStatus(item)),
+    ]);
+    const deliveryRows = (related.challans || []).flatMap((challan) => {
+      const lines = parseLines(challan.lines);
+      return (lines.length ? lines : [{ item: challan.items }]).map((line) => [
+        recordButton('challans', challan), esc(fmtDate(challan.date)), esc(line.item),
+        esc(line.qty), esc(line.unit), esc(line.remarks), esc(challan.dispatch), esc(challan.cnNo),
+      ]);
+    });
+    const invoiceRows = (related.invoices || []).map((invoice) => [
+      recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
+      inr(invoice.billAmount !== '' && invoice.billAmount != null ? invoice.billAmount
+        : invoice.taxable !== '' && invoice.taxable != null ? Number(invoice.taxable) * (1 + (Number(invoice.gstRate) || 0) / 100) : null),
+      badge(invoice.status),
+    ]);
+    const otherRows = Object.entries(related).filter(([type]) => !['challans', 'invoices'].includes(type))
+      .flatMap(([type, records]) => records.map((rec) => [esc(E[type].one), recordButton(type, rec), badge(rec.status)]));
+    return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
+      : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
+      <h4>Delivery Items</h4>${detailTable(['Challan No.', 'Date', 'Item', 'Qty', 'Unit', 'Remarks', 'Dispatch Through', 'CN No.'], deliveryRows, 'No delivery challans yet.')}
+      <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount', 'Status'], invoiceRows, 'No invoices yet.')}
+      ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
+  }
+
+  function openDetailRecord(ent, id, onClose) {
+    if (ent === 'leads') return openLeadDetails(id, onClose);
+    openForm(ent, id, null, null, true, onClose);
+  }
+
+  function openLeadDetails(id, onClose) {
     const lead = all('leads').find((rec) => rec.id === id);
     if (!lead) return;
-    const related = leadRelatedRecords(lead);
+    const jobs = leadJobs(lead);
+    const quotations = all('quotations').filter((rec) => matchesNo(rec.leadNo, lead.no));
     const fields = E.leads.fields.filter((f) => !f.hidden && !['customer', 'date', 'type', 'requirement'].includes(f.k));
     closeDrawer();
     const wrap = document.createElement('div');
@@ -821,7 +856,7 @@
     wrap.id = 'overlay';
     wrap.innerHTML = `<div class="drawer lead-details" role="dialog" aria-modal="true" aria-labelledby="lead-title">
       <div class="drawer-h">
-        <div><button type="button" class="btn btn-sm" data-lead-action="back">← Back to Leads</button>
+        <div><button type="button" class="btn btn-sm" data-lead-action="back">${onClose ? '← Back to Job' : '← Back to Leads'}</button>
         <h2 id="lead-title">Lead ${esc(lead.no)}</h2>
         <div class="muted">${[lead.customer, lead.type, fmtDate(lead.date)].filter(Boolean).map(esc).join(' · ')}</div></div>
         ${badge(lead.status === 'Won' && lead.jobNo ? 'Converted' : lead.status)}
@@ -831,14 +866,15 @@
           <div class="lead-description"><span>Lead Description</span><p>${esc(lead.requirement || '—')}</p></div>
           <dl class="lead-field-grid">${fields.map((f) => `<div><dt>${esc(f.l)}</dt><dd>${esc(lead[f.k] || '—')}</dd></div>`).join('')}</dl>
         </section>
-        <section class="lead-panel"><h3>Related Records</h3>
-          ${related.length ? `<div class="tbl-wrap"><table class="lead-related-table">
-            <thead><tr><th scope="col">Record Type</th><th scope="col">Document No.</th><th scope="col">Linked To</th><th scope="col">Status</th></tr></thead>
-            <tbody>${related.map(({ ent, rec, parentNo }, i) => `<tr><td>${esc(ent === 'serviceJobs' ? 'Service Job' : E[ent].one)}</td>
-              <td><button type="button" class="lead-record" data-related-index="${i}">${esc(rec.no || E[ent].one)}</button></td>
-              <td>${esc(parentNo)}</td><td>${badge(rec.status) || '—'}</td></tr>`).join('')}</tbody>
-          </table></div>` : '<p class="muted">No related records yet.</p>'}
+        <section class="lead-panel"><h3>Related Jobs</h3>
+          ${jobs.length ? jobs.map(({ ent, job }) => `<article class="detail-job">
+            <h4>${esc(ent === 'serviceJobs' ? 'Service Job' : E[ent].one)} ${recordButton(ent, job)} ${badge(job.status)}</h4>
+            ${jobDetailSections(ent, job, true)}
+          </article>`).join('') : '<p class="muted">No related jobs yet.</p>'}
         </section>
+        ${quotations.length ? `<section class="lead-panel"><h3>Quotations</h3>
+          ${detailTable(['Quotation No.', 'Date', 'Amount', 'Status'], quotations.map((rec) => [recordButton('quotations', rec), esc(fmtDate(rec.date)), inr(rec.amount), badge(rec.status)]), '')}
+        </section>` : ''}
       </div>
       <div class="drawer-f"><span class="sp"></span><button type="button" class="btn btn-primary" data-lead-action="edit">Edit Lead</button></div>
     </div>`;
@@ -847,19 +883,19 @@
     wrap.querySelector('[data-lead-action="back"]').focus();
     wrap.addEventListener('click', (event) => {
       const action = event.target.closest('[data-lead-action]')?.dataset.leadAction;
-      if (action === 'back') closeDrawer();
+      if (action === 'back') (onClose || closeDrawer)();
       if (action === 'edit') openForm('leads', id);
-      const link = event.target.closest('[data-related-index]');
-      if (link) {
-        const { ent, rec } = related[Number(link.dataset.relatedIndex)];
-        openForm(ent, rec.id, null, null, true, () => openLeadDetails(id));
-      }
+      const link = event.target.closest('[data-detail-entity]');
+      if (link) openDetailRecord(link.dataset.detailEntity, link.dataset.detailId, () => openLeadDetails(id, onClose));
     });
-    wrap.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDrawer(); });
+    wrap.addEventListener('keydown', (event) => { if (event.key === 'Escape') (onClose || closeDrawer)(); });
   }
 
   function openForm(ent, id, seed, note, readOnly, onClose) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
+    const showJobDetails = readOnly && rec && JOB_RECORDS[ent];
+    const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
+      || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     closeDrawer(); cur = data;
@@ -869,14 +905,20 @@
       <div class="drawer-h"><div><h2 id="dh">${rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly)).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${showJobDetails ? `<section class="fld wide lead-panel">
+          ${linkedLead ? `<h4>Linked Lead ${recordButton('leads', linkedLead)}</h4><p class="detail-text">${esc(linkedLead.requirement || '—')}</p>` : ''}
+          ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
+        </section>` : ''}
       </form>
-      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back to Lead' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
     wrap.addEventListener('click', (e) => {
-      if (e.target === wrap) return closeDrawer();
+      if (e.target === wrap) return (onClose || closeDrawer)();
+      const linked = e.target.closest('[data-detail-entity]');
+      if (linked) return openDetailRecord(linked.dataset.detailEntity, linked.dataset.detailId, () => openDetailRecord(ent, id, onClose));
       const pv = e.target.closest('[data-photo]'); if (pv) { const list = JSON.parse(pv.closest('.s-photo-cell').querySelector('.s-photos').value); return viewPhoto(list[+pv.dataset.photo]); }
       const pd = e.target.closest('[data-photodel]'); if (pd) { const cell = pd.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value); list.splice(+pd.dataset.photodel, 1); setRowPhotos(cell, list); return; }
       const ia = e.target.closest('[data-itemadd]');
@@ -960,7 +1002,7 @@
     const ra = e.target.closest('[data-rowact]');
     if (ra) {
       const { ent, id } = ra.dataset;
-      if (ra.dataset.rowact === 'view') return ent === 'leads' ? openLeadDetails(id) : openForm(ent, id, null, null, true);
+      if (ra.dataset.rowact === 'view') return openDetailRecord(ent, id);
       if (ra.dataset.rowact === 'edit') return openForm(ent, id);
       if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
     }

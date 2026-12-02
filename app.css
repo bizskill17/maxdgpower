@@ -288,3 +288,9 @@ tbody tr{cursor:default}
   .lead-detail-body,.lead-details .drawer-h{padding:12px}
   .lead-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.detail-job + .detail-job{margin-top:18px;padding-top:12px;border-top:1px solid #E2E8F0}
+.detail-job h4,.lead-panel > h4{margin:12px 0 7px;font-size:14px}
+.detail-job h4:first-child,.lead-panel > h4:first-child{margin-top:0}
+.detail-job .badge{margin-left:5px}
+.detail-text{white-space:pre-wrap;overflow-wrap:anywhere}
