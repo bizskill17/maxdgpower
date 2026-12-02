@@ -910,6 +910,7 @@
 
   function openForm(ent, id, seed, note, readOnly, onClose) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
+    const showLoginFields = ent === 'users' && !rec && !readOnly && ME?.role === 'admin';
     const showJobDetails = readOnly && rec && JOB_RECORDS[ent];
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
@@ -923,6 +924,11 @@
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${showLoginFields ? `<div class="fld"><label for="staff-login-id">Login ID</label>
+          <input id="staff-login-id" type="text" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
+        <div class="fld"><label for="staff-login-password">Password</label>
+          <input id="staff-login-password" type="password" autocomplete="new-password">
+          <span class="hint">At least 8 characters. Leave both fields blank to add an employee without a login.</span></div>` : ''}
         ${showJobDetails ? `<section class="fld wide lead-panel">
           ${linkedLead ? `<h4>Linked Lead ${recordButton('leads', linkedLead)}</h4><p class="detail-text">${esc(linkedLead.requirement || '—')}</p>` : ''}
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
@@ -991,6 +997,35 @@
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
       if (cfg.guard) { const msg = cfg.guard({ ...data, ...vals }); if (msg) return toast(msg); }
+      if (showLoginFields) {
+        const login = wrap.querySelector('#staff-login-id');
+        const password = wrap.querySelector('#staff-login-password');
+        const username = login.value.trim();
+        if (username || password.value) {
+          if (!username || !password.value) {
+            (username ? password : login).focus();
+            return toast('Enter both Login ID and Password');
+          }
+          const save = wrap.querySelector('button[form="frm"]');
+          if (save.disabled) return;
+          save.disabled = true;
+          const staff = { ...vals, id: uid(), no: '', createdAt: new Date().toISOString() };
+          try {
+            await api('create_staff_login', { staff, username, password: password.value });
+          } catch (error) {
+            return toast(error.message);
+          } finally {
+            save.disabled = false;
+          }
+          password.value = '';
+          all('users').unshift(staff);
+          (synced.users || (synced.users = {}))[staff.id] = JSON.stringify(staff);
+          if ($('#overlay') === wrap) closeDrawer();
+          toast('Employee and login created');
+          route();
+          return;
+        }
+      }
       const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
       const fresh = all(ent).find((r) => r.id === saved.id) || saved;
       const newJob = ent === 'leads' && fresh.jobNo && !(rec && rec.jobNo) && fresh.chargeable === 'Yes';

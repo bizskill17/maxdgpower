@@ -227,6 +227,37 @@ try {
             ensureSchema();
             out(['data' => (object) loadAll()]);
 
+        case 'create_staff_login':
+            post(); requireAdmin(); $in = body();
+            $staff = $in['staff'] ?? null;
+            if (!is_array($staff)) out(['error' => 'Employee details are required'], 400);
+            $id = (string) ($staff['id'] ?? '');
+            $name = trim((string) ($staff['name'] ?? ''));
+            $mobile = trim((string) ($staff['mobile'] ?? ''));
+            $username = cleanUser((string) ($in['username'] ?? ''));
+            $password = (string) ($in['password'] ?? '');
+            if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) || $name === '' || $mobile === '') {
+                out(['error' => 'Employee name and mobile number are required'], 400);
+            }
+            if (!validUsername($username)) out(['error' => 'Login ID: 3–60 letters, numbers or . _ @ -'], 400);
+            if (strlen($password) < 8 || strlen($password) > 72 || strpos($password, "\0") !== false) {
+                out(['error' => 'Password must be between 8 and 72 bytes'], 400);
+            }
+            ensureSchema();
+            $pdo = db();
+            $pdo->beginTransaction();
+            try {
+                $pdo->prepare("INSERT INTO app_users (username, name, role, pass_hash) VALUES (?, ?, 'user', ?)")
+                    ->execute([$username, $name, password_hash($password, PASSWORD_DEFAULT)]);
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) !== 1062) throw $e;
+                $pdo->rollBack();
+                out(['error' => 'This Login ID is already in use'], 409);
+            }
+            saveRecord('users', $id, $staff);
+            $pdo->commit();
+            out(['ok' => true], 201);
+
         case 'save': // batch of upserts / deletes: {ops:[{ent,id,data}|{ent,id,del:true}]}
             post(); $in = body(); $ops = $in['ops'] ?? [];
             if (!is_array($ops) || count($ops) > 2000) out(['error' => 'Bad request'], 400);
