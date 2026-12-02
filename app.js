@@ -123,8 +123,27 @@
       cols: ['no', 'date', 'dgUnit', 'engineer', 'cost', 'status'] },
 
     amcContracts: { one: 'AMC Contract', prefix: 'AMC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.leadNo, F.customer, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG' }, { k: 'startDate', l: 'Start date', t: 'date', req: true, def: today }, { k: 'endDate', l: 'End date', t: 'date', req: true }, { k: 'visits', l: 'PM visits in period', t: 'number', def: '4' }, { k: 'value', l: 'Contract value (₹)', t: 'money' }, { k: 'type', l: 'AMC type', t: 'select', o: ['Comprehensive', 'Non-comprehensive (labour only)'] }, st(['Active', 'Expiring', 'Expired'])],
-      cols: ['no', 'customer', 'startDate', 'endDate', 'visits', 'value', 'status'] },
+      fields: [
+        F.customer,
+        { k: 'phone', l: 'Mobile', t: 'tel' },
+        { k: 'address', l: 'Address', t: 'textarea', wide: true },
+        { k: 'startDate', l: 'AMC Start Date', t: 'date', req: true, def: () => amcToday() },
+        { k: 'nextDate', l: 'Next AMC Date', t: 'date' },
+        { k: 'periodDays', l: 'Period Days', t: 'number' },
+        { k: 'engineSerial', l: 'Engine SL No.', t: 'text' },
+        { k: 'modelNo', l: 'Model No.', t: 'text' },
+        { k: 'kva', l: 'Rating/KVA', t: 'text' },
+        { k: 'make', l: 'Make', t: 'select', o: O.make },
+        { ...F.leadNo, hidden: true }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true },
+        { k: 'endDate', l: 'End date', t: 'date', hidden: true }, { k: 'visits', l: 'PM visits in period', t: 'number', hidden: true },
+        { k: 'value', l: 'Contract value (₹)', t: 'money', hidden: true }, { k: 'type', l: 'AMC type', t: 'select', o: ['Comprehensive', 'Non-comprehensive (labour only)'], hidden: true },
+        { ...st(['Active', 'Expiring', 'Expired', 'Inactive']), hidden: true },
+      ],
+      cols: ['no', 'customer', 'phone', 'startDate', 'nextDate', 'periodDays', 'kva', 'status'],
+      guard: (r) => r.periodDays && (!Number.isSafeInteger(Number(r.periodDays)) || Number(r.periodDays) < 1)
+        ? 'Enter Period Days as a positive whole number'
+        : r.nextDate && r.nextDate < r.startDate ? 'Next AMC Date must be on or after the AMC Start Date' : '',
+    },
 
     pmVisits: { one: 'PM Visit', prefix: 'PM', label: (r) => r.no,
       fields: [{ k: 'contract', l: 'AMC contract', t: 'ref', ref: 'amcContracts', req: true }, F.customer, { k: 'dueDate', l: 'Due date', t: 'date', req: true }, F.engineer, { k: 'jobNo', l: 'Service job card', t: 'text' }, st(['Scheduled', 'Due', 'Overdue', 'Done'])],
@@ -193,10 +212,12 @@
         { id: 'maintenance', label: 'Fleet Maintenance', entity: 'fleetMaint' },
         { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Rental', 'rentalJobs', 'fleet', 'rentalBilling'] },
       ] },
-    amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts', flow: ['Lead', 'AMC Contract', 'PM Visits (auto schedule)', 'Service Job per Visit', 'Renewal', 'AMC Billing'],
+    amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts', flow: ['Lead', 'AMC Contract', 'PM Visits', 'Service Job per Visit', 'Renewal', 'AMC Billing'],
       menu: [
+        { id: 'calendar', label: 'Calendar', view: 'amcCalendar', entity: 'amcContracts' },
+        { id: 'contracts', label: 'Contracts', entity: 'amcContracts', filter: { status: ['Active', 'Expiring', 'Expired'] } },
+        { id: 'inactive', label: 'Inactive AMC', entity: 'amcContracts', filter: { status: 'Inactive' }, noAdd: true },
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
-        { id: 'contracts', label: 'Contracts', entity: 'amcContracts' },
         { id: 'visits', label: 'PM Visit Schedule', entity: 'pmVisits', sort: 'dueDate' },
         { id: 'due', label: 'Visits Due / Overdue', entity: 'pmVisits', filter: { status: ['Due', 'Overdue'] }, sort: 'dueDate' },
         { id: 'renewals', label: 'Renewals', entity: 'amcContracts', filter: { status: ['Expiring', 'Expired'] }, sort: 'endDate' },
@@ -437,6 +458,7 @@
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
     else if (item.view === 'subtasks') viewSubtasks(main, q);
+    else if (item.view === 'amcCalendar') viewAmcCalendar(main);
     else viewList(main, mod, item, q);
     if (item.autoNew || q.get('new') === '1') setTimeout(() => openForm(item.entity, null, { ...(item.filterDefaults || defaultsFrom(item.filter)) }), 30);
     if (q.get('id')) setTimeout(() => openForm(item.entity, q.get('id')), 30);
@@ -578,6 +600,80 @@
       <div class="mgrid">${items.map((x) => `<a class="kpi" href="#/masters/${x.id}"><span class="kpi-n">${all(x.entity).length}</span><span class="kpi-l">${esc(x.label)}</span></a>`).join('')}</div>`;
   }
 
+  const amcToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const amcDateLabel = (value) => fmtDate(value).replaceAll('-', '/');
+  let amcMonth = '';
+  let amcDay = '';
+  let amcDayPicked = false;
+
+  function suggestedAmcDate(start, period) {
+    const days = Number(period);
+    if (!start || !Number.isSafeInteger(days) || days < 1) return '';
+    const date = new Date(start + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + days);
+    if (Number.isNaN(date.getTime()) || date.getUTCFullYear() > 9999) return '';
+    return date.toISOString().slice(0, 10);
+  }
+
+  function viewAmcCalendar(main) {
+    const now = amcToday();
+    amcMonth ||= now.slice(0, 7);
+    amcDay ||= now;
+    const first = new Date(amcMonth + '-01T00:00:00Z');
+    const dayCount = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+    const offset = (first.getUTCDay() + 6) % 7;
+    const weeks = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const title = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
+    const active = all('amcContracts').filter((rec) => rec.status !== 'Inactive');
+    const entry = (rec) => `<button type="button" class="amc-entry" data-amc-id="${esc(rec.id)}">${esc(rec.customer)}${rec.kva ? ` · ${esc(rec.kva)} kVA` : ''}</button>`;
+    const summaries = (heading, records, empty) => `<section class="card amc-summary"><h2>${heading}</h2>
+      ${records.length ? records.map((rec) => `<div class="amc-summary-row">${entry(rec)}${rec.nextDate ? `<time datetime="${esc(rec.nextDate)}">${amcDateLabel(rec.nextDate)}</time>` : ''}</div>`).join('') : `<p class="muted">${empty}</p>`}</section>`;
+    const boxes = Array.from({ length: Math.ceil((offset + dayCount) / 7) * 7 }, (_, i) => {
+      const number = i - offset + 1;
+      if (number < 1 || number > dayCount) return '<div class="amc-day amc-blank" aria-hidden="true"></div>';
+      const day = `${amcMonth}-${String(number).padStart(2, '0')}`;
+      const records = active.filter((rec) => rec.nextDate === day);
+      return `<div class="amc-day${day === amcDay ? ' amc-selected' : ''}">
+        <button type="button" class="amc-day-button" data-amc-day="${day}" aria-label="${amcDateLabel(day)}${records.length ? `, ${records.length} AMC` : ''}" aria-pressed="${day === amcDay}">${number}</button>
+        ${records.length ? `<span class="amc-day-count" aria-hidden="true">${records.length}</span>` : ''}
+        <div class="amc-day-entries">${records.map(entry).join('')}</div></div>`;
+    }).join('');
+    const overdue = active.filter((rec) => rec.nextDate && rec.nextDate < now).sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+    main.innerHTML = `<div class="page-head"><div><h1>AMC Calendar</h1></div>
+      <button type="button" class="btn btn-dark" data-amc-add>+ Add AMC</button></div>
+      <section class="card amc-calendar"><div class="amc-toolbar">
+        <h2>${title}</h2><div class="amc-controls">
+        <button type="button" class="btn btn-sm" data-amc-move="-1" aria-label="Previous month">‹</button>
+        <button type="button" class="btn btn-sm" data-amc-move="0">Today</button>
+        <button type="button" class="btn btn-sm" data-amc-move="1" aria-label="Next month">›</button></div></div>
+        <div class="amc-grid">${weeks.map((day) => `<div class="amc-weekday">${day}</div>`).join('')}${boxes}</div></section>
+      <div class="amc-selected-summary">${summaries(amcDateLabel(amcDay), active.filter((rec) => rec.nextDate === amcDay), 'No AMC scheduled on this date.')}</div>
+      ${summaries('Overdue', overdue, 'No overdue AMCs.')}
+      ${summaries('Unscheduled', active.filter((rec) => !rec.nextDate), 'No unscheduled AMCs.')}`;
+    main.onclick = (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.hasAttribute('data-amc-add')) {
+        const seed = amcDayPicked ? { nextDate: amcDay, startDate: amcDay < now ? amcDay : now } : {};
+        return openForm('amcContracts', null, seed);
+      }
+      if (button.dataset.amcId) return openDetailRecord('amcContracts', button.dataset.amcId);
+      if (button.dataset.amcDay) {
+        amcDay = button.dataset.amcDay;
+        amcDayPicked = true;
+      } else if (button.dataset.amcMove) {
+        const move = Number(button.dataset.amcMove);
+        first.setUTCMonth(first.getUTCMonth() + move);
+        amcMonth = move ? first.toISOString().slice(0, 7) : now.slice(0, 7);
+        amcDay = amcMonth === now.slice(0, 7) ? now : amcMonth + '-01';
+        amcDayPicked = false;
+      } else return;
+      viewAmcCalendar(main);
+      const selector = button.dataset.amcDay ? `[data-amc-day="${amcDay}"]` : `[data-amc-move="${button.dataset.amcMove}"]`;
+      main.querySelector(selector)?.focus();
+    };
+  }
+
   function viewList(main, mod, item, q) {
     const ent = item.entity; const cfg = E[ent];
     const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
@@ -588,7 +684,7 @@
     const cols = ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols);
     main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
-      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button></div>
+      ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
       ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
       <div id="rows"></div></div>`;
@@ -619,7 +715,7 @@
     if (f.t === 'subtasks') { const l = parseSubs(v); return `<td data-label="${lab}">${l.length ? `${l.filter((t) => subStatus(t) === 'Completed').length}/${l.length} done` : '—'}</td>`; }
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
-    if (f.t === 'date') v = fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
+    if (f.t === 'date') v = ent === 'amcContracts' ? amcDateLabel(v) : fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
     return `<td data-label="${lab}">${esc(v)}</td>`;
   }
   const IC = {
@@ -635,6 +731,7 @@
     return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r))}</tr>`).join('')}</tbody></table></div>`;
   }
   function emptyState(ent, item) {
+    if (item.noAdd) return '<div class="empty"><h3>No inactive AMCs</h3></div>';
     return `<div class="empty"><h3>No ${esc(plural(E[ent].one.toLowerCase()))} yet</h3><p>Create the first one to see it here.</p><button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(E[ent].one)}</button></div>`;
   }
 
@@ -914,11 +1011,17 @@
   function openForm(ent, id, seed, note, readOnly, onClose) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const showLoginFields = ent === 'users' && !readOnly && ME?.role === 'admin';
+    const amcAction = ent === 'amcContracts' && rec
+      ? `<button type="button" class="btn ${rec.status === 'Inactive' ? '' : 'btn-danger'}" data-act="toggle-amc">${rec.status === 'Inactive' ? 'Reactivate AMC' : 'Mark Inactive'}</button>` : '';
     const currentLogin = rec && showLoginFields ? (staffLogins[rec.id] || '') : '';
     const showJobDetails = readOnly && rec && JOB_RECORDS[ent];
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
+    if (ent === 'amcContracts' && !rec && data.customer) {
+      const customer = all('customers').find((entry) => entry.name === data.customer);
+      if (customer) Object.assign(data, { phone: customer.phone, address: customer.address });
+    }
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     closeDrawer(); cur = data;
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
@@ -938,7 +1041,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
@@ -971,6 +1074,21 @@
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'close') (onClose || closeDrawer)();
+      if (a.dataset.act === 'toggle-amc') {
+        const reactivating = rec.status === 'Inactive';
+        if (reactivating && !rec.nextDate) {
+          toast('Save a Next AMC Date before reactivating.');
+          return;
+        }
+        const prompt = reactivating ? `Reactivate AMC with next date ${amcDateLabel(rec.nextDate)}?` : 'Mark this AMC inactive?';
+        if (window.confirm(prompt)) {
+          update(ent, rec.id, { status: reactivating ? 'Active' : 'Inactive' });
+          closeDrawer();
+          route();
+          toast(reactivating ? 'AMC reactivated' : 'AMC marked inactive');
+        }
+        return;
+      }
       if (a.dataset.act === 'cancel-lead') cancelLead(rec?.id);
       if (a.dataset.act === 'del' && !cfg.noDelete && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
       if (a.dataset.act === 'convert') convertLead(rec);
@@ -996,6 +1114,20 @@
       e.target.value = ''; setRowPhotos(cell, list);
     });
     $('#frm').addEventListener('keydown', enterNext);
+    if (ent === 'amcContracts' && !readOnly) {
+      const next = $('#f_nextDate');
+      let autoValue = '';
+      const suggest = () => {
+        const date = suggestedAmcDate($('#f_startDate').value, $('#f_periodDays').value);
+        if (!next.value || next.value === autoValue) {
+          next.value = date;
+          autoValue = date;
+        }
+      };
+      $('#f_startDate').addEventListener('change', suggest);
+      $('#f_periodDays').addEventListener('input', suggest);
+      suggest();
+    }
     const custEl = $('#f_customer'); if (custEl) custEl.addEventListener('change', () => fillFromCustomer(custEl.value));
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1120,7 +1252,7 @@
   function route() {
     const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [mod, view] = path.split('/');
     const q = new URLSearchParams(qs || '');
-    if (M[mod]) renderModule(mod, view || 'dashboard', q); else renderHome();
+    if (M[mod]) renderModule(mod, view || (mod === 'amc' ? 'calendar' : 'dashboard'), q); else renderHome();
     window.scrollTo(0, 0);
     if (pending) { const p = pending; pending = null; setTimeout(p, 30); }
   }
