@@ -206,11 +206,6 @@
         { id: 'subtasks', label: 'Job Items', view: 'rentalItems' },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: 'Rental' } },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Rental' } },
-        { id: 'fleet', label: 'DG Fleet', entity: 'fleet' },
-        { id: 'returns', label: 'Returns', entity: 'returns' },
-        { id: 'billing', label: 'Rental Billing', entity: 'rentalBilling' },
-        { id: 'maintenance', label: 'Fleet Maintenance', entity: 'fleetMaint' },
-        { id: 'reports', label: 'Reports', view: 'reports', ents: ['leads:Rental', 'rentalJobs', 'fleet', 'rentalBilling'] },
       ] },
     amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts',
       menu: [
