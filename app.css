@@ -159,7 +159,7 @@ td{word-break:break-word}
 .subrow .x{width:auto;height:auto;min-height:42px;border-radius:0;background:#fff}
 .subrow .x:hover{background:#FEF2F2}
 .subs .btn{align-self:flex-start}
-@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;border-bottom:2px solid #94A3B8}.subrow .s-task,.subrow .s-rem,.subrow .s-photo-cell{grid-column:1/-1}.subs .subrow>*{border-right:0}}
+@media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;border-bottom:2px solid #94A3B8}.subrow .s-task,.subrow .s-rem,.subrow .s-photo-cell,.subrow .l-item,.subrow .l-remarks{grid-column:1/-1}.subrow[style]{grid-template-columns:1fr 1fr 46px !important}.subs .subrow>*{border-right:0}}
 
 /* Job item photos */
 .s-photo-cell{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:#fff;min-height:42px}

@@ -58,8 +58,10 @@
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], req: true }, { k: 'jobNo', l: 'Job card no', t: 'text' }, F.customer, { k: 'items', l: 'Items / DG set', t: 'textarea', wide: true }, { k: 'vehicle', l: 'Vehicle no', t: 'text' }, { k: 'ewb', l: 'E-way bill no', t: 'text' }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'] }, st(['Draft', 'Dispatched', 'Delivered', 'Returned'])],
-      cols: ['no', 'date', 'type', 'jobNo', 'customer', 'status'] },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs' }, { ...F.customer, l: 'Client Name' }, { k: 'dispatch', l: 'Dispatch Through', t: 'text' }, { k: 'cnNo', l: 'CN No.', t: 'text' },
+        { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
+        { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
+      cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'] },
 
     fsr: { one: 'Field Service Report', prefix: 'FSR', label: (r) => `${r.no} — ${r.jobNo || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job', t: 'ref', ref: 'serviceJobs', req: true }, F.engineer, { k: 'checkIn', l: 'Check-in time', t: 'text', hint: 'e.g. 10:30' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'voltage', l: 'Voltage (V)', t: 'text' }, { k: 'frequency', l: 'Frequency (Hz)', t: 'text' }, { k: 'load', l: 'Load / current (A)', t: 'text' }, { k: 'battery', l: 'Battery voltage', t: 'text' }, { k: 'oilPressure', l: 'Oil pressure', t: 'text' }, { k: 'coolant', l: 'Coolant temp (°C)', t: 'text' }, { k: 'partsUsed', l: 'Parts consumed', t: 'textarea', wide: true }, { k: 'workDone', l: 'Work done', t: 'textarea', wide: true, req: true }, { k: 'recommendation', l: 'Recommendations', t: 'textarea', wide: true }, { k: 'nextService', l: 'Next service due', t: 'date' }, { k: 'customerName', l: 'Customer sign-off name', t: 'text', req: true }, st(['Submitted', 'Approved'])],
@@ -415,6 +417,18 @@
   const SUB_ST = ['Pending', 'Completed'];
   const parseSubs = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const subStatus = (t) => (t.completed || t.status === 'Done') ? 'Completed' : 'Pending';
+  // generic item table (used by Delivery Challan)
+  const parseLines = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + ' 46px';
+  function lineRow(f, r) {
+    return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
+      const v = r[c.k] ?? ''; const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
+      if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      if (c.t === 'number') return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}">`;
+      if (c.t === 'itemref') return `<input ${a} list="dl_items_all" value="${esc(v)}" placeholder="Type or pick a part">`;
+      return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
+    }).join('')}<button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
+  }
   const MAX_PHOTOS = 5;
   function photoThumbs(list) {
     return list.map((src, i) => `<span class="thumb"><button type="button" class="tview" data-photo="${i}" aria-label="View photo ${i + 1}"><img src="${src}" alt=""></button><button type="button" class="tdel" data-photodel="${i}" aria-label="Remove photo ${i + 1}">×</button></span>`).join('');
@@ -520,6 +534,7 @@
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
+    if (f.t === 'lines') { const l = parseLines(v); return `<td data-label="${lab}">${l.length ? l.map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') : esc(r.items || '')}</td>`; }
     if (f.t === 'subtasks') { const l = parseSubs(v); return `<td data-label="${lab}">${l.length ? `${l.filter((t) => subStatus(t) === 'Completed').length}/${l.length} done` : '—'}</td>`; }
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
@@ -575,6 +590,7 @@
         continue;
       }
       if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
+      else if (f.t === 'lines') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((row) => { const o = {}; f.cols.forEach((c) => { o[c.k] = row.querySelector('.l-' + c.k).value.trim(); }); return o; }).filter((o) => Object.values(o).some(Boolean)));
       else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, remarks: r.querySelector('.s-rem').value.trim(), photos: JSON.parse(r.querySelector('.s-photos').value || '[]') })).filter((t) => t.task || t.assignee || t.photos.length));
       else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
       else vals[f.k] = el.value.trim();
@@ -642,6 +658,10 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
+    if (f.t === 'lines') {
+      let list = parseLines(v); if (!list.length) list = [{}];
+      return `<div class="subs" id="${id}"><datalist id="dl_items_all">${all('items').map((r) => `<option value="${esc(E.items.label(r))}">`).join('')}</datalist><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div><button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button></div>`;
+    }
     if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
@@ -669,6 +689,8 @@
       if (e.target === wrap) return closeDrawer();
       const pv = e.target.closest('[data-photo]'); if (pv) { const list = JSON.parse(pv.closest('.s-photo-cell').querySelector('.s-photos').value); return viewPhoto(list[+pv.dataset.photo]); }
       const pd = e.target.closest('[data-photodel]'); if (pd) { const cell = pd.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value); list.splice(+pd.dataset.photodel, 1); setRowPhotos(cell, list); return; }
+      const ln = e.target.closest('[data-line]');
+      if (ln) { if (ln.dataset.line === 'add') { const f = cfg.fields.find((x) => x.k === ln.dataset.field); const l = ln.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', lineRow(f, {})); l.lastElementChild.querySelector('input,select,textarea').focus(); } else { ln.closest('.subrow').remove(); } return; }
       const sub = e.target.closest('[data-sub]');
       if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else { const row = sub.closest('.subrow'); const name = row.querySelector('.s-task').value; if (!name || window.confirm(`Delete job item "${name}"?`)) { row.remove(); toast('Job item removed — tap Save to keep the change'); } } return; }
       const plus = e.target.closest('[data-qa]');
@@ -690,6 +712,10 @@
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
+    wrap.addEventListener('change', (e) => {
+      if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom && !u.value) u.value = it.uom; }
+      if (e.target.id === 'f_jobNo' && ent === 'challans') { const job = byNoPrefix('serviceJobs', e.target.value); if (job && job.customer) { const c = $('#f_customer'); if (![...c.options].some((o) => o.value === job.customer)) c.insertAdjacentHTML('beforeend', `<option>${esc(job.customer)}</option>`); c.value = job.customer; c.closest('.fld').classList.remove('err'); } }
+    });
     wrap.addEventListener('change', async (e) => {
       if (!e.target.classList.contains('s-file')) return;
       const cell = e.target.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value || '[]');
@@ -724,7 +750,7 @@
     const head = ['No'].concat(E[ent].fields.map((f) => f.l));
     const line = (arr) => arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
     const isFile = (k) => (fieldOf(ent, k) || {}).t === 'file';
-    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : (fieldOf(ent, k) || {}).t === 'subtasks' ? parseSubs(r[k]).map((t) => `${t.task} [${t.assignee || '-'}] assigned ${t.assigned || '-'} completed ${t.completed || '-'}${t.remarks ? ' (' + t.remarks + ')' : ''}${(t.photos || []).length ? ' [' + t.photos.length + ' photos]' : ''}`).join('; ') : r[k])))).join('\n');
+    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : (fieldOf(ent, k) || {}).t === 'lines' ? parseLines(r[k]).map((x) => `${x.item} x ${x.qty || ''} ${x.unit || ''}${x.remarks ? ' (' + x.remarks + ')' : ''}`).join('; ') : (fieldOf(ent, k) || {}).t === 'subtasks' ? parseSubs(r[k]).map((t) => `${t.task} [${t.assignee || '-'}] assigned ${t.assigned || '-'} completed ${t.completed || '-'}${t.remarks ? ' (' + t.remarks + ')' : ''}${(t.photos || []).length ? ' [' + t.photos.length + ' photos]' : ''}`).join('; ') : r[k])))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `${E[ent].one.replace(/\W+/g, '-')}${src ? '-' + src : ''}-${today()}.csv`; a.click();
   }
 
