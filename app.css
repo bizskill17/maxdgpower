@@ -188,6 +188,20 @@ tbody tr{cursor:default}
 .drawer.ro ::placeholder{color:transparent;-webkit-text-fill-color:transparent}
 .drawer.ro input[type=date]:disabled:invalid,.drawer.ro input[type=date]:disabled[value='']{color:transparent;-webkit-text-fill-color:transparent}
 
+/* sign-in */
+.auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#F4F6F9}
+.authcard{width:min(400px,100%);background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 12px 32px rgba(15,23,42,.08)}
+.authbrand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:18px}
+.authcard h1{margin:0;font-family:Fraunces,Georgia,serif;font-size:24px}
+.authcard .sub{margin:0}
+.authcard .fld input{min-height:44px;font-size:15px}
+.authcard .btn{width:100%;min-height:46px}
+.autherr{margin:0;min-height:18px;color:#B91C1C;font-size:13px;font-weight:600}
+/* save indicator */
+.sync{position:fixed;right:16px;bottom:16px;z-index:85;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;background:#0F172A;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
+.sync.saving,.sync.ok,.sync.error{opacity:1;transform:none}
+.sync.ok{background:#15803D}.sync.error{background:#B91C1C}
+
 /* item picker cell */
 .l-itemcell{display:flex;align-items:stretch;background:#fff}
 .subs .subrow .l-itemcell select{flex:1;border:0;min-width:0}

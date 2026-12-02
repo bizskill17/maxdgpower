@@ -1,0 +1,7 @@
+Options -Indexes
+DirectoryIndex index.php
+
+# credentials file is never served
+<Files "config.php">
+  Require all denied
+</Files>

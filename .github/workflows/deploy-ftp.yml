@@ -14,6 +14,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Write server config from secrets
+        env:
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          SETUP_CODE: ${{ secrets.SETUP_CODE }}
+        run: |
+          if [ -z "$DB_PASS" ]; then echo "::warning::DB secrets not set yet - api/config.php not written"; exit 0; fi
+          php -r 'file_put_contents("api/config.php", "<?php\nreturn " . var_export(["db_name" => getenv("DB_NAME"), "db_user" => getenv("DB_USER"), "db_pass" => getenv("DB_PASS"), "setup_code" => getenv("SETUP_CODE")], true) . ";\n");'
+          test -s api/config.php
+
       - name: Install lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 

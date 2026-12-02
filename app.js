@@ -226,14 +226,76 @@
   };
   const HOME_ORDER = ['service', 'trading', 'rental', 'amc', 'quotations', 'masters'];
 
-  // ---------- store ----------
+  // ---------- store: MySQL database through api/ ----------
   const KEY = 'maxdg:';
-  const cache = {};
-  function all(ent) {
-    if (!cache[ent]) { try { cache[ent] = JSON.parse(localStorage.getItem(KEY + ent) || '[]'); } catch (e) { cache[ent] = []; } }
-    return cache[ent];
+  const cache = {};   // ent -> records, newest first
+  const synced = {};  // ent -> { id: json } as last sent to the server
+  let ME = null; let ONLINE = false;
+  function all(ent) { return cache[ent] || (cache[ent] = []); }
+  async function api(r, body, form) {
+    const opt = { method: body || form ? 'POST' : 'GET', credentials: 'same-origin', headers: {} };
+    if (form) opt.body = form; else if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    const res = await fetch('api/?r=' + r, opt);
+    let data = {}; try { data = await res.json(); } catch (e) { /* not json */ }
+    if (res.status === 401 && r !== 'login' && r !== 'setup') { ONLINE = false; ME = null; authScreen(false, 'Your session ended. Please sign in again.'); throw new Error('login'); }
+    if (!res.ok) throw new Error(data.error || `Server error (${res.status})`);
+    return data;
   }
-  function persist(ent) { try { localStorage.setItem(KEY + ent, JSON.stringify(cache[ent])); } catch (e) { try { cache[ent] = JSON.parse(localStorage.getItem(KEY + ent) || '[]'); } catch (x) { /* ignore */ } toast('Browser storage is full — not saved. Remove some photos; the online database (next step) will remove this limit.'); throw e; } }
+  // every change is queued and sent to the server in small batches
+  let queue = []; let flushing = false; let flushTimer = null;
+  function persist(ent) {
+    if (!ONLINE) return;
+    const prev = synced[ent] || (synced[ent] = {}); const seen = new Set();
+    all(ent).forEach((r) => { if (!r || !r.id) return; seen.add(r.id); const j = JSON.stringify(r); if (prev[r.id] !== j) { prev[r.id] = j; queue.push({ ent, id: r.id }); } });
+    Object.keys(prev).forEach((id) => { if (!seen.has(id)) { delete prev[id]; queue.push({ ent, id, del: true }); } });
+    clearTimeout(flushTimer); flushTimer = setTimeout(flush, 30);
+  }
+  async function uploadData(dataUrl, name) {
+    const blob = await (await fetch(dataUrl)).blob(); const fd = new FormData();
+    fd.append('file', blob, name || ('file.' + ((blob.type.split('/')[1]) || 'bin')));
+    return (await api('upload', null, fd)).url;
+  }
+  // photos / PDFs picked in the browser are uploaded as files; the record keeps only their URL
+  async function externalize(rec) {
+    let changed = false;
+    const walk = async (x) => {
+      for (const k of Object.keys(x)) {
+        const v = x[k];
+        if (typeof v === 'string' && v.startsWith('data:')) { x[k] = await uploadData(v); changed = true; } else if (v && typeof v === 'object') await walk(v);
+      }
+    };
+    for (const k of Object.keys(rec)) {
+      const v = rec[k]; if (typeof v !== 'string') continue;
+      if (v.startsWith('data:')) { rec[k] = await uploadData(v, rec[k + 'Name']); changed = true; }
+      else if ((v.startsWith('[') || v.startsWith('{')) && v.includes('"data:')) { let o; try { o = JSON.parse(v); } catch (e) { continue; } await walk(o); rec[k] = JSON.stringify(o); changed = true; }
+    }
+    return changed;
+  }
+  async function flush() {
+    if (flushing || !queue.length || !ONLINE) return; flushing = true; setSync('saving');
+    const batch = queue; queue = [];
+    const map = new Map(); batch.forEach((o) => map.set(o.ent + '|' + o.id, o));
+    try {
+      const ops = [];
+      for (const o of map.values()) {
+        if (o.del) { ops.push({ ent: o.ent, id: o.id, del: true }); continue; }
+        const rec = all(o.ent).find((r) => r.id === o.id); if (!rec) continue;
+        if (await externalize(rec)) synced[o.ent][rec.id] = JSON.stringify(rec);
+        ops.push({ ent: o.ent, id: rec.id, data: rec });
+      }
+      for (let i = 0; i < ops.length; i += 200) await api('save', { ops: ops.slice(i, i + 200) });
+      setSync('ok');
+    } catch (e) {
+      queue = batch.concat(queue); setSync('error');
+      if (e.message !== 'login') { toast('Could not save to the server — retrying. Please check your internet.'); setTimeout(flush, 8000); }
+    } finally { flushing = false; if (queue.length && ONLINE) setTimeout(flush, 30); }
+  }
+  function setSync(state) {
+    let el = $('#sync'); if (!el) { el = document.createElement('div'); el.id = 'sync'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.className = 'sync ' + state; el.textContent = state === 'saving' ? 'Saving…' : state === 'error' ? 'Not saved — retrying' : 'Saved';
+    clearTimeout(setSync.t); if (state === 'ok') setSync.t = setTimeout(() => { el.className = 'sync'; }, 1500);
+  }
+  window.addEventListener('beforeunload', (e) => { if (queue.length || flushing) { e.preventDefault(); e.returnValue = ''; } });
   function nextNo(ent, rec) {
     const cfg = E[ent]; const p = cfg.prefix; if (!p) return '';
     const f = fy(rec.date || rec.startDate);
@@ -346,7 +408,7 @@
     return `<header class="topbar"><div class="topbar-in">
       ${m ? `<button class="menu-btn" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>` : ''}
       <a class="brand" href="#/"><span class="logo">DG</span><span class="brand-name">DG Set ERP${m ? ` <span class="crumb">/ ${esc(m.name)}</span>` : ''}</span></a>
-      <button type="button" class="avatar" aria-label="Account">AD</button>
+      <button type="button" class="avatar" data-act="logout" aria-label="Log out ${esc(ME ? ME.name || ME.username : '')}" title="Log out ${esc(ME ? ME.name || ME.username : '')}">${esc(((ME && (ME.name || ME.username)) || 'U').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</button>
     </div></header>`;
   }
 
@@ -366,7 +428,7 @@
       <aside class="side" id="side">
         <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
         <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
-        <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a></div>
+        <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="logout">Log out${ME ? ` (${esc(ME.name || ME.username)})` : ''}</button></div>
       </aside><div class="scrim" id="scrim" data-act="menu"></div>
       <main class="main" id="main"></main></div>`;
     const main = $('#main');
@@ -830,6 +892,7 @@
     const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
     const act = a.dataset.act;
     if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed); }
+    if (act === 'logout') { if (window.confirm('Log out of DG Set ERP?')) logout(); return; }
     if (act === 'menu') { $('#side').classList.toggle('open'); $('#scrim').classList.toggle('open'); }
     if (act === 'csv') exportCsv(a.dataset.ent, a.dataset.src);
   });
@@ -863,6 +926,7 @@
       if (had) setTimeout(() => toast('All leads, jobs, delivery challans and invoices have been cleared'), 300);
     }
   } catch (e) { /* keep app usable */ }
+  function runMigrations() {
   try { migrateNumbers(); } catch (e) { /* keep app usable */ }
   try {
     const map = { 'Assigned': 'Open', 'In Progress': 'Open', 'FSR Pending': 'Open', 'Closed': 'Complete' }; let ch = false;
@@ -874,6 +938,7 @@
     all('engineers').forEach((e) => { if (e.name && !users.some((u) => u.name === e.name)) { users.push({ id: uid(), createdAt: new Date().toISOString(), no: '', name: e.name, mobile: e.mobile || '', branch: e.branch || '' }); add = true; } });
     if (add) persist('users');
   } catch (e) { /* keep app usable */ }
+  }
 
   let pending = null;
   function route() {
@@ -883,6 +948,62 @@
     window.scrollTo(0, 0);
     if (pending) { const p = pending; pending = null; setTimeout(p, 30); }
   }
-  window.addEventListener('hashchange', () => { closeDrawer(); route(); });
-  route();
+  window.addEventListener('hashchange', () => { if (!ONLINE) return; closeDrawer(); route(); });
+
+  // ---------- sign-in and loading from the database ----------
+  function authScreen(setup, msg) {
+    ONLINE = false; document.title = (setup ? 'Set up' : 'Sign in') + ' — DG Set ERP';
+    const fld = (k, l, type, ac) => `<div class="fld"><label for="a_${k}">${l}</label><input id="a_${k}" name="${k}" type="${type}"${ac ? ` autocomplete="${ac}"` : ''} required></div>`;
+    app().innerHTML = `<main class="auth"><form class="authcard" id="authf" novalidate>
+      <div class="authbrand"><span class="logo">DG</span><span>DG Set ERP</span></div>
+      <h1>${setup ? 'Create the admin login' : 'Sign in'}</h1>
+      ${setup ? '<p class="sub">First-time setup. Enter the setup code you were given, then choose the admin username and password.</p>' + fld('code', 'Setup code', 'text', 'off') + fld('name', 'Your name', 'text', 'name') : ''}
+      ${fld('username', 'Username', 'text', 'username')}${fld('password', 'Password', 'password', setup ? 'new-password' : 'current-password')}
+      <p class="autherr" id="autherr" role="alert">${esc(msg || '')}</p>
+      <button class="btn btn-primary" type="submit">${setup ? 'Create admin and sign in' : 'Sign in'}</button></form></main>`;
+    $('#a_' + (setup ? 'code' : 'username')).focus();
+    $('#authf').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = new FormData(e.target); const body = Object.fromEntries(f.entries());
+      const btn = e.target.querySelector('button'); btn.disabled = true; $('#autherr').textContent = '';
+      try { const res = await api(setup ? 'setup' : 'login', body); ME = res.user; await loadAll(); }
+      catch (err) { $('#autherr').textContent = err.message; btn.disabled = false; }
+    });
+  }
+  function importLocal() {
+    if (localStorage.getItem(KEY + 'imported')) return;
+    const serverEmpty = !Object.values(cache).some((l) => l.length); let n = 0;
+    if (serverEmpty) {
+      const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      keys.forEach((k) => {
+        if (!k || !k.startsWith(KEY)) return; const ent = k.slice(KEY.length); if (!E[ent] && ent !== 'engineers') return;
+        try { const l = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(l) && l.length) { cache[ent] = l.filter((r) => r && r.id); n += cache[ent].length; persist(ent); } } catch (e) { /* skip */ }
+      });
+    }
+    localStorage.setItem(KEY + 'imported', '1');
+    if (n) toast(`Moved ${n} records from this browser into the database`);
+  }
+  async function loadAll() {
+    app().innerHTML = '<main class="auth"><p class="muted">Loading…</p></main>';
+    const d = await api('all'); const data = d.data || {};
+    Object.keys(cache).forEach((k) => delete cache[k]); Object.keys(synced).forEach((k) => delete synced[k]);
+    Object.keys(data).forEach((ent) => {
+      cache[ent] = data[ent].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      synced[ent] = {}; cache[ent].forEach((r) => { synced[ent][r.id] = JSON.stringify(r); });
+    });
+    ONLINE = true; importLocal(); runMigrations(); route();
+  }
+  async function logout() { try { await api('logout', {}); } catch (e) { /* ignore */ } location.hash = '#/'; location.reload(); }
+  async function boot() {
+    app().innerHTML = '<main class="auth"><p class="muted">Loading…</p></main>';
+    try {
+      const st = await api('status');
+      if (st.setup) return authScreen(true);
+      if (!st.user) return authScreen(false);
+      ME = st.user; await loadAll();
+    } catch (e) {
+      if (e.message === 'login') return;
+      app().innerHTML = `<main class="auth"><div class="authcard"><h1>Can't reach the server</h1><p class="sub">${esc(e.message)}</p><button class="btn btn-primary" type="button" onclick="location.reload()">Try again</button></div></main>`;
+    }
+  }
+  boot();
 })();
