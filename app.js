@@ -818,7 +818,10 @@
         <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}"></div><div id="rows"></div></div>`;
       const search = $('#common-job-search');
       const table = $('#rows');
-      if (item.id === 'subtasks') wireJobItemEditors(table, rows);
+      if (item.id === 'subtasks') {
+        wireJobItemEditors(table, rows);
+        table.addEventListener('input', onGrow);
+      }
       const draw = () => {
         const query = search.value.trim().toLowerCase();
         const found = rows.filter((row) => columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
@@ -828,6 +831,7 @@
             ${commonJobCell(row, key)}</td>`).join('')}
             ${actionsCell(row.ent, row.rec.id, row.rec.no, { noDel: item.id === 'subtasks' })}</tr>`).join('')}</tbody></table></div>`
           : `<div class="empty"><h3>${query ? 'No matches' : 'No records yet'}</h3></div>`;
+        if (item.id === 'subtasks') requestAnimationFrame(() => growAll(table));
       };
       search.addEventListener('input', draw);
       draw();
