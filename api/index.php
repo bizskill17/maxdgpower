@@ -41,6 +41,11 @@ function db(): PDO {
         pass_hash VARCHAR(255) NOT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS staff_logins (
+        staff_id VARCHAR(64) PRIMARY KEY,
+        login_id INT NOT NULL UNIQUE,
+        FOREIGN KEY (login_id) REFERENCES app_users (id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS app_meta (k VARCHAR(60) PRIMARY KEY, v TEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     return $pdo;
 }
@@ -225,7 +230,12 @@ try {
     switch ($r) {
         case 'all': // every record, grouped by form
             ensureSchema();
-            out(['data' => (object) loadAll()]);
+            $logins = [];
+            if ($user['role'] === 'admin') {
+                $logins = db()->query('SELECT l.staff_id, u.username FROM staff_logins l JOIN app_users u ON u.id = l.login_id')
+                    ->fetchAll(PDO::FETCH_KEY_PAIR);
+            }
+            out(['data' => (object) loadAll(), 'staffLogins' => (object) $logins]);
 
         case 'create_staff_login':
             post(); requireAdmin(); $in = body();
@@ -236,27 +246,65 @@ try {
             $mobile = trim((string) ($staff['mobile'] ?? ''));
             $username = cleanUser((string) ($in['username'] ?? ''));
             $password = (string) ($in['password'] ?? '');
+            $isEdit = ($in['edit'] ?? false) === true;
             if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) || $name === '' || $mobile === '') {
                 out(['error' => 'Employee name and mobile number are required'], 400);
             }
             if (!validUsername($username)) out(['error' => 'Login ID: 3–60 letters, numbers or . _ @ -'], 400);
-            if (strlen($password) < 8 || strlen($password) > 72 || strpos($password, "\0") !== false) {
-                out(['error' => 'Password must be between 8 and 72 bytes'], 400);
-            }
             ensureSchema();
             $pdo = db();
             $pdo->beginTransaction();
             try {
-                $pdo->prepare("INSERT INTO app_users (username, name, role, pass_hash) VALUES (?, ?, 'user', ?)")
-                    ->execute([$username, $name, password_hash($password, PASSWORD_DEFAULT)]);
+                $employee = $pdo->prepare('SELECT id FROM staff_users WHERE id = ? FOR UPDATE');
+                $employee->execute([$id]);
+                if ($isEdit !== (bool) $employee->fetchColumn()) {
+                    $pdo->rollBack();
+                    out(['error' => 'Employee record changed. Reload and try again.'], 409);
+                }
+                $link = $pdo->prepare('SELECT login_id FROM staff_logins WHERE staff_id = ?');
+                $link->execute([$id]);
+                $loginId = $link->fetchColumn();
+                if (!$loginId && $isEdit) {
+                    $existing = $pdo->prepare("SELECT id, pass_hash FROM app_users WHERE username = ? AND role = 'user' FOR UPDATE");
+                    $existing->execute([$username]);
+                    $account = $existing->fetch();
+                    if ($account && $password !== '' && password_verify($password, $account['pass_hash'])) {
+                        $pdo->prepare('INSERT INTO staff_logins (staff_id, login_id) VALUES (?, ?)')->execute([$id, $account['id']]);
+                        $loginId = $account['id'];
+                        $password = '';
+                    }
+                }
+                if ((!$loginId || $password !== '') &&
+                    (strlen($password) < 8 || strlen($password) > 72 || strpos($password, "\0") !== false)) {
+                    $pdo->rollBack();
+                    out(['error' => 'Enter a password between 8 and 72 bytes'], 400);
+                }
+                if ($loginId) {
+                    $role = $pdo->prepare('SELECT role FROM app_users WHERE id = ? FOR UPDATE');
+                    $role->execute([$loginId]);
+                    if ($role->fetchColumn() !== 'user') {
+                        $pdo->rollBack();
+                        out(['error' => 'Only standard employee logins can be edited here'], 403);
+                    }
+                    $pdo->prepare("UPDATE app_users SET username = ?, name = ? WHERE id = ? AND role = 'user'")
+                        ->execute([$username, $name, $loginId]);
+                    if ($password !== '') {
+                        $pdo->prepare("UPDATE app_users SET pass_hash = ? WHERE id = ? AND role = 'user'")
+                            ->execute([password_hash($password, PASSWORD_DEFAULT), $loginId]);
+                    }
+                } else {
+                    $pdo->prepare("INSERT INTO app_users (username, name, role, pass_hash) VALUES (?, ?, 'user', ?)")
+                        ->execute([$username, $name, password_hash($password, PASSWORD_DEFAULT)]);
+                    $pdo->prepare('INSERT INTO staff_logins (staff_id, login_id) VALUES (?, ?)')->execute([$id, $pdo->lastInsertId()]);
+                }
+                saveRecord('users', $id, $staff);
+                $pdo->commit();
             } catch (PDOException $e) {
                 if (($e->errorInfo[1] ?? null) !== 1062) throw $e;
                 $pdo->rollBack();
-                out(['error' => 'This Login ID is already in use'], 409);
+                out(['error' => 'This Login ID is already in use. To link an existing employee login, enter its current password.'], 409);
             }
-            saveRecord('users', $id, $staff);
-            $pdo->commit();
-            out(['ok' => true], 201);
+            out(['ok' => true, 'username' => $username]);
 
         case 'save': // batch of upserts / deletes: {ops:[{ent,id,data}|{ent,id,del:true}]}
             post(); $in = body(); $ops = $in['ops'] ?? [];

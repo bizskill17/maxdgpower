@@ -152,7 +152,7 @@
     lists: { one: 'List Value', prefix: null, label: (r) => r.value, statusKey: 'listType', fields: [{ k: 'listType', l: 'List', t: 'select', o: ['Price List', 'Payment Term', 'Lead Source'], req: true }, { k: 'value', l: 'Value', t: 'text', req: true }], cols: ['listType', 'value'] },
   };
 
-  const COL_LABEL = { jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status' };
+  const COL_LABEL = { loginId: 'Login ID', passwordStatus: 'Password', jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status' };
   const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
   const colLabel = (ent, k) => COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
@@ -229,6 +229,7 @@
   const KEY = 'maxdg:';
   const cache = {};   // ent -> records, newest first
   const synced = {};  // ent -> { id: json } as last sent to the server
+  let staffLogins = {};
   let ME = null; let ONLINE = false;
   function all(ent) { return cache[ent] || (cache[ent] = []); }
   async function api(r, body, form) {
@@ -584,7 +585,8 @@
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = '';
-    const cols = item.cols || cfg.cols;
+    const cols = ent === 'users' && ME?.role === 'admin'
+      ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols);
     main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
       <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button></div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
@@ -608,6 +610,8 @@
   function cell(ent, k, r) {
     if (k === 'no') return `<td class="no" data-label="No">${esc(r.no)}</td>`;
     const lab = esc(colLabel(ent, k));
+    if (ent === 'users' && k === 'loginId') return `<td data-label="${lab}">${esc(staffLogins[r.id] || '—')}</td>`;
+    if (ent === 'users' && k === 'passwordStatus') return `<td data-label="${lab}">${staffLogins[r.id] ? 'Set' : 'Not set'}</td>`;
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
@@ -909,7 +913,8 @@
 
   function openForm(ent, id, seed, note, readOnly, onClose) {
     const cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
-    const showLoginFields = ent === 'users' && !rec && !readOnly && ME?.role === 'admin';
+    const showLoginFields = ent === 'users' && !readOnly && ME?.role === 'admin';
+    const currentLogin = rec && showLoginFields ? (staffLogins[rec.id] || '') : '';
     const showJobDetails = readOnly && rec && JOB_RECORDS[ent];
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
@@ -924,10 +929,10 @@
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
         ${showLoginFields ? `<div class="fld"><label for="staff-login-id">Login ID</label>
-          <input id="staff-login-id" type="text" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
+          <input id="staff-login-id" type="text" value="${esc(currentLogin)}" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
         <div class="fld"><label for="staff-login-password">Password</label>
           <input id="staff-login-password" type="password" autocomplete="new-password">
-          <span class="hint">At least 8 characters. Leave both fields blank to add an employee without a login.</span></div>` : ''}
+          <span class="hint">${currentLogin ? 'Leave blank to keep the current password.' : rec ? 'Enter a new password to create a login, or the current password to link an existing login.' : 'Leave both fields blank to add an employee without a login.'}</span></div>` : ''}
         ${showJobDetails ? `<section class="fld wide lead-panel">
           ${linkedLead ? `<h4>Linked Lead ${recordButton('leads', linkedLead)}</h4><p class="detail-text">${esc(linkedLead.requirement || '—')}</p>` : ''}
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
@@ -999,28 +1004,30 @@
       if (showLoginFields) {
         const login = wrap.querySelector('#staff-login-id');
         const password = wrap.querySelector('#staff-login-password');
-        const username = login.value.trim();
-        if (username || password.value) {
-          if (!username || !password.value) {
+        const username = login.value.trim().toLowerCase();
+        if (username !== currentLogin || password.value) {
+          if (!username || (!currentLogin && !password.value)) {
             (username ? password : login).focus();
             return toast('Enter both Login ID and Password');
           }
           const save = wrap.querySelector('button[form="frm"]');
           if (save.disabled) return;
           save.disabled = true;
-          const staff = { ...vals, id: uid(), no: '', createdAt: new Date().toISOString() };
+          const staff = rec ? { ...rec, ...vals } : { ...vals, id: uid(), no: '', createdAt: new Date().toISOString() };
           try {
-            await api('create_staff_login', { staff, username, password: password.value });
+            const result = await api('create_staff_login', { staff, username, password: password.value, edit: Boolean(rec) });
+            staffLogins[staff.id] = result.username;
           } catch (error) {
             return toast(error.message);
           } finally {
             save.disabled = false;
           }
           password.value = '';
-          all('users').unshift(staff);
+          if (rec) cache.users = all('users').map((user) => user.id === staff.id ? staff : user);
+          else all('users').unshift(staff);
           (synced.users || (synced.users = {}))[staff.id] = JSON.stringify(staff);
           if ($('#overlay') === wrap) closeDrawer();
-          toast('Employee and login created');
+          toast(rec ? 'Employee login saved' : 'Employee and login created');
           route();
           return;
         }
@@ -1154,6 +1161,7 @@
   async function loadAll() {
     app().innerHTML = '<main class="auth"><p class="muted">Loading…</p></main>';
     const d = await api('all'); const data = d.data || {};
+    staffLogins = d.staffLogins || {};
     Object.keys(cache).forEach((k) => delete cache[k]); Object.keys(synced).forEach((k) => delete synced[k]);
     Object.keys(data).forEach((ent) => {
       cache[ent] = data[ent].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
