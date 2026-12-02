@@ -485,12 +485,12 @@
     app().innerHTML = `<button class="menu-btn float" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
       <aside class="side" id="side">
         <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
-        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}${mod === 'jobs' && Object.hasOwn(COMMON_JOB_TYPES, q.get('type')) ? `?type=${q.get('type')}` : ''}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
+        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
         <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="logout">Log out${ME ? ` (${esc(ME.name || ME.username)})` : ''}</button></div>
       </aside><div class="scrim" id="scrim" data-act="menu"></div>
       <main class="main" id="main"></main></div>`;
     const main = $('#main');
-    if (item.view === 'commonJobs') return viewCommonJobs(main, item, q);
+    if (item.view === 'commonJobs') return viewCommonJobs(main, item);
     if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
@@ -708,28 +708,24 @@
     }).filter((row) => Object.hasOwn(COMMON_JOB_TYPES, row.type));
   }
 
-  function viewCommonJobs(main, item, q) {
+  function viewCommonJobs(main, item) {
     const types = Object.keys(COMMON_JOB_TYPES);
-    const filter = types.includes(q.get('type')) ? q.get('type') : '';
-    const filterControl = `<select class="search" id="common-job-type" aria-label="Job Type">
-      <option value="">All job types</option>${types.map((type) => `<option${filter === type ? ' selected' : ''}>${type}</option>`).join('')}</select>`;
-    const filterLocation = (type) => `#/jobs/${item.id}${type ? `?type=${type}` : ''}`;
     if (item.id === 'dashboard') {
       const label = { jobs: 'Jobs', subtasks: 'Job Items', challans: 'Delivery Challans', invoices: 'Invoices' };
-      main.innerHTML = `<div class="page-head"><h1>Jobs Dashboard</h1>${filterControl}</div>
+      main.innerHTML = `<div class="page-head"><h1>Jobs Dashboard</h1></div>
         <div class="mgrid">${Object.keys(COMMON_JOB_VIEWS).map((id) => {
-          const count = commonJobRows(id).filter((row) => !filter || row.type === filter).length;
-          return `<a class="kpi" href="#/jobs/${id}${filter ? `?type=${filter}` : ''}"><span class="kpi-n">${count}</span><span class="kpi-l">${label[id]}</span></a>`;
+          const count = commonJobRows(id).length;
+          return `<a class="kpi" href="#/jobs/${id}"><span class="kpi-n">${count}</span><span class="kpi-l">${label[id]}</span></a>`;
         }).join('')}</div>`;
     } else {
       const config = COMMON_JOB_VIEWS[item.id];
-      const rows = commonJobRows(item.id).filter((row) => !filter || row.type === filter)
+      const rows = commonJobRows(item.id)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       const columns = [['type', 'Job Type'], ...config.columns, ['status', 'Status']];
       main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
         ${config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
-        <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}">${filterControl}</div><div id="rows"></div></div>`;
+        <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}"></div><div id="rows"></div></div>`;
       const search = $('#common-job-search');
       const draw = () => {
         const query = search.value.trim().toLowerCase();
@@ -752,7 +748,6 @@
         else openForm('invoices', null, { source: type });
       });
     }
-    $('#common-job-type').addEventListener('change', (event) => { location.hash = filterLocation(event.target.value); });
   }
 
   function viewMasters() {
