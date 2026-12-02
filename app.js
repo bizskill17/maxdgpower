@@ -125,6 +125,7 @@
     amcContracts: { one: 'AMC Contract', prefix: 'AMC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [
         F.customer,
+        { ...F.branch, req: true },
         { k: 'phone', l: 'Mobile', t: 'tel' },
         { k: 'address', l: 'Address', t: 'textarea', wide: true },
         { k: 'startDate', l: 'AMC Start Date', t: 'date', req: true, def: () => amcToday() },
@@ -140,7 +141,7 @@
         { k: 'value', l: 'Contract value (₹)', t: 'money', hidden: true }, { k: 'type', l: 'AMC type', t: 'select', o: ['Comprehensive', 'Non-comprehensive (labour only)'], hidden: true },
         { ...st(['Active', 'Expiring', 'Expired', 'Inactive']), hidden: true },
       ],
-      cols: ['no', 'customer', 'phone', 'startDate', 'nextDate', 'periodDays', 'kva', 'status'],
+      cols: ['no', 'customer', 'branch', 'phone', 'startDate', 'nextDate', 'periodDays', 'kva', 'status'],
       guard: (r) => r.periodDays && (!Number.isSafeInteger(Number(r.periodDays)) || Number(r.periodDays) < 1)
         ? 'Enter Period Days as a positive whole number'
         : r.nextDate && r.nextDate < r.startDate ? 'Next AMC Date must be on or after the AMC Start Date' : '',
@@ -691,6 +692,7 @@
       <div class="amc-popup">
         <strong>${esc(rec.customer)}</strong>
         ${day ? `<div>Scheduled ${amcDateLabel(day)}</div>` : ''}
+        ${rec.branch ? `<div>Branch ${esc(rec.branch)}</div>` : ''}
         ${rec.phone ? `<div>Mobile ${esc(rec.phone)}</div>` : ''}
         ${rec.address ? `<div>${esc(rec.address)}</div>` : ''}
         ${[rec.make, rec.modelNo, rec.engineSerial, rec.kva ? rec.kva + ' kVA' : ''].some(Boolean) ? `<div>${[rec.make, rec.modelNo, rec.engineSerial, rec.kva ? rec.kva + ' kVA' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
