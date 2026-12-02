@@ -68,8 +68,8 @@
       cols: ['no', 'date', 'jobNo', 'engineer', 'customerName', 'status'] },
 
     invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, F.branch,
-        { k: 'billNo', l: 'Bill No.', t: 'text' }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB' }, { k: 'billDate', l: 'Bill Date', t: 'date' }, { k: 'billAmount', l: 'Bill Amount (₹)', t: 'money' }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, { ...F.branch, lockBy: 'jobNo', lockAlways: true },
+        { k: 'billNo', l: 'Bill No.', t: 'text', req: true }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB', req: true }, { k: 'billDate', l: 'Bill Date', t: 'date', req: true }, { k: 'billAmount', l: 'Bill Amount (₹)', t: 'money', req: true }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
         { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billNo', 'billDate', 'billAmount', 'pdf'], noChips: true },
