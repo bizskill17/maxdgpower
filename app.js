@@ -576,7 +576,7 @@
   }
   const MAX_PHOTOS = 5;
   function photoThumbs(list) {
-    return list.map((src, i) => `<span class="thumb"><button type="button" class="tview" data-photo="${i}" aria-label="View photo ${i + 1}"><img src="${src}" alt=""></button><button type="button" class="tdel" data-photodel="${i}" aria-label="Remove photo ${i + 1}">×</button></span>`).join('');
+    return list.map((src, i) => `<span class="thumb"><button type="button" class="tview" data-photo="${i}" aria-label="View photo ${i + 1}"><img src="${esc(src)}" alt=""></button><button type="button" class="tdel" data-photodel="${i}" aria-label="Remove photo ${i + 1}">×</button></span>`).join('');
   }
   // shrink a photo before storing it (long side 1000px, JPEG)
   function shrinkPhoto(file) {
@@ -593,11 +593,16 @@
     cell.querySelector('.addphoto').hidden = list.length >= MAX_PHOTOS;
   }
   function viewPhoto(src) {
-    const v = document.createElement('div'); v.className = 'overlay qa photoview'; v.innerHTML = `<div class="pv"><img src="${src}" alt="Job item photo"><button type="button" class="x" aria-label="Close photo">×</button></div>`;
+    const v = document.createElement('div'); v.className = 'overlay qa photoview'; v.innerHTML = `<div class="pv"><img src="${esc(src)}" alt="Job item photo"><button type="button" class="x" aria-label="Close photo">×</button></div>`;
     document.body.appendChild(v); const close = () => v.remove();
     v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('.x')) close(); });
     v.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }); v.querySelector('.x').focus();
   }
+  function jobItemPhotoEditor(photos) {
+    return `<div class="s-photo-cell"><input type="hidden" class="s-photos" value="${esc(JSON.stringify(photos))}"><div class="thumbs">${photoThumbs(photos)}</div>
+        <label class="addphoto"${photos.length >= MAX_PHOTOS ? ' hidden' : ''}><input type="file" class="s-file" accept="image/*" multiple><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Add</span></label></div>`;
+  }
+
   function subRow(t) {
     const eng = refOptions({ ref: 'users' }); if (t.assignee && !eng.includes(t.assignee)) eng.push(t.assignee);
     return `<div class="subrow">
@@ -606,8 +611,7 @@
       <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add users in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <input class="s-done" type="date" value="${esc(t.completed || '')}" aria-label="Complete date">
       <textarea class="s-rem" rows="1" placeholder="Remarks" aria-label="Remarks">${esc(t.remarks || '')}</textarea>
-      <div class="s-photo-cell"><input type="hidden" class="s-photos" value="${esc(JSON.stringify(t.photos || []))}"><div class="thumbs">${photoThumbs(t.photos || [])}</div>
-        <label class="addphoto"${(t.photos || []).length >= MAX_PHOTOS ? ' hidden' : ''}><input type="file" class="s-file" accept="image/*" multiple><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Add</span></label></div>
+      ${jobItemPhotoEditor(t.photos || [])}
       <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
   function viewSubtasks(main, q) {
@@ -669,7 +673,7 @@
   const COMMON_JOB_TYPES = { Service: 'serviceJobs', Trading: 'counterSales', Rental: 'rentalJobs' };
   const COMMON_JOB_VIEWS = {
     jobs: { one: 'Job', columns: [['job', 'Job No.'], ['lead', 'Lead No.'], ['date', 'Date'], ['customer', 'Customer'], ['branch', 'Branch'], ['detail', 'Job Details']] },
-    subtasks: { columns: [['job', 'Job No.'], ['customer', 'Customer'], ['detail', 'Particular'], ['assignee', 'Assignee'], ['date', 'Assigned Date'], ['completed', 'Complete Date']] },
+    subtasks: { columns: [['job', 'Job No.'], ['customer', 'Customer'], ['detail', 'Particular'], ['assignee', 'Assignee'], ['date', 'Assigned Date'], ['completed', 'Complete Date'], ['remarks', 'Remarks'], ['photos', 'Photos (max 5)']] },
     challans: { one: 'Delivery Challan', columns: [['document', 'Challan No.'], ['job', 'Job No.'], ['date', 'Date'], ['customer', 'Customer'], ['detail', 'Delivery Items']] },
     invoices: { one: 'Invoice', columns: [['document', 'Invoice No.'], ['job', 'Job No.'], ['date', 'Bill Date'], ['customer', 'Customer'], ['billNo', 'Bill No.'], ['amount', 'Amount']] },
   };
@@ -690,9 +694,10 @@
     if (view === 'jobs') return jobs;
     if (view === 'subtasks') return jobs.flatMap((job) => {
       if (job.ent !== 'serviceJobs') return listedJobItems(job.ent, job.rec).map((detail) => ({ ...job, detail, date: '' }));
-      return parseSubs(job.rec.subtasks).map((item) => ({
-        ...job, detail: item.task, assignee: item.assignee,
-        date: item.assigned, completed: item.completed, status: subStatus(item),
+      return parseSubs(job.rec.subtasks).map((item, itemIndex) => ({
+        ...job, detail: item.task, assignee: item.assignee, itemIndex,
+        date: item.assigned, completed: item.completed, remarks: item.remarks,
+        photos: item.photos || [], status: subStatus(item),
       }));
     });
     return all(view).map((rec) => {
@@ -710,6 +715,88 @@
     }).filter((row) => Object.hasOwn(COMMON_JOB_TYPES, row.type));
   }
 
+  function commonJobCell(row, key) {
+    if (key === 'status') return badge(row.status);
+    if (row.itemIndex != null) {
+      if (key === 'completed') return `<input class="job-item-date" type="date" data-job-item-field="completed" value="${esc(row.completed || '')}" aria-label="Complete Date">`;
+      if (key === 'remarks') return `<textarea class="job-item-remarks" rows="1" data-job-item-field="remarks" aria-label="Remarks">${esc(row.remarks || '')}</textarea>`;
+      if (key === 'photos') return jobItemPhotoEditor(row.photos);
+    }
+    return esc(['date', 'completed'].includes(key) ? fmtDate(row[key]) : row[key] || '—') || '—';
+  }
+
+  function serviceItemForRow(row) {
+    const job = all('serviceJobs').find((record) => record.id === row.rec.id);
+    const items = parseSubs(job?.subtasks);
+    const item = items[row.itemIndex];
+    if (!item || item.task !== row.detail || item.assignee !== row.assignee || item.assigned !== row.date) return null;
+    return { job, items, item };
+  }
+
+  function saveInlineJobItem(row, patch, tr) {
+    const current = serviceItemForRow(row);
+    if (!current) { toast('This job item changed. Reopen Job Items and try again.'); return; }
+    Object.assign(current.item, patch);
+    setField('serviceJobs', current.job.id, 'subtasks', JSON.stringify(current.items));
+    Object.assign(row, patch, { status: subStatus(current.item) });
+    if (patch.photos && tr.isConnected) setRowPhotos(tr.querySelector('.s-photo-cell'), patch.photos);
+    const statusCell = tr.querySelector('[data-label="Status"]');
+    if (statusCell) statusCell.innerHTML = badge(row.status);
+  }
+
+  function wireJobItemEditors(table, rows) {
+    const rowFor = (target) => {
+      const tr = target.closest('[data-job-item-row]');
+      return tr ? { tr, row: rows[Number(tr.dataset.jobItemRow)] } : {};
+    };
+
+    table.addEventListener('change', async (event) => {
+      const field = event.target;
+      const { tr, row } = rowFor(field);
+      if (!row) return;
+      if (field.dataset.jobItemField === 'completed') {
+        if (field.validity.valid) saveInlineJobItem(row, { completed: field.value }, tr);
+      } else if (field.dataset.jobItemField === 'remarks') {
+        saveInlineJobItem(row, { remarks: field.value.trim() }, tr);
+      } else if (field.matches('.s-file')) {
+        const picked = [...field.files];
+        const current = serviceItemForRow(row);
+        if (!current || !picked.length) return;
+        const room = Math.max(0, MAX_PHOTOS - (current.item.photos || []).length);
+        if (picked.length > room) toast(`Maximum ${MAX_PHOTOS} photos per job item`);
+        field.disabled = true;
+        try {
+          const photos = (await Promise.all(picked.slice(0, room).map(shrinkPhoto))).filter(Boolean);
+          const latest = serviceItemForRow(row)?.item.photos || [];
+          if (photos.length && latest.length < MAX_PHOTOS) {
+            const visibleRow = table.querySelector(`[data-job-item-row="${tr.dataset.jobItemRow}"]`) || tr;
+            saveInlineJobItem(row, { photos: latest.concat(photos).slice(0, MAX_PHOTOS) }, visibleRow);
+          } else if (room && !photos.length) {
+            toast('No photos could be read');
+          }
+        } finally {
+          field.value = '';
+          field.disabled = false;
+        }
+      }
+    });
+
+    table.addEventListener('click', (event) => {
+      const photo = event.target.closest('[data-photo],[data-photodel]');
+      if (!photo) return;
+      const { tr, row } = rowFor(photo);
+      if (!row) return;
+      const photos = serviceItemForRow(row)?.item.photos || [];
+      if (photo.hasAttribute('data-photo')) {
+        const src = photos[Number(photo.dataset.photo)];
+        if (src) viewPhoto(src);
+      } else {
+        const index = Number(photo.dataset.photodel);
+        if (photos[index]) saveInlineJobItem(row, { photos: photos.filter((_, i) => i !== index) }, tr);
+      }
+    });
+  }
+
   function viewCommonJobs(main, item) {
     const types = Object.keys(COMMON_JOB_TYPES);
     if (item.id === 'dashboard') {
@@ -723,19 +810,22 @@
       const config = COMMON_JOB_VIEWS[item.id];
       const rows = commonJobRows(item.id)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      rows.forEach((row, index) => { row.inlineIndex = index; });
       const columns = [...config.columns, ['status', 'Status']];
       main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
         ${item.id === 'jobs' ? '<button type="button" class="btn btn-dark" data-act="new" data-ent="serviceJobs">+ New Job</button>' : config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
         <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}"></div><div id="rows"></div></div>`;
       const search = $('#common-job-search');
+      const table = $('#rows');
+      if (item.id === 'subtasks') wireJobItemEditors(table, rows);
       const draw = () => {
         const query = search.value.trim().toLowerCase();
         const found = rows.filter((row) => columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
-        $('#rows').innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards">
+        table.innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards">
           <thead><tr>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead>
-          <tbody>${found.map((row) => `<tr>${columns.map(([key, label]) => `<td data-label="${label}">
-            ${key === 'status' ? badge(row.status) : esc(['date', 'completed'].includes(key) ? fmtDate(row[key]) : row[key] || '—')}</td>`).join('')}
+          <tbody>${found.map((row) => `<tr${row.itemIndex == null ? '' : ` data-job-item-row="${row.inlineIndex}"`}>${columns.map(([key, label]) => `<td data-label="${label}">
+            ${commonJobCell(row, key)}</td>`).join('')}
             ${actionsCell(row.ent, row.rec.id, row.rec.no, { noDel: item.id === 'subtasks' })}</tr>`).join('')}</tbody></table></div>`
           : `<div class="empty"><h3>${query ? 'No matches' : 'No records yet'}</h3></div>`;
       };
