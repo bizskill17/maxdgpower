@@ -238,7 +238,7 @@
     if (!cache[ent]) { try { cache[ent] = JSON.parse(localStorage.getItem(KEY + ent) || '[]'); } catch (e) { cache[ent] = []; } }
     return cache[ent];
   }
-  function persist(ent) { try { localStorage.setItem(KEY + ent, JSON.stringify(cache[ent])); } catch (e) { toast('Could not save in this browser.'); } }
+  function persist(ent) { try { localStorage.setItem(KEY + ent, JSON.stringify(cache[ent])); } catch (e) { try { cache[ent] = JSON.parse(localStorage.getItem(KEY + ent) || '[]'); } catch (x) { /* ignore */ } toast('Browser storage is full — not saved. Remove some photos; the online database (next step) will remove this limit.'); throw e; } }
   function nextNo(ent, rec) {
     const cfg = E[ent]; const p = cfg.prefix; if (!p) return '';
     const f = fy(rec.date || rec.startDate);
@@ -420,6 +420,30 @@
   const SUB_ST = ['Pending', 'Completed'];
   const parseSubs = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const subStatus = (t) => (t.completed || t.status === 'Done') ? 'Completed' : 'Pending';
+  const MAX_PHOTOS = 5;
+  function photoThumbs(list) {
+    return list.map((src, i) => `<span class="thumb"><button type="button" class="tview" data-photo="${i}" aria-label="View photo ${i + 1}"><img src="${src}" alt=""></button><button type="button" class="tdel" data-photodel="${i}" aria-label="Remove photo ${i + 1}">×</button></span>`).join('');
+  }
+  // shrink a photo before storing it (long side 1000px, JPEG)
+  function shrinkPhoto(file) {
+    return new Promise((res) => {
+      const img = new Image(); const url = URL.createObjectURL(file);
+      img.onload = () => { const k = Math.min(1, 1000 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.6)); };
+      img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+      img.src = url;
+    });
+  }
+  function setRowPhotos(cell, list) {
+    cell.querySelector('.s-photos').value = JSON.stringify(list);
+    cell.querySelector('.thumbs').innerHTML = photoThumbs(list);
+    cell.querySelector('.addphoto').hidden = list.length >= MAX_PHOTOS;
+  }
+  function viewPhoto(src) {
+    const v = document.createElement('div'); v.className = 'overlay qa photoview'; v.innerHTML = `<div class="pv"><img src="${src}" alt="Job item photo"><button type="button" class="x" aria-label="Close photo">×</button></div>`;
+    document.body.appendChild(v); const close = () => v.remove();
+    v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('.x')) close(); });
+    v.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }); v.querySelector('.x').focus();
+  }
   function subRow(t) {
     const eng = refOptions({ ref: 'engineers' }); if (t.assignee && !eng.includes(t.assignee)) eng.push(t.assignee);
     return `<div class="subrow">
@@ -428,6 +452,8 @@
       <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add engineers in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <input class="s-done" type="date" value="${esc(t.completed || '')}" aria-label="Complete date">
       <textarea class="s-rem" rows="1" placeholder="Remarks" aria-label="Remarks">${esc(t.remarks || '')}</textarea>
+      <div class="s-photo-cell"><input type="hidden" class="s-photos" value="${esc(JSON.stringify(t.photos || []))}"><div class="thumbs">${photoThumbs(t.photos || [])}</div>
+        <label class="addphoto"${(t.photos || []).length >= MAX_PHOTOS ? ' hidden' : ''}><input type="file" class="s-file" accept="image/*" multiple><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Add</span></label></div>
       <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
   function viewSubtasks(main, q) {
@@ -442,7 +468,7 @@
       const t = term.toLowerCase();
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
-      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Status</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Delete</span></th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Status">${badge(subStatus(r))}</td><td data-label=""><button type="button" class="x" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td></tr>`).join('')}</tbody></table></div>`
+      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos</th><th>Status</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Delete</span></th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Photos">${(r.photos || []).length ? `<span class="minithumbs"><img src="${r.photos[0]}" alt="">${r.photos.length}</span>` : ''}</td><td data-label="Status">${badge(subStatus(r))}</td><td data-label=""><button type="button" class="x" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
@@ -480,7 +506,7 @@
       <div id="rows"></div></div>`;
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => !String(v).startsWith('data:') && String(v).toLowerCase().includes(t))));
+      const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
       $('#rows').innerHTML = rows.length ? table(ent, cols, rows) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
@@ -554,7 +580,7 @@
         continue;
       }
       if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
-      else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, remarks: r.querySelector('.s-rem').value.trim() })).filter((t) => t.task || t.assignee));
+      else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, remarks: r.querySelector('.s-rem').value.trim(), photos: JSON.parse(r.querySelector('.s-photos').value || '[]') })).filter((t) => t.task || t.assignee || t.photos.length));
       else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
       else vals[f.k] = el.value.trim();
       const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
@@ -621,7 +647,7 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept=".pdf,image/*">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
@@ -646,6 +672,8 @@
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) return closeDrawer();
+      const pv = e.target.closest('[data-photo]'); if (pv) { const list = JSON.parse(pv.closest('.s-photo-cell').querySelector('.s-photos').value); return viewPhoto(list[+pv.dataset.photo]); }
+      const pd = e.target.closest('[data-photodel]'); if (pd) { const cell = pd.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value); list.splice(+pd.dataset.photodel, 1); setRowPhotos(cell, list); return; }
       const sub = e.target.closest('[data-sub]');
       if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else { const row = sub.closest('.subrow'); const name = row.querySelector('.s-task').value; if (!name || window.confirm(`Delete job item "${name}"?`)) { row.remove(); toast('Job item removed — tap Save to keep the change'); } } return; }
       const plus = e.target.closest('[data-qa]');
@@ -667,6 +695,14 @@
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
+    wrap.addEventListener('change', async (e) => {
+      if (!e.target.classList.contains('s-file')) return;
+      const cell = e.target.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value || '[]');
+      const files = [...e.target.files]; const room = MAX_PHOTOS - list.length;
+      if (files.length > room) toast(`Only ${MAX_PHOTOS} photos per job item — added the first ${Math.max(room, 0)}`);
+      for (const f of files.slice(0, Math.max(room, 0))) { const d = await shrinkPhoto(f); if (d) list.push(d); }
+      e.target.value = ''; setRowPhotos(cell, list);
+    });
     $('#frm').addEventListener('keydown', enterNext);
     const custEl = $('#f_customer'); if (custEl) custEl.addEventListener('change', () => fillFromCustomer(custEl.value));
     $('#frm').addEventListener('submit', async (e) => {
@@ -693,7 +729,7 @@
     const head = ['No'].concat(E[ent].fields.map((f) => f.l));
     const line = (arr) => arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
     const isFile = (k) => (fieldOf(ent, k) || {}).t === 'file';
-    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : (fieldOf(ent, k) || {}).t === 'subtasks' ? parseSubs(r[k]).map((t) => `${t.task} [${t.assignee || '-'}] assigned ${t.assigned || '-'} completed ${t.completed || '-'}${t.remarks ? ' (' + t.remarks + ')' : ''}`).join('; ') : r[k])))).join('\n');
+    const csv = [line(head)].concat(recs.map((r) => line(keys.map((k) => isFile(k) ? (r[k + 'Name'] || (r[k] ? 'Attached' : '')) : (fieldOf(ent, k) || {}).t === 'subtasks' ? parseSubs(r[k]).map((t) => `${t.task} [${t.assignee || '-'}] assigned ${t.assigned || '-'} completed ${t.completed || '-'}${t.remarks ? ' (' + t.remarks + ')' : ''}${(t.photos || []).length ? ' [' + t.photos.length + ' photos]' : ''}`).join('; ') : r[k])))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `${E[ent].one.replace(/\W+/g, '-')}${src ? '-' + src : ''}-${today()}.csv`; a.click();
   }
 
