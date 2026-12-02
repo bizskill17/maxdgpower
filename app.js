@@ -841,23 +841,34 @@
       const statuses = ['Pending', 'Completed', 'All'];
       let selectedStatus = 'All';
       rows.forEach((row, index) => { row.inlineIndex = index; });
-      const columns = [...config.columns, ['status', 'Status']];
+      const searchColumns = [...config.columns, ['status', 'Status']];
+      const columns = searchColumns.filter(([key]) => !isJobItems || key !== 'assignee');
       main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
         ${item.id === 'jobs' ? '<button type="button" class="btn btn-dark" data-act="new" data-ent="serviceJobs">+ New Job</button>' : config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
-        <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}">
+        <div class="card${isJobItems ? ' job-items-card' : ''}"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}">
         ${isJobItems ? `<div class="chips" role="group" aria-label="Job item status">${statuses.map((status) => `<button type="button" class="chip${status === 'All' ? ' on' : ''}" data-job-item-status="${status}" aria-pressed="${status === 'All'}">${status}</button>`).join('')}</div>` : ''}</div><div id="rows"></div></div>`;
       const search = $('#common-job-search');
       const table = $('#rows');
       const draw = () => {
         const query = search.value.trim().toLowerCase();
         const found = rows.filter((row) => (selectedStatus === 'All' || jobItemFilterStatus(row) === selectedStatus)
-          && columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
+          && searchColumns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
+        const renderRow = (row) => `<tr${row.itemIndex == null ? '' : ` data-job-item-row="${row.inlineIndex}"`}>${columns.map(([key, label]) => `<td data-label="${label}">
+          ${commonJobCell(row, key)}</td>`).join('')}
+          ${actionsCell(row.ent, row.rec.id, row.rec.no, { noDel: isJobItems })}</tr>`;
+        const groups = new Map();
+        if (isJobItems) found.forEach((row) => {
+          const assignee = String(row.assignee || '').trim();
+          if (!groups.has(assignee)) groups.set(assignee, []);
+          groups.get(assignee).push(row);
+        });
+        const body = isJobItems ? [...groups].sort(([a], [b]) => a && b ? a.localeCompare(b) : a ? -1 : b ? 1 : 0)
+          .map(([assignee, items]) => `<tbody><tr class="job-assignee-group"><th scope="rowgroup" colspan="${columns.length + 1}">${esc(assignee || 'Unassigned')} <span class="job-assignee-count">${items.length} ${items.length === 1 ? 'item' : 'items'}</span></th></tr>${items.map(renderRow).join('')}</tbody>`).join('')
+          : `<tbody>${found.map(renderRow).join('')}</tbody>`;
         table.innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards${item.id === 'subtasks' ? ' job-items-table' : ''}">
           <thead><tr>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead>
-          <tbody>${found.map((row) => `<tr${row.itemIndex == null ? '' : ` data-job-item-row="${row.inlineIndex}"`}>${columns.map(([key, label]) => `<td data-label="${label}">
-            ${commonJobCell(row, key)}</td>`).join('')}
-            ${actionsCell(row.ent, row.rec.id, row.rec.no, { noDel: item.id === 'subtasks' })}</tr>`).join('')}</tbody></table></div>`
+          ${body}</table></div>`
           : `<div class="empty"><h3>${query ? 'No matches' : 'No records yet'}</h3></div>`;
         if (item.id === 'subtasks') requestAnimationFrame(() => growAll(table));
       };

@@ -357,6 +357,28 @@ tbody tr{cursor:default}
 [data-job-item-row] .addphoto:focus-within{outline:2px solid #2563EB;outline-offset:2px}
 
 .job-items-table .acts{position:static;box-shadow:none}
+.job-items-card .toolbar{padding:8px 10px;gap:8px}
+.job-items-card .search{min-height:34px;max-width:290px;font-size:13px}
+.job-items-card .chip{min-height:30px;padding:0 10px}
+.job-items-table{font-size:13px}
+.job-items-card .job-items-table th,.job-items-card .job-items-table td{padding:7px 9px}
+.job-items-table thead th{font-size:11px;letter-spacing:.02em}
+.job-items-table td{vertical-align:middle}
+.job-items-table td[data-label="Job No."],.job-items-table td[data-label="Assigned Date"]{white-space:nowrap}
+.job-items-table .job-item-date{min-width:120px;min-height:30px;padding:3px 5px;font-size:12px}
+.job-items-table .job-item-remarks{min-width:min(180px,48vw);min-height:30px;padding:4px 6px;line-height:1.4}
+.job-items-table .badge{font-size:11px;padding:2px 7px}
+.job-items-table .ib{width:28px;height:28px;min-height:28px;border-radius:6px}
+.job-items-table .actbtns{gap:4px}
+.job-items-table .s-photo-cell{width:76px;min-width:76px;min-height:30px;gap:3px}
+.job-items-table .addphoto{height:28px;min-height:28px;padding:0 5px;font-size:12px}
+.job-items-table .job-assignee-group th{background:#EAF0F8;color:#1E3A5F;text-transform:none;letter-spacing:0;font-size:13px;white-space:normal}
+.job-assignee-count{margin-left:8px;color:#475569;font-size:11px;font-weight:500}
+@media(max-width:860px){
+  .job-items-table .job-assignee-group{padding:0}
+  .job-items-card .job-items-table .job-assignee-group th{display:block;width:100%;padding:8px 12px}
+  .job-items-table td[data-label="Remarks"] .job-item-remarks{min-width:0;width:62%;max-width:100%}
+}
 
 .sidebar-close{display:none}
 @media(min-width:861px){
