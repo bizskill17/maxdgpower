@@ -81,7 +81,7 @@
       invoiceOn: { status: 'Closed', source: 'Trading', amount: (r) => +r.amount || 0 },
       challanOn: { status: 'Dispatched', type: 'Trading' } },
 
-    items: { one: 'Item / Part', prefix: null, label: (r) => `${r.code || ''} — ${r.name || ''}`, statusKey: 'category',
+    items: { one: 'Item', prefix: null, label: (r) => (r.code ? `${r.code} — ${r.name || ''}` : (r.name || '')), statusKey: 'category',
       fields: [{ k: 'code', l: 'Item code', t: 'text', req: true }, { k: 'name', l: 'Item name', t: 'text', req: true }, { k: 'category', l: 'Category', t: 'select', o: O.category }, { k: 'hsn', l: 'HSN', t: 'text' }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom }, { k: 'price', l: 'Sale price (₹)', t: 'money' }, F.branch, { k: 'stock', l: 'Stock on hand', t: 'number', def: '0' }, { k: 'reorder', l: 'Reorder level', t: 'number', def: '0' }],
       cols: ['code', 'name', 'category', 'branch', 'stock', 'stockFlag', 'price'] },
 
@@ -216,7 +216,7 @@
         { id: 'users', label: 'Users & Roles', entity: 'users' },
         { id: 'customers', label: 'Customer', entity: 'customers' },
         { id: 'engineers', label: 'Engineers', entity: 'engineers' },
-        { id: 'items', label: 'Items / Parts', entity: 'items' },
+        { id: 'items', label: 'Item', entity: 'items' },
         { id: 'charges', label: 'Service Charges', entity: 'serviceCharges' },
         { id: 'models', label: 'DG Makes & Models', entity: 'dgModels' },
         { id: 'vendors', label: 'Vendors', entity: 'vendors' },
@@ -420,12 +420,16 @@
   // generic item table (used by Delivery Challan)
   const parseLines = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + ' 46px';
+  function itemOptions(v) {
+    const opts = all('items').map((r) => E.items.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
+    return `<option value="">${opts.length ? 'Select item' : 'No items yet — tap + to add'}</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
+  }
   function lineRow(f, r) {
     return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
       const v = r[c.k] ?? ''; const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
       if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       if (c.t === 'number') return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}">`;
-      if (c.t === 'itemref') return `<input ${a} list="dl_items_all" value="${esc(v)}" placeholder="Type or pick a part">`;
+      if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v)}</select><button type="button" class="plus" data-itemadd="1" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
       return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
     }).join('')}<button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
@@ -660,7 +664,7 @@
     }
     if (f.t === 'lines') {
       let list = parseLines(v); if (!list.length) list = [{}];
-      return `<div class="subs" id="${id}"><datalist id="dl_items_all">${all('items').map((r) => `<option value="${esc(E.items.label(r))}">`).join('')}</datalist><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div><button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button></div>`;
+      return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div><button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button></div>`;
     }
     if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
@@ -689,6 +693,12 @@
       if (e.target === wrap) return closeDrawer();
       const pv = e.target.closest('[data-photo]'); if (pv) { const list = JSON.parse(pv.closest('.s-photo-cell').querySelector('.s-photos').value); return viewPhoto(list[+pv.dataset.photo]); }
       const pd = e.target.closest('[data-photodel]'); if (pd) { const cell = pd.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value); list.splice(+pd.dataset.photodel, 1); setRowPhotos(cell, list); return; }
+      const ia = e.target.closest('[data-itemadd]');
+      if (ia) { const row = ia.closest('.subrow'); return quickAdd('items', (it) => {
+        const lab = E.items.label(it);
+        wrap.querySelectorAll('select.l-item').forEach((sel) => { const cur = sel.closest('.subrow') === row ? lab : sel.value; sel.innerHTML = itemOptions(cur); sel.value = cur; });
+        const u = row.querySelector('.l-unit'); if (u && it.uom) u.value = it.uom; row.querySelector('.l-qty') && row.querySelector('.l-qty').focus();
+      }); }
       const ln = e.target.closest('[data-line]');
       if (ln) { if (ln.dataset.line === 'add') { const f = cfg.fields.find((x) => x.k === ln.dataset.field); const l = ln.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', lineRow(f, {})); l.lastElementChild.querySelector('input,select,textarea').focus(); } else { ln.closest('.subrow').remove(); } return; }
       const sub = e.target.closest('[data-sub]');
@@ -713,7 +723,7 @@
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
     wrap.addEventListener('change', (e) => {
-      if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom && !u.value) u.value = it.uom; }
+      if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
       if (e.target.id === 'f_jobNo' && ent === 'challans') { const job = byNoPrefix('serviceJobs', e.target.value); if (job && job.customer) { const c = $('#f_customer'); if (![...c.options].some((o) => o.value === job.customer)) c.insertAdjacentHTML('beforeend', `<option>${esc(job.customer)}</option>`); c.value = job.customer; c.closest('.fld').classList.remove('err'); } }
     });
     wrap.addEventListener('change', async (e) => {
