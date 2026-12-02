@@ -442,12 +442,20 @@
       const t = term.toLowerCase();
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
-      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Status</th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Status">${badge(subStatus(r))}</td></tr>`).join('')}</tbody></table></div>`
+      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Status</th><th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Delete</span></th></tr></thead><tbody>${list.map((r) => `<tr tabindex="0" data-open="serviceJobs" data-id="${r.job.id}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Status">${badge(subStatus(r))}</td><td data-label=""><button type="button" class="x" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
     $('#who').addEventListener('change', (e) => { who = e.target.value; draw(); });
+    $('#rows').addEventListener('click', (e) => {
+      const d = e.target.closest('[data-delitem]'); if (!d) return; e.stopPropagation();
+      const job = all('serviceJobs').find((j) => j.id === d.dataset.delitem); if (!job) return;
+      const items = parseSubs(job.subtasks); const it = items[+d.dataset.n - 1];
+      if (!window.confirm(`Delete job item "${it ? it.task : ''}" from ${job.no}?`)) return;
+      items.splice(+d.dataset.n - 1, 1); setField('serviceJobs', job.id, 'subtasks', JSON.stringify(items));
+      toast('Job item deleted'); route();
+    });
     main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; draw(); }));
     draw();
   }
@@ -619,7 +627,7 @@
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}" role="dialog" aria-modal="true" aria-labelledby="dh">
-      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : cfg.prefix ? '<span class="docno">Number is generated automatically on save</span>' : ''}</div>
+      <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${rec && rec.no ? `<div class="fld wide"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="max-width:260px;background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div>` : ''}
@@ -632,7 +640,7 @@
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) return closeDrawer();
       const sub = e.target.closest('[data-sub]');
-      if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else sub.closest('.subrow').remove(); return; }
+      if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else { const row = sub.closest('.subrow'); const name = row.querySelector('.s-task').value; if (!name || window.confirm(`Delete job item "${name}"?`)) { row.remove(); toast('Job item removed — tap Save to keep the change'); } } return; }
       const plus = e.target.closest('[data-qa]');
       if (plus) return quickAdd(plus.dataset.qa, (newRec) => {
         const label = E[plus.dataset.qa].label(newRec);
