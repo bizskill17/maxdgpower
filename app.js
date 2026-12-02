@@ -53,7 +53,7 @@
       cols: ['no', 'date', 'customer', 'phone', 'type', 'owner', 'jobNo', 'status'] },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'text' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site / location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Assigned', 'In Progress', 'FSR Pending', 'Closed'])],
       cols: ['no', 'date', 'leadNo', 'customer', 'jobType', 'subtasks', 'status'],
       invoiceOn: { status: 'Closed', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) },
       guard: (r) => (r.status === 'Closed' && !all('fsr').some((f) => f.jobNo && f.jobNo.startsWith(r.no))) ? 'Fill the FSR for this job before closing it (Service → FSR Reports).' : '' },
@@ -97,7 +97,7 @@
       cols: ['no', 'date', 'item', 'qty', 'reason', 'status'] },
 
     rentalJobs: { one: 'Rental Job Card', prefix: 'RJC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site address', t: 'text', req: true }, { k: 'dgUnit', l: 'Rental DG set', t: 'ref', ref: 'fleet', req: true, filterRef: (r) => r.status === 'Available' }, { k: 'rent', l: 'Rent amount (₹)', t: 'money', req: true }, { k: 'cycle', l: 'Billing cycle', t: 'select', o: ['Monthly', 'Daily', 'Hourly'] }, { k: 'startDate', l: 'Start date', t: 'date', def: today }, { k: 'expectedReturn', l: 'Expected return', t: 'date' }, { k: 'deposit', l: 'Security deposit (₹)', t: 'money' }, { k: 'transport', l: 'Transport charges (₹)', t: 'money' }, { k: 'openingHours', l: 'Opening hour meter', t: 'number' }, { k: 'fuel', l: 'Fuel by', t: 'select', o: ['Customer', 'Company'] }, F.remarks, st(['On Rent', 'Return Due', 'Returned', 'Closed'])],
+      fields: [F.date, F.leadNo, F.branch, F.customer, { k: 'site', l: 'Site address', t: 'textarea', req: true }, { k: 'dgUnit', l: 'Rental DG set', t: 'ref', ref: 'fleet', req: true, filterRef: (r) => r.status === 'Available' }, { k: 'rent', l: 'Rent amount (₹)', t: 'money', req: true }, { k: 'cycle', l: 'Billing cycle', t: 'select', o: ['Monthly', 'Daily', 'Hourly'] }, { k: 'startDate', l: 'Start date', t: 'date', def: today }, { k: 'expectedReturn', l: 'Expected return', t: 'date' }, { k: 'deposit', l: 'Security deposit (₹)', t: 'money' }, { k: 'transport', l: 'Transport charges (₹)', t: 'money' }, { k: 'openingHours', l: 'Opening hour meter', t: 'number' }, { k: 'fuel', l: 'Fuel by', t: 'select', o: ['Customer', 'Company'] }, F.remarks, st(['On Rent', 'Return Due', 'Returned', 'Closed'])],
       cols: ['no', 'date', 'customer', 'dgUnit', 'rent', 'cycle', 'status'] },
 
     fleet: { one: 'Rental DG Unit', prefix: null, label: (r) => `${r.assetCode || ''} · ${r.kva || ''} kVA`,
@@ -423,11 +423,11 @@
   function subRow(t) {
     const eng = refOptions({ ref: 'engineers' }); if (t.assignee && !eng.includes(t.assignee)) eng.push(t.assignee);
     return `<div class="subrow">
-      <input class="s-task" placeholder="Particular, e.g. Replace AVR" value="${esc(t.task || '')}" aria-label="Particular">
+      <textarea class="s-task" rows="1" placeholder="Particular, e.g. Replace AVR" aria-label="Particular">${esc(t.task || '')}</textarea>
       <input class="s-assigned" type="date" value="${esc(t.assigned || today())}" aria-label="Assigned date">
       <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add engineers in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <input class="s-done" type="date" value="${esc(t.completed || '')}" aria-label="Complete date">
-      <input class="s-rem" placeholder="Remarks" value="${esc(t.remarks || '')}" aria-label="Remarks">
+      <textarea class="s-rem" rows="1" placeholder="Remarks" aria-label="Remarks">${esc(t.remarks || '')}</textarea>
       <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
   function viewSubtasks(main, q) {
@@ -530,6 +530,10 @@
       el.value = v; const fl = el.closest('.fld'); if (fl) fl.classList.remove('err');
     });
   }
+  // text wraps: text boxes grow to fit their content
+  const grow = (t) => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+  const growAll = (root) => root.querySelectorAll('textarea').forEach(grow);
+  const onGrow = (e) => { if (e.target.tagName === 'TEXTAREA') grow(e.target); };
   const clearErr = (e) => { const fl = e.target.closest && e.target.closest('.fld'); if (fl) fl.classList.remove('err'); };
   const MAX_FILE = 1.5 * 1024 * 1024;
   function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
@@ -581,6 +585,7 @@
     box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-qact=close]')) close(); });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     ['input', 'change'].forEach((ev) => box.addEventListener(ev, clearErr));
+    box.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(box));
     const first = box.querySelector('input,select,textarea'); if (first) first.focus();
     $('#qafrm').addEventListener('keydown', enterNext);
     $('#qafrm').addEventListener('submit', async (e) => {
@@ -630,7 +635,6 @@
       <div class="drawer-h"><div><h2 id="dh">${rec ? esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${rec && rec.no ? `<div class="fld wide"><label for="f__no">${esc(cfg.one)} No</label><input id="f__no" value="${esc(rec.no)}" readonly style="max-width:260px;background:#F1F5F9;font-family:'Space Grotesk',sans-serif;font-weight:600"></div>` : ''}
         ${cfg.fields.filter((f) => !f.hidden).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
       </form>
       <div class="drawer-f">${rec ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${rec && ent === 'leads' && !rec.jobNo && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
@@ -659,6 +663,7 @@
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) closeDrawer(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
+    wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
     $('#frm').addEventListener('keydown', enterNext);
     const custEl = $('#f_customer'); if (custEl) custEl.addEventListener('change', () => fillFromCustomer(custEl.value));
     $('#frm').addEventListener('submit', async (e) => {
