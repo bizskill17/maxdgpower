@@ -136,7 +136,7 @@
         { k: 'engineSerial', l: 'Engine SL No.', t: 'text' },
         { k: 'modelNo', l: 'Model No.', t: 'text' },
         { k: 'kva', l: 'Rating/KVA', t: 'text' },
-        { k: 'make', l: 'Make', t: 'select', o: O.make },
+        { k: 'make', l: 'Make', t: 'text' },
         { ...F.leadNo, hidden: true }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true },
         { k: 'completedVisits', l: 'Completed AMC Visits', t: 'textarea', hidden: true },
         { k: 'endDate', l: 'End date', t: 'date', hidden: true }, { k: 'visits', l: 'PM visits in period', t: 'number', hidden: true },
