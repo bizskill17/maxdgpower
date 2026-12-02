@@ -323,8 +323,15 @@
   }
   function setField(ent, id, k, v) { const list = all(ent); const r = list.find((x) => x.id === id); if (r) { r[k] = v; persist(ent); } }
 
+  // default Job Items for a job made from a lead
+  function leadItems(lead) {
+    const items = []; const item = (task, assignee) => ({ task, assigned: today(), assignee: assignee || '', completed: '', remarks: '' });
+    if (lead.visitTo) items.push(item('Visit', lead.visitTo));
+    if (lead.chargeable === 'Yes') items.push(item('Service Charge Bill', ''));
+    return items;
+  }
   function leadSeed(lead) {
-    return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n'), subtasks: JSON.stringify(lead.chargeable === 'Yes' ? [{ task: 'Service Charge', assigned: today(), assignee: lead.visitTo || '', completed: '', remarks: '' }] : []) };
+    return { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch, date: today(), engineer: lead.visitTo, site: lead.address, complaint: [lead.requirement, lead.engineSerial && `Engine serial: ${lead.engineSerial}`, lead.kva && `${lead.kva} kVA`, lead.make, lead.chargeable && `Service charges applicable: ${lead.chargeable}`].filter(Boolean).join('\n'), subtasks: JSON.stringify(leadItems(lead)) };
   }
   function convertLead(lead) {
     const map = { Service: ['serviceJobs', 'service', 'jobs'], Trading: ['counterSales', 'trading', 'sales'], Rental: ['rentalJobs', 'rental', 'jobs'], AMC: ['amcContracts', 'amc', 'contracts'] };
