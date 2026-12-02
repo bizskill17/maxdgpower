@@ -639,15 +639,30 @@
     return date.toISOString().slice(0, 10);
   }
 
-  function amcCompletionPatch(rec, scheduledDate, completedDate) {
+  function amcCompletionPatch(rec, scheduledDate, completedDate, updatedBy) {
     const history = parseLines(rec.completedVisits);
     if (!scheduledDate || rec.status === 'Inactive' || rec.nextDate !== scheduledDate ||
         history.some((visit) => visit.scheduledDate === scheduledDate)) return null;
-    history.push({ scheduledDate, completedDate });
+    history.push({ scheduledDate, completedDate, updatedBy });
     return {
       completedVisits: JSON.stringify(history),
       nextDate: suggestedAmcDate(scheduledDate, rec.periodDays),
     };
+  }
+
+  function amcUndoPatch(rec, scheduledDate) {
+    const history = parseLines(rec.completedVisits);
+    if (!scheduledDate || history.at(-1)?.scheduledDate !== scheduledDate) return null;
+    history.pop();
+    return { completedVisits: JSON.stringify(history), nextDate: scheduledDate };
+  }
+
+  function undoAmcCompletion(rec, scheduledDate) {
+    const patch = amcUndoPatch(rec, scheduledDate);
+    if (!patch || !window.confirm(`Undo completion and restore ${amcDateLabel(scheduledDate)} as the Next AMC Date?`)) return false;
+    update('amcContracts', rec.id, patch);
+    toast('AMC completion undone');
+    return true;
   }
 
   function viewAmcCalendar(main) {
@@ -661,16 +676,17 @@
     const title = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
     const active = all('amcContracts').filter((rec) => rec.status !== 'Inactive');
     const entriesByDate = new Map();
-    const addEntry = (date, rec, completedDate) => {
+    const addEntry = (date, rec, completedDate, updatedBy, canUndo = false) => {
       if (!date) return;
       if (!entriesByDate.has(date)) entriesByDate.set(date, []);
-      entriesByDate.get(date).push({ rec, completedDate });
+      entriesByDate.get(date).push({ rec, completedDate, updatedBy, canUndo });
     };
     all('amcContracts').forEach((rec) => {
       if (rec.status !== 'Inactive') addEntry(rec.nextDate, rec);
-      parseLines(rec.completedVisits).forEach((visit) => addEntry(visit.scheduledDate, rec, visit.completedDate));
+      const history = parseLines(rec.completedVisits);
+      history.forEach((visit, index) => addEntry(visit.scheduledDate, rec, visit.completedDate, visit.updatedBy, index === history.length - 1));
     });
-    const entry = (rec, day = rec.nextDate, completedDate) => `<div class="amc-event">
+    const entry = (rec, day = rec.nextDate, completedDate, updatedBy, canUndo) => `<div class="amc-event">
       <button type="button" class="amc-entry ${completedDate ? 'amc-completed' : day && day < now ? 'amc-overdue' : 'amc-scheduled'}" data-amc-id="${esc(rec.id)}" aria-expanded="false">${completedDate ? '✓ ' : ''}${esc(rec.customer)}${rec.kva ? ` · ${esc(rec.kva)} kVA` : ''}</button>
       <div class="amc-popup">
         <strong>${esc(rec.customer)}</strong>
@@ -678,10 +694,11 @@
         ${rec.phone ? `<div>Mobile ${esc(rec.phone)}</div>` : ''}
         ${rec.address ? `<div>${esc(rec.address)}</div>` : ''}
         ${[rec.make, rec.modelNo, rec.engineSerial, rec.kva ? rec.kva + ' kVA' : ''].some(Boolean) ? `<div>${[rec.make, rec.modelNo, rec.engineSerial, rec.kva ? rec.kva + ' kVA' : ''].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
-        ${day ? `<label class="amc-complete"><input type="checkbox" data-amc-complete="${esc(rec.id)}" data-amc-scheduled="${esc(day)}"${completedDate ? ' checked disabled' : ''}>
-          ${completedDate ? `Completed on ${amcDateLabel(completedDate)}` : 'Mark complete'}</label>` : '<div class="muted">Set a date in AMC Master.</div>'}
+        ${day ? `<label class="amc-complete"><input type="checkbox" data-amc-complete="${esc(rec.id)}" data-amc-scheduled="${esc(day)}"${completedDate ? ` checked${canUndo ? '' : ' disabled'}` : ''}>
+          ${completedDate ? (canUndo ? 'Completed · Untick to undo' : 'Completed') : 'Mark complete'}</label>
+          ${completedDate ? `<div>Last Update Date: ${amcDateLabel(completedDate)}</div><div>Updated By: ${esc(updatedBy || '—')}</div>` : ''}` : '<div class="muted">Set a date in AMC Master.</div>'}
       </div></div>`;
-    const dayEntries = (day) => (entriesByDate.get(day) || []).map(({ rec, completedDate }) => entry(rec, day, completedDate));
+    const dayEntries = (day) => (entriesByDate.get(day) || []).map(({ rec, completedDate, updatedBy, canUndo }) => entry(rec, day, completedDate, updatedBy, canUndo));
     const summaries = (heading, records, empty) => `<section class="card amc-summary"><h2>${heading}</h2>
       ${records.length ? records.map((rec) => `<div class="amc-summary-row">${entry(rec)}${rec.nextDate ? `<time datetime="${esc(rec.nextDate)}">${amcDateLabel(rec.nextDate)}</time>` : ''}</div>`).join('') : `<p class="muted">${empty}</p>`}</section>`;
     const boxes = Array.from({ length: Math.ceil((offset + dayCount) / 7) * 7 }, (_, i) => {
@@ -744,14 +761,21 @@
     };
     main.onchange = (event) => {
       const checkbox = event.target.closest('[data-amc-complete]');
-      if (!checkbox?.checked) return;
+      if (!checkbox) return;
       const rec = all('amcContracts').find((row) => row.id === checkbox.dataset.amcComplete);
-      const patch = rec && amcCompletionPatch(rec, checkbox.dataset.amcScheduled, amcToday());
-      if (!patch) return;
-      update('amcContracts', rec.id, patch);
+      if (!rec) return;
+      const scheduledDate = checkbox.dataset.amcScheduled;
+      if (checkbox.checked) {
+        const patch = amcCompletionPatch(rec, scheduledDate, amcToday(), ME?.name || ME?.username || '');
+        if (!patch) { checkbox.checked = false; return; }
+        update('amcContracts', rec.id, patch);
+        toast(patch.nextDate ? `AMC completed · Next visit ${amcDateLabel(patch.nextDate)}` : 'AMC completed');
+      } else if (!undoAmcCompletion(rec, scheduledDate)) {
+        checkbox.checked = true;
+        return;
+      }
       viewAmcCalendar(main);
       main.querySelector(`[data-amc-day="${amcDay}"]`)?.focus();
-      toast(patch.nextDate ? `AMC completed · Next visit ${amcDateLabel(patch.nextDate)}` : 'AMC completed');
     };
   }
 
@@ -1098,7 +1122,8 @@
     const amcAction = ent === 'amcContracts' && rec
       ? `<button type="button" class="btn ${rec.status === 'Inactive' ? '' : 'btn-danger'}" data-act="toggle-amc">${rec.status === 'Inactive' ? 'Reactivate AMC' : 'Mark Inactive'}</button>` : '';
     const currentLogin = rec && showLoginFields ? (staffLogins[rec.id] || '') : '';
-    const showJobDetails = readOnly && rec && JOB_RECORDS[ent];
+    const amcCompletion = ent === 'amcContracts' && rec ? parseLines(rec.completedVisits).at(-1) : null;
+    const showJobDetails = readOnly && rec && ent !== 'amcContracts' && JOB_RECORDS[ent];
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
@@ -1123,6 +1148,11 @@
         <div class="fld"><label for="staff-login-password">Password</label>
           <input id="staff-login-password" type="password" autocomplete="new-password">
           <span class="hint">${currentLogin ? 'Leave blank to keep the current password.' : rec ? 'Enter a new password to create a login, or the current password to link an existing login.' : 'Leave both fields blank to add an employee without a login.'}</span></div>` : ''}
+        ${ent === 'amcContracts' && rec ? `<section class="fld wide lead-panel">
+          <dl class="lead-field-grid"><div><dt>Last Update Date</dt><dd>${amcCompletion?.completedDate ? amcDateLabel(amcCompletion.completedDate) : '—'}</dd></div>
+          <div><dt>Updated By</dt><dd>${esc(amcCompletion?.updatedBy || '—')}</dd></div></dl>
+          ${amcCompletion && readOnly ? '<button type="button" class="btn btn-sm" data-act="undo-amc">Undo Completion</button>' : ''}
+        </section>` : ''}
         ${showJobDetails ? `<section class="fld wide lead-panel">
           ${linkedLead ? `<h4>Linked Lead ${recordButton('leads', linkedLead)}</h4><p class="detail-text">${esc(linkedLead.requirement || '—')}</p>` : ''}
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
@@ -1161,6 +1191,14 @@
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'close') (onClose || closeDrawer)();
+      if (a.dataset.act === 'undo-amc') {
+        const latest = all('amcContracts').find((row) => row.id === rec.id);
+        if (latest && undoAmcCompletion(latest, amcCompletion.scheduledDate)) {
+          route();
+          openForm(ent, id, null, null, true, onClose);
+        }
+        return;
+      }
       if (a.dataset.act === 'toggle-amc') {
         const reactivating = rec.status === 'Inactive';
         if (reactivating && !rec.nextDate) {
