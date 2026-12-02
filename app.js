@@ -55,8 +55,8 @@
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.leadNo, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, req: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
-      cols: ['no', 'date', 'leadNo', 'customer', 'site', 'jobType', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
+      fields: [F.date, F.leadNo, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
+      cols: ['no', 'date', 'leadNo', 'customer', 'site', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -683,7 +683,7 @@
       all(ent).map((rec) => ({
         type, ent, rec, job: rec.no, lead: rec.leadNo, customer: rec.customer, branch: rec.branch,
         date: rec.date || rec.startDate, status: rec.status,
-        detail: rec.jobType || rec.dgUnit || rec.items,
+        detail: rec.dgUnit || rec.items,
       })));
     if (view === 'jobs') return jobs;
     if (view === 'subtasks') return jobs.flatMap((job) => {
@@ -721,7 +721,7 @@
       const config = COMMON_JOB_VIEWS[item.id];
       const rows = commonJobRows(item.id)
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-      const columns = [['type', 'Job Type'], ...config.columns, ['status', 'Status']];
+      const columns = [...config.columns, ['status', 'Status']];
       main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
         ${config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
