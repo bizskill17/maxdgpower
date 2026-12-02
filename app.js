@@ -189,6 +189,14 @@
         { id: 'rental', label: 'Rental', title: 'Rental Leads', entity: 'leads', filter: { type: 'Rental' } },
         { id: 'master', label: 'Leads Master', entity: 'leads' },
       ] },
+    jobs: { name: 'Jobs', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5',
+      menu: [
+        { id: 'dashboard', label: 'Dashboard', view: 'commonJobs' },
+        { id: 'jobs', label: 'Jobs', view: 'commonJobs' },
+        { id: 'subtasks', label: 'Job Items', view: 'commonJobs' },
+        { id: 'challans', label: 'Delivery Challans', view: 'commonJobs' },
+        { id: 'invoices', label: 'Invoices', view: 'commonJobs' },
+      ] },
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Job Items', 'Delivery Challan', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
@@ -451,15 +459,14 @@
     </main>`;
   }
 
-  function renderBusinessChooser(mod) {
-    const isLead = mod === 'new-lead';
-    const title = isLead ? 'New Lead' : 'Jobs';
+  function renderNewLeadChooser() {
+    const title = 'New Lead';
     document.title = `${title} — DG Set ERP`;
     const tiles = BUSINESS_LINES.map((key) => ({
       key,
       label: M[key].name,
       color: M[key].color,
-      href: isLead ? `#/leads/${key}?new=1` : `#/${key}/jobs`,
+      href: `#/leads/${key}?new=1`,
     }));
     app().innerHTML = topbar() + `<main class="home">
       <div class="home-head"><h1>${title}</h1><a class="btn" href="#/">← Home</a></div>
@@ -478,11 +485,12 @@
     app().innerHTML = `<button class="menu-btn float" type="button" aria-label="Open menu" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><div class="shell" style="--ink:${m.ink};--tint:${m.tint}">
       <aside class="side" id="side">
         <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span></div>
-        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
+        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}${mod === 'jobs' && Object.hasOwn(COMMON_JOB_TYPES, q.get('type')) ? `?type=${q.get('type')}` : ''}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
         <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="logout">Log out${ME ? ` (${esc(ME.name || ME.username)})` : ''}</button></div>
       </aside><div class="scrim" id="scrim" data-act="menu"></div>
       <main class="main" id="main"></main></div>`;
     const main = $('#main');
+    if (item.view === 'commonJobs') return viewCommonJobs(main, item, q);
     if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
@@ -654,6 +662,97 @@
     };
     $('#q').addEventListener('input', draw);
     draw();
+  }
+
+  const COMMON_JOB_TYPES = { Service: 'serviceJobs', Trading: 'counterSales', Rental: 'rentalJobs' };
+  const COMMON_JOB_VIEWS = {
+    jobs: { one: 'Job', columns: [['job', 'Job No.'], ['lead', 'Lead No.'], ['date', 'Date'], ['customer', 'Customer'], ['branch', 'Branch'], ['detail', 'Job Details']] },
+    subtasks: { columns: [['job', 'Job No.'], ['customer', 'Customer'], ['detail', 'Particular'], ['assignee', 'Assignee'], ['date', 'Assigned Date'], ['completed', 'Complete Date']] },
+    challans: { one: 'Delivery Challan', columns: [['document', 'Challan No.'], ['job', 'Job No.'], ['date', 'Date'], ['customer', 'Customer'], ['detail', 'Delivery Items']] },
+    invoices: { one: 'Invoice', columns: [['document', 'Invoice No.'], ['job', 'Job No.'], ['date', 'Bill Date'], ['customer', 'Customer'], ['billNo', 'Bill No.'], ['amount', 'Amount']] },
+  };
+
+  function commonJobDocumentType(record, view, linkedType) {
+    const source = view === 'challans' ? record.type : record.source;
+    if (source === 'Parts') return 'Service';
+    return source || linkedType || 'Service';
+  }
+
+  function commonJobRows(view) {
+    const jobs = Object.entries(COMMON_JOB_TYPES).flatMap(([type, ent]) =>
+      all(ent).map((rec) => ({
+        type, ent, rec, job: rec.no, lead: rec.leadNo, customer: rec.customer, branch: rec.branch,
+        date: rec.date || rec.startDate, status: rec.status,
+        detail: rec.jobType || rec.dgUnit || rec.items,
+      })));
+    if (view === 'jobs') return jobs;
+    if (view === 'subtasks') return jobs.flatMap((job) => {
+      if (job.ent !== 'serviceJobs') return listedJobItems(job.ent, job.rec).map((detail) => ({ ...job, detail, date: '' }));
+      return parseSubs(job.rec.subtasks).map((item) => ({
+        ...job, detail: item.task, assignee: item.assignee,
+        date: item.assigned, completed: item.completed, status: subStatus(item),
+      }));
+    });
+    return all(view).map((rec) => {
+      const linked = jobs.find((job) => matchesNo(rec.jobNo, job.job));
+      const type = commonJobDocumentType(rec, view, linked?.type);
+      const items = view === 'challans' ? parseLines(rec.lines).map((line) =>
+        [line.item, line.qty ? `× ${line.qty}` : '', line.unit].filter(Boolean).join(' ')) : [];
+      return {
+        ent: view, rec, type, document: rec.no, job: linked?.job || rec.jobNo,
+        customer: rec.customer || linked?.customer, date: rec.billDate || rec.date, billNo: rec.billNo, status: rec.status,
+        detail: items.join('\n') || rec.items,
+        amount: rec.billAmount !== '' && rec.billAmount != null ? inr(rec.billAmount)
+          : rec.taxable !== '' && rec.taxable != null ? inr(Number(rec.taxable) * (1 + (Number(rec.gstRate) || 0) / 100)) : '',
+      };
+    }).filter((row) => Object.hasOwn(COMMON_JOB_TYPES, row.type));
+  }
+
+  function viewCommonJobs(main, item, q) {
+    const types = Object.keys(COMMON_JOB_TYPES);
+    const filter = types.includes(q.get('type')) ? q.get('type') : '';
+    const filterControl = `<select class="search" id="common-job-type" aria-label="Job Type">
+      <option value="">All job types</option>${types.map((type) => `<option${filter === type ? ' selected' : ''}>${type}</option>`).join('')}</select>`;
+    const filterLocation = (type) => `#/jobs/${item.id}${type ? `?type=${type}` : ''}`;
+    if (item.id === 'dashboard') {
+      const label = { jobs: 'Jobs', subtasks: 'Job Items', challans: 'Delivery Challans', invoices: 'Invoices' };
+      main.innerHTML = `<div class="page-head"><h1>Jobs Dashboard</h1>${filterControl}</div>
+        <div class="mgrid">${Object.keys(COMMON_JOB_VIEWS).map((id) => {
+          const count = commonJobRows(id).filter((row) => !filter || row.type === filter).length;
+          return `<a class="kpi" href="#/jobs/${id}${filter ? `?type=${filter}` : ''}"><span class="kpi-n">${count}</span><span class="kpi-l">${label[id]}</span></a>`;
+        }).join('')}</div>`;
+    } else {
+      const config = COMMON_JOB_VIEWS[item.id];
+      const rows = commonJobRows(item.id).filter((row) => !filter || row.type === filter)
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const columns = [['type', 'Job Type'], ...config.columns, ['status', 'Status']];
+      main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
+        ${config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
+        ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
+        <div class="card"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}">${filterControl}</div><div id="rows"></div></div>`;
+      const search = $('#common-job-search');
+      const draw = () => {
+        const query = search.value.trim().toLowerCase();
+        const found = rows.filter((row) => columns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
+        $('#rows').innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards">
+          <thead><tr>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead>
+          <tbody>${found.map((row) => `<tr>${columns.map(([key, label]) => `<td data-label="${label}">
+            ${key === 'status' ? badge(row.status) : esc(['date', 'completed'].includes(key) ? fmtDate(row[key]) : row[key] || '—')}</td>`).join('')}
+            ${actionsCell(row.ent, row.rec.id, row.rec.no, { noDel: item.id === 'subtasks' })}</tr>`).join('')}</tbody></table></div>`
+          : `<div class="empty"><h3>${query ? 'No matches' : 'No records yet'}</h3></div>`;
+      };
+      search.addEventListener('input', draw);
+      draw();
+      $('#common-job-new')?.addEventListener('change', (event) => {
+        const type = event.target.value;
+        if (!types.includes(type)) return;
+        event.target.value = '';
+        if (item.id === 'jobs') openForm(COMMON_JOB_TYPES[type]);
+        else if (item.id === 'challans') openForm('challans', null, { type });
+        else openForm('invoices', null, { source: type });
+      });
+    }
+    $('#common-job-type').addEventListener('change', (event) => { location.hash = filterLocation(event.target.value); });
   }
 
   function viewMasters() {
@@ -1423,8 +1522,8 @@
   function route() {
     const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [mod, view] = path.split('/');
     const q = new URLSearchParams(qs || '');
-    if (M[mod]) renderModule(mod, view || (mod === 'leads' ? 'service' : mod === 'amc' ? 'calendar' : 'dashboard'), q);
-    else if (mod === 'jobs' || mod === 'new-lead') renderBusinessChooser(mod);
+    if (M[mod]) renderModule(mod, view || (mod === 'leads' ? 'service' : mod === 'jobs' ? 'jobs' : mod === 'amc' ? 'calendar' : 'dashboard'), q);
+    else if (mod === 'new-lead') renderNewLeadChooser();
     else renderHome();
     window.scrollTo(0, 0);
     if (pending) { const p = pending; pending = null; setTimeout(p, 30); }
