@@ -1447,6 +1447,7 @@
     for (const f of fields) {
       if (f.hidden || f.virtual) continue;
       const el = $('#' + prefix + f.k);
+      if (!el) continue;
       if (prefix === 'f_' && ['visitTo', 'chargeable', 'followUpDate'].includes(f.k) && el?.closest('.fld')?.hidden) continue;
       if (f.showIf && el.closest('.fld').hidden) { vals[f.k] = ''; continue; }
       if (f.t === 'file') {
