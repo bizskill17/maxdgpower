@@ -64,7 +64,7 @@
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Tasks', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
+      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Tasks', t: 'subtasks', wide: true, materialIssueAction: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
       cols: ['no', 'date', 'leadNo', 'customer', 'site', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
@@ -213,7 +213,7 @@
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: canCancelLead, noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
-        { id: 'challans', label: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
+        { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
       ] },
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
@@ -562,7 +562,7 @@
     if (mod === 'amc') kpis.push(`<a class="kpi" href="#/amc/due"><span class="kpi-n">${all('pmVisits').filter((r) => r.status === 'Due' || r.status === 'Overdue').length}</span><span class="kpi-l">PM visits due</span></a>`);
     const recent = recs.slice(0, 6);
     return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(plural(cfg.one.toLowerCase()))}. Tap a number to open the list.</p></div>
-      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button></div>
+      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(item.newLabel || cfg.one)}</button></div>
       <div class="kpis">${kpis.join('')}</div>
       ${m.flow ? `<div class="card" style="margin-bottom:20px"><div class="card-h"><h2>How ${m.name.toLowerCase()} works</h2></div><div class="flow">${m.flow.map((s, i) => `${i ? '<span class="arr" aria-hidden="true">→</span>' : ''}<span class="step">${esc(s)}</span>`).join('')}</div></div>` : ''}
       <div class="card"><div class="card-h"><h2>Recent ${esc(plural(cfg.one.toLowerCase()))}</h2><a href="#/${mod}/${listId}" class="btn btn-sm">View all</a></div>
@@ -1473,7 +1473,7 @@
       if (!list.length) list = [{}];
       return `<div class="subs${f.orderItems ? ' order-lines' : ''}" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r, i) => lineRow(f, r, f.orderItems && i === list.length - 1)).join('')}</div></div>${f.orderItems ? `<div class="order-total"><span>Order Total</span><strong id="${id}_total">₹ 0.00</strong></div>` : `<button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button>`}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Rate</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Rate</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add Task</button><button type="button" class="btn btn-sm btn-dark" data-material-issue-job="${esc(cur?.id || '')}">+ Material Issue</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept="${f.accept || '.pdf,image/*'}">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
@@ -1834,7 +1834,7 @@
 
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
-    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch);
+    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch); const materialIssue = e.target.closest('[data-material-issue-job]'); if (materialIssue?.dataset.materialIssueJob) { const job = all('serviceJobs').find((r) => r.id === materialIssue.dataset.materialIssueJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service' }); }
     const trade = e.target.closest('[data-trade-action]');
     if (trade) return tradingAction(trade.dataset.id, trade.dataset.tradeAction);
     const ra = e.target.closest('[data-rowact]');
