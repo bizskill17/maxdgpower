@@ -1194,13 +1194,13 @@
       <div class="drawer-f"><button class="btn" type="button" data-cancel>Cancel</button><span class="sp"></span><button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;
-    wrap.querySelector('[data-cancel]').onclick = closeDrawer;
+    wrap.querySelector('[data-cancel]').onclick = () => { if (window.confirm('Are you sure you want to cancel? Any unsaved changes will be lost.')) closeDrawer(); };
     const form = wrap.querySelector('form');
     if (follow) form.elements.outcome.onchange = () => { form.elements.followUpDate.closest('.fld').hidden = form.elements.outcome.value !== 'Follow Up Again'; };
     if (!follow && !entry) form.querySelectorAll('input').forEach(el => { el.disabled = true; });
     const finish = (patch) => { update('leads', id, patch); closeDrawer(); route(); };
     const revise = wrap.querySelector('[data-revise]');
-    if (revise) revise.onclick = () => finish({ status: 'Quotation Required' });
+    if (revise) revise.onclick = () => { if (window.confirm('Are you sure you want to revise this quotation? It will return to Quotation Required.')) finish({ status: 'Quotation Required' }); };
     form.onsubmit = async event => {
       event.preventDefault();
       if (entry && form.elements.quotePdf.files[0] && !/\.pdf$/i.test(form.elements.quotePdf.files[0].name)) return toast('Select a PDF file');
