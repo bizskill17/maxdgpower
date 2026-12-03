@@ -658,21 +658,33 @@
       <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
   function viewSubtasks(main, q) {
-    const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, n: i + 1, job: j })));
+    const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, photos: t.photos || [], n: i + 1, job: j, rec: j, itemIndex: i, detail: t.task, date: t.assigned, inlineIndex: rows.length, status: subStatus(t) })));
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
     let active = q.get('status') || ''; let who = ''; let term = '';
     main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search job items…" id="q" aria-label="Search job items">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
       <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div></div><div id="rows"></div></div>`;
+    const table = $('#rows');
     const draw = () => {
+      const scrollLeft = table.querySelector('.tbl-wrap')?.scrollLeft || 0;
       const t = term.toLowerCase();
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
-      $('#rows').innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${list.map((r) => `<tr><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${esc(fmtDate(r.completed))}</td><td data-label="Remarks">${esc(r.remarks || '')}</td><td data-label="Photos">${(r.photos || []).length ? `<span class="minithumbs"><img src="${r.photos[0]}" alt="">${r.photos.length}</span>` : ''}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>`
+      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${list.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
-      main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+      const wrapper = table.querySelector('.tbl-wrap');
+      if (wrapper) wrapper.scrollLeft = scrollLeft;
+      requestAnimationFrame(() => growAll(table));
+      main.querySelectorAll('.chip').forEach((c) => {
+        const on = c.dataset.s === active;
+        c.classList.toggle('on', on);
+        c.setAttribute('aria-pressed', on);
+        if (c.dataset.s) c.querySelector('b').textContent = rows.filter((r) => subStatus(r) === c.dataset.s).length;
+      });
     };
+    wireJobItemEditors(table, rows, draw);
+    table.addEventListener('input', onGrow);
     $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
     $('#who').addEventListener('change', (e) => { who = e.target.value; draw(); });
     $('#rows').addEventListener('click', (e) => {
