@@ -657,10 +657,16 @@
       ${jobItemPhotoEditor(t.photos || [])}
       <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
   }
+  function paginationHtml(total, page, pageSize = 20) {
+    const pages = Math.ceil(total / pageSize);
+    if (pages <= 1) return '';
+    return `<nav class="pagination" aria-label="Table pages"><span>Page ${page} of ${pages}</span><div><button class="btn" type="button" data-page="${page - 1}"${page <= 1 ? ' disabled' : ''}>Previous</button><button class="btn" type="button" data-page="${page + 1}"${page >= pages ? ' disabled' : ''}>Next</button></div></nav>`;
+  }
+
   function viewSubtasks(main, q) {
     const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, photos: t.photos || [], n: i + 1, job: j, rec: j, itemIndex: i, detail: t.task, date: t.assigned, inlineIndex: rows.length, status: subStatus(t) })));
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
-    let active = q.get('status') || ''; let who = ''; let term = '';
+    let active = q.get('status') || ''; let who = ''; let term = ''; let page = 1; const pageSize = 20;
     main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search job items…" id="q" aria-label="Search job items">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
@@ -671,7 +677,9 @@
       const t = term.toLowerCase();
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
-      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${list.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>`
+      page = Math.min(page, Math.max(1, Math.ceil(list.length / pageSize)));
+      const pageRows = list.slice((page - 1) * pageSize, page * pageSize);
+      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
       const wrapper = table.querySelector('.tbl-wrap');
       if (wrapper) wrapper.scrollLeft = scrollLeft;
@@ -683,10 +691,11 @@
         if (c.dataset.s) c.querySelector('b').textContent = rows.filter((r) => subStatus(r) === c.dataset.s).length;
       });
     };
+    table.addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     wireJobItemEditors(table, rows, draw);
     table.addEventListener('input', onGrow);
-    $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
-    $('#who').addEventListener('change', (e) => { who = e.target.value; draw(); });
+    $('#q').addEventListener('input', (e) => { term = e.target.value; page = 1; draw(); });
+    $('#who').addEventListener('change', (e) => { who = e.target.value; page = 1; draw(); });
     $('#rows').addEventListener('click', (e) => {
       const d = e.target.closest('[data-delitem]'); if (!d) return; e.stopPropagation();
       const job = all('serviceJobs').find((j) => j.id === d.dataset.delitem); if (!job) return;
@@ -695,7 +704,7 @@
       items.splice(+d.dataset.n - 1, 1); setField('serviceJobs', job.id, 'subtasks', JSON.stringify(items));
       toast('Job item deleted'); route();
     });
-    main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; draw(); }));
+    main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; page = 1; draw(); }));
     draw();
   }
   function tradingParts(job) {
@@ -707,6 +716,7 @@
   }
 
   function viewJobItems(main, ent) {
+    let page = 1; const pageSize = 20;
     const rows = all(ent).flatMap((job) => listedJobItems(ent, job).map((part) => ({ job, part })));
     main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" id="q" placeholder="Search job items…" aria-label="Search job items"></div>
@@ -714,14 +724,17 @@
     const draw = () => {
       const term = $('#q').value.trim().toLowerCase();
       const found = rows.filter(({ job, part }) => [job.no, job.customer, part, job.status].join(' ').toLowerCase().includes(term));
+      page = Math.min(page, Math.max(1, Math.ceil(found.length / pageSize)));
+      const pageRows = found.slice((page - 1) * pageSize, page * pageSize);
       $('#rows').innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards">
         <thead><tr><th>Job No.</th><th>Customer</th><th>Particular</th><th>Job Status</th><th class="acts">Actions</th></tr></thead>
-        <tbody>${found.map(({ job, part }) => `<tr><td class="no" data-label="Job No.">${esc(job.no)}</td>
+        <tbody>${pageRows.map(({ job, part }) => `<tr><td class="no" data-label="Job No.">${esc(job.no)}</td>
           <td data-label="Customer">${esc(job.customer)}</td><td data-label="Particular">${esc(part)}</td>
           <td data-label="Job Status">${badge(job.status)}</td>${actionsCell(ent, job.id, job.no, { noDel: true })}</tr>`).join('')}</tbody>
-        </table></div>` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Add items to a job to see them here.'}</p></div>`;
+        </table></div>${paginationHtml(found.length, page, pageSize)}` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Add items to a job to see them here.'}</p></div>`;
     };
-    $('#q').addEventListener('input', draw);
+    $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
+    $('#q').addEventListener('input', () => { page = 1; draw(); });
     draw();
   }
 
@@ -873,11 +886,11 @@
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
       const isJobItems = item.id === 'subtasks';
       const statuses = ['Pending', 'Completed', 'All'];
-      let selectedStatus = 'All';
+      let selectedStatus = 'All'; let page = 1; const pageSize = 20;
       rows.forEach((row, index) => { row.inlineIndex = index; });
       const searchColumns = [...config.columns, ['status', 'Status']];
       const columns = searchColumns.filter(([key]) => !isJobItems || key !== 'assignee');
-      main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1><p class="sub">${rows.length} records</p></div>
+      main.innerHTML = `<div class="page-head"><div><h1>${item.label}</h1></div>
         ${item.id === 'jobs' ? '<button type="button" class="btn btn-dark" data-act="new" data-ent="serviceJobs">+ New Job</button>' : config.one ? `<select class="search" id="common-job-new" aria-label="New ${config.one}"><option value="">+ New ${config.one}</option>
         ${types.map((type) => `<option>${type}</option>`).join('')}</select>` : ''}</div>
         <div class="card${isJobItems ? ' job-items-card' : ''}"><div class="toolbar"><input class="search" type="search" id="common-job-search" placeholder="Search ${item.label.toLowerCase()}…" aria-label="Search ${item.label}">
@@ -888,28 +901,31 @@
         const query = search.value.trim().toLowerCase();
         const found = rows.filter((row) => (selectedStatus === 'All' || jobItemFilterStatus(row) === selectedStatus)
           && searchColumns.some(([key]) => String(row[key] || '').toLowerCase().includes(query)));
+        page = Math.min(page, Math.max(1, Math.ceil(found.length / pageSize)));
+        const pageRows = found.slice((page - 1) * pageSize, page * pageSize);
         const renderRow = (row) => `<tr${row.itemIndex == null ? '' : ` data-job-item-row="${row.inlineIndex}"`}>${columns.map(([key, label]) => `<td data-label="${label}">
           ${commonJobCell(row, key)}</td>`).join('')}
           ${actionsCell(row.ent, row.rec.id, row.rec.no, { noDel: isJobItems })}</tr>`;
         const groups = new Map();
-        if (isJobItems) found.forEach((row) => {
+        if (isJobItems) pageRows.forEach((row) => {
           const assignee = String(row.assignee || '').trim();
           if (!groups.has(assignee)) groups.set(assignee, []);
           groups.get(assignee).push(row);
         });
         const body = isJobItems ? [...groups].sort(([a], [b]) => a && b ? a.localeCompare(b) : a ? -1 : b ? 1 : 0)
           .map(([assignee, items]) => `<tbody><tr class="job-assignee-group"><th scope="rowgroup" colspan="${columns.length + 1}">${esc(assignee || 'Unassigned')} <span class="job-assignee-count">${items.length} ${items.length === 1 ? 'item' : 'items'}</span></th></tr>${items.map(renderRow).join('')}</tbody>`).join('')
-          : `<tbody>${found.map(renderRow).join('')}</tbody>`;
+          : `<tbody>${pageRows.map(renderRow).join('')}</tbody>`;
         table.innerHTML = found.length ? `<div class="tbl-wrap"><table class="cards${item.id === 'subtasks' ? ' job-items-table' : ''}">
           <thead><tr>${columns.map(([, label]) => `<th scope="col">${label}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead>
-          ${body}</table></div>`
+          ${body}</table></div>${paginationHtml(found.length, page, pageSize)}`
           : `<div class="empty"><h3>${query ? 'No matches' : 'No records yet'}</h3></div>`;
         if (item.id === 'subtasks') requestAnimationFrame(() => growAll(table));
       };
+      table.addEventListener('click', (event) => { const btn = event.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
       if (isJobItems) {
         const buttons = main.querySelectorAll('[data-job-item-status]');
         buttons.forEach((button) => button.addEventListener('click', () => {
-          selectedStatus = button.dataset.jobItemStatus;
+          selectedStatus = button.dataset.jobItemStatus; page = 1;
           buttons.forEach((tab) => {
             const active = tab === button;
             tab.classList.toggle('on', active);
@@ -920,7 +936,7 @@
         wireJobItemEditors(table, rows, () => { if (selectedStatus !== 'All') draw(); });
         table.addEventListener('input', onGrow);
       }
-      search.addEventListener('input', draw);
+      search.addEventListener('input', () => { page = 1; draw(); });
       draw();
       $('#common-job-new')?.addEventListener('change', (event) => {
         const type = event.target.value;
@@ -1100,12 +1116,12 @@
     let base = listRecords(item);
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
-    let active = q.get('status') || ''; let term = '';
+    let active = q.get('status') || ''; let term = ''; let page = 1; const pageSize = 20;
     const listTitle = item.title || item.label;
     const cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
       .filter((k) => mod !== 'trading' || ent !== 'leads' || k !== 'jobNo');
-    main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
+    main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1></div>
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
       ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
@@ -1113,11 +1129,14 @@
     const draw = () => {
       const t = term.toLowerCase();
       const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
-      $('#rows').innerHTML = rows.length ? table(ent, cols, rows, item) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
+      const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
+      $('#rows').innerHTML = rows.length ? `${table(ent, cols, pageRows, item)}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
-    $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
-    main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { active = c.dataset.s; draw(); }));
+    $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
+    $('#q').addEventListener('input', (e) => { term = e.target.value; page = 1; draw(); });
+    main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', (e) => { active = c.dataset.s; page = 1; draw(); }));
     main.dataset.filter = JSON.stringify(defaultsFrom(item.filter));
     draw();
   }

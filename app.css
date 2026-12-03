@@ -80,8 +80,8 @@ form :focus-visible{outline:none;box-shadow:none}
 /* Table */
 .tbl-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#475569;font-weight:600;padding:10px 16px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;white-space:nowrap}
-td{padding:12px 16px;border-bottom:1px solid #F1F5F9;vertical-align:top}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#475569;font-weight:600;padding:7px 10px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid #F1F5F9;vertical-align:top}
 tbody tr:hover td{background:#F8FAFC}
 td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#F1F5F9;color:#334155;white-space:nowrap}
@@ -408,3 +408,6 @@ tbody tr{cursor:default}
 #overlay .trading-form{grid-template-columns:repeat(2,minmax(0,1fr))}
 #overlay .revise-field .btn{align-self:flex-start}
 @media(max-width:560px){#overlay .trading-form{grid-template-columns:minmax(0,1fr)}}
+
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-top:1px solid #E2E8F0;color:#64748B;font-size:12px}
+.pagination>div{display:flex;gap:6px}.pagination .btn{min-height:32px;padding:4px 10px;font-size:12px}.pagination .btn:disabled{opacity:.45;cursor:not-allowed}
