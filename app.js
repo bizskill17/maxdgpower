@@ -1620,7 +1620,7 @@
         const u = row.querySelector('.l-unit'); if (u && it.uom) u.value = it.uom; row.querySelector('.l-qty') && row.querySelector('.l-qty').focus();
       }); }
       const ln = e.target.closest('[data-line]');
-      if (ln) { if (ln.dataset.line === 'add') { const f = cfg.fields.find((x) => x.k === ln.dataset.field); const l = ln.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', lineRow(f, {})); l.lastElementChild.querySelector('input,select,textarea').focus(); } else { ln.closest('.subrow').remove(); } if (ent === 'counterSales') refreshOrderTotals(wrap); return; }
+      if (ln) { if (ln.dataset.line === 'add') { const f = cfg.fields.find((x) => x.k === ln.dataset.field); const box = ln.closest('.subs'); const l = box && box.querySelector('.sublist'); if (!f || !l) return; l.querySelectorAll('.order-add-item').forEach((b) => b.remove()); l.insertAdjacentHTML('beforeend', lineRow(f, {}, !!f.orderItems)); l.lastElementChild.querySelector('input,select,textarea').focus(); } else { ln.closest('.subrow').remove(); } if (ent === 'counterSales') refreshOrderTotals(wrap); return; }
       const sub = e.target.closest('[data-sub]');
       if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else { const row = sub.closest('.subrow'); const name = row.querySelector('.s-task').value; if (!name || window.confirm(`Delete job item "${name}"?`)) { row.remove(); toast('Job item removed — tap Save to keep the change'); } } return; }
       const plus = e.target.closest('[data-qa]');
