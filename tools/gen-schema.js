@@ -52,7 +52,7 @@ for (const [ent, cfg] of Object.entries(E)) {
     if (f.t === 'subtasks') {
       children[f.k] = {
         table: 'job_items', fk: 'job_id',
-        cols: { task: { col: 'particular', type: 'TEXT' }, assigned: { col: 'assigned_date', type: 'DATE' }, assignee: { col: 'assignee', type: 'VARCHAR(255)' }, completed: { col: 'complete_date', type: 'DATE' }, remarks: { col: 'remarks', type: 'TEXT' } },
+        cols: { task: { col: 'particular', type: 'TEXT' }, assigned: { col: 'assigned_date', type: 'DATE' }, assignee: { col: 'assignee', type: 'VARCHAR(255)' }, completed: { col: 'complete_date', type: 'DATE' }, rate: { col: 'rate', type: 'DECIMAL(15,2)' }, remarks: { col: 'remarks', type: 'TEXT' } },
         photos: { key: 'photos', table: 'job_item_photos', fk: 'job_item_id', col: 'url' },
       };
       continue;
