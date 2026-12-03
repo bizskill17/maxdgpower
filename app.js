@@ -623,7 +623,7 @@
       });
     });
     const challanItems = [...materialTotals.values()];
-    const t2 = challanItems.length ? `<table class="infotbl"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th></tr></thead><tbody>${challanItems.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.returned))}</td><td>${esc(String(row.issue - row.returned))}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
+    const t2 = challanItems.length ? `<table class="infotbl"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th><th>Invoice Qty</th></tr></thead><tbody>${challanItems.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.returned))}</td><td>${esc(String(row.issue - row.returned))}</td><td>${cur?.pendingMaterialInvoice ? `<input class="material-invoice-qty" type="number" min="0" max="${row.issue - row.returned}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="">` : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
     return `<h3 class="infoh">Tasks — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Material</h3>${t2}`;
   }
   function itemOptions(v) {
@@ -1871,6 +1871,7 @@
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
+      if (data.pendingMaterialInvoice) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value })).filter((x) => x.qty !== ''));
       if (ent === 'counterSales') {
         const lines = parseLines(vals.items);
         const calculated = lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.rate) || 0), 0);
