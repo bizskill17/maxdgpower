@@ -1655,6 +1655,23 @@
       <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
+    if (ent === 'challans' && data.type === 'Service') {
+      const jobSelect = wrap.querySelector('#f_jobNo');
+      if (jobSelect) {
+        const history = document.createElement('div');
+        history.className = 'material-history';
+        const renderHistory = () => {
+          const selected = jobSelect.value;
+          const job = all('serviceJobs').find((r) => r.no === selected || E.serviceJobs.label(r) === selected);
+          const issues = job ? all('challans').filter((c) => c.materialType !== 'Return' && (c.jobNo === job.no || c.jobNo === E.serviceJobs.label(job) || String(c.jobNo || '').startsWith(job.no + ' '))) : [];
+          history.innerHTML = issues.length
+            ? `<h3>Previous Material Issues</h3><div class="material-history-list">${issues.map((c) => `<div class="material-history-row"><strong>${esc(c.no)}</strong><span>${esc(fmtDate(c.date))}</span><span>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join(', ') || esc(c.items || '—')}</span></div>`).join('')}</div>`
+            : '<h3>Previous Material Issues</h3><p class="hint">No material issues against this Job.</p>';
+        wrap.querySelector('#f_jobNo')?.closest('.fld')?.insertAdjacentElement('afterend', history);
+        renderHistory();
+        jobSelect.addEventListener('change', renderHistory);
+      }
+    }
     const first = wrap.querySelector('input,select,textarea'); if (first) first.focus();
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) return (onClose || closeDrawer)();
@@ -1836,8 +1853,8 @@
 
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
-    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch); const materialIssue = e.target.closest('[data-material-issue-job]'); if (materialIssue?.dataset.materialIssueJob) { const job = all('serviceJobs').find((r) => r.id === materialIssue.dataset.materialIssueJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service', materialType: 'Issue' }, '', false, null, 'New Material Issue'); }
-    const materialReturn = e.target.closest('[data-material-return-job]'); if (materialReturn?.dataset.materialReturnJob) { const job = all('serviceJobs').find((r) => r.id === materialReturn.dataset.materialReturnJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service', materialType: 'Return' }, '', false, null, 'New Material Return'); }
+    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch); const materialIssue = e.target.closest('[data-material-issue-job]'); if (materialIssue?.dataset.materialIssueJob) { const job = all('serviceJobs').find((r) => r.id === materialIssue.dataset.materialIssueJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service', materialType: 'Issue' }, '', false, null, 'Material Issue'); }
+    const materialReturn = e.target.closest('[data-material-return-job]'); if (materialReturn?.dataset.materialReturnJob) { const job = all('serviceJobs').find((r) => r.id === materialReturn.dataset.materialReturnJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service', materialType: 'Return' }, '', false, null, 'Material Return'); }
     const trade = e.target.closest('[data-trade-action]');
     if (trade) return tradingAction(trade.dataset.id, trade.dataset.tradeAction);
     const ra = e.target.closest('[data-rowact]');
