@@ -1676,7 +1676,7 @@
           }).join('');
           history.innerHTML = issues.length ? '<h3>Previous Material Issues</h3><div class="tbl-wrap material-history-table"><table class="cards"><thead><tr><th>Challan No.</th><th>Date</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<h3>Previous Material Issues</h3><p class="hint">No material issues against this Job.</p>';
         };
-        jobSelect.closest('.fld')?.insertAdjacentElement('afterend', history);
+        wrap.querySelector('#f_customer')?.closest('.fld')?.insertAdjacentElement('afterend', history);
         renderHistory();
         jobSelect.addEventListener('change', renderHistory);
       }
