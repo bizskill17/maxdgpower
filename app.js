@@ -1189,7 +1189,7 @@
     wrap.id = 'overlay'; wrap.className = 'overlay';
     cur = lead;
     wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>${esc(stage)} · ${esc(lead.no)}</h2><button class="x" type="button" aria-label="Close">×</button></div>
-      <form id="trade-form" class="drawer-b${follow ? ' follow-up-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${follow && f.req ? ' <span class="req">*</span>' : ''}</label>${input(f, lead[f.k])}</div>`).join('')}</form>
+      <form id="trade-form" class="drawer-b${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${follow && f.req ? ' <span class="req">*</span>' : ''}</label>${input(f, lead[f.k])}</div>`).join('')}</form>
       <div class="drawer-f">${['Check Quotation','Pending Approval'].includes(stage) ? '<button type="button" class="btn" data-revise>Revise</button>' : ''}<button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;

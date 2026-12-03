@@ -402,3 +402,7 @@ tbody tr{cursor:default}
 .drawer :is(input[readonly],textarea[readonly],input:disabled,select:disabled,textarea:disabled):not([type=radio]):not([type=checkbox]):not([type=hidden]){
   background-color:#e5e7eb;color:#334155;opacity:1;-webkit-text-fill-color:currentColor;
 }
+
+#overlay .drawer:has(> .quote-entry-form){width:min(700px,100%);height:auto;max-height:calc(100dvh - 32px)}
+#overlay .quote-entry-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:560px){#overlay .quote-entry-form{grid-template-columns:minmax(0,1fr)}}
