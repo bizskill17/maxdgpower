@@ -1449,7 +1449,8 @@
     if (!lead) return;
     const jobs = leadJobs(lead);
     const quotations = all('quotations').filter((rec) => matchesNo(rec.leadNo, lead.no));
-    const fields = E.leads.fields.filter((f) => !f.hidden && !['customer', 'date', 'type', 'requirement'].includes(f.k));
+    const fields = E.leads.fields.filter((f) => !f.hidden && !['customer', 'date', 'type', 'requirement'].includes(f.k)
+      && String(lead[f.k] ?? '').trim() !== '');
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.className = 'overlay';
@@ -1462,16 +1463,16 @@
         ${badge(lead.status === 'Won' && lead.jobNo ? 'Converted' : lead.status)}
       </div>
       <div class="lead-detail-body">
-        <section class="lead-panel"><h3>Lead Details</h3>
-          <div class="lead-description"><span>Lead Description</span><p>${esc(lead.requirement || '—')}</p></div>
-          <dl class="lead-field-grid">${fields.map((f) => `<div><dt>${esc(f.l)}</dt><dd>${esc(lead[f.k] || '—')}</dd></div>`).join('')}</dl>
-        </section>
-        <section class="lead-panel"><h3>Related Jobs</h3>
-          ${jobs.length ? jobs.map(({ ent, job }) => `<article class="detail-job">
+        ${fields.length || lead.requirement?.trim() ? `<section class="lead-panel"><h3>Lead Details</h3>
+          ${lead.requirement?.trim() ? `<div class="lead-description"><span>Lead Description</span><p>${esc(lead.requirement)}</p></div>` : ''}
+          <dl class="lead-field-grid">${fields.map((f) => `<div><dt>${esc(f.l)}</dt><dd>${esc(lead[f.k])}</dd></div>`).join('')}</dl>
+        </section>` : ''}
+        ${jobs.length ? `<section class="lead-panel"><h3>Related Jobs</h3>
+          ${jobs.map(({ ent, job }) => `<article class="detail-job">
             <h4>${esc(ent === 'serviceJobs' ? 'Service Job' : E[ent].one)} ${recordButton(ent, job)} ${badge(job.status)}</h4>
             ${jobDetailSections(ent, job, true)}
-          </article>`).join('') : '<p class="muted">No related jobs yet.</p>'}
-        </section>
+          </article>`).join('')}
+        </section>` : ''}
         ${quotations.length ? `<section class="lead-panel"><h3>Quotations</h3>
           ${detailTable(['Quotation No.', 'Date', 'Amount', 'Status'], quotations.map((rec) => [recordButton('quotations', rec), esc(fmtDate(rec.date)), inr(rec.amount), badge(rec.status)]), '')}
         </section>` : ''}
