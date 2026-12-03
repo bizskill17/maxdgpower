@@ -1177,14 +1177,44 @@
     edit: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
     del: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
   };
+  function openDispatchForm(id) {
+    const order = all('counterSales').find((r) => r.id === id);
+    if (!order) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'overlay'; wrap.className = 'overlay';
+    wrap.innerHTML = `<div class="drawer md"><div class="drawer-h"><h2>Dispatch Order · ${esc(order.no || '')}</h2><button class="x" type="button" aria-label="Close">×</button></div>
+      <form class="drawer-b" id="dispatch-form" novalidate>
+        <div class="fld"><label for="dispatch-qty">Dispatch Qty <span class="req" aria-hidden="true">*</span></label><input id="dispatch-qty" type="number" min="0" step="any" value="${esc(order.dispatchQty || '')}" required></div>
+        <div class="fld"><label for="dispatch-proof">Dispatch Proof</label><input id="dispatch-proof" type="file" accept="image/*,.pdf"></div>
+        <div class="fld"><label for="dispatch-by">Dispatch By <span class="req" aria-hidden="true">*</span></label><input id="dispatch-by" type="text" value="${esc(order.dispatchBy || ME?.name || ME?.username || '')}" required></div>
+      </form>
+      <div class="drawer-f"><button type="button" class="btn" data-dispatch-cancel>Cancel</button><button type="submit" form="dispatch-form" class="btn btn-primary">Mark as Dispatched</button></div></div>`;
+    document.body.appendChild(wrap);
+    wrap.querySelector('.x').onclick = closeDrawer;
+    wrap.querySelector('[data-dispatch-cancel]').onclick = closeDrawer;
+    wrap.querySelector('#dispatch-qty').focus();
+    wrap.querySelector('#dispatch-form').onsubmit = async (event) => {
+      event.preventDefault();
+      const qty = wrap.querySelector('#dispatch-qty').value.trim();
+      const dispatchBy = wrap.querySelector('#dispatch-by').value.trim();
+      if (!qty || Number(qty) <= 0) return toast('Enter a valid dispatch quantity');
+      if (!dispatchBy) return toast('Enter Dispatch By');
+      const file = wrap.querySelector('#dispatch-proof').files[0];
+      const patch = { dispatchQty: qty, dispatchBy, status: 'Dispatched', dispatchDate: today() };
+      if (file) patch.dispatchProof = await readFile(file);
+      update('counterSales', id, patch);
+      closeDrawer(); route(); toast(`Order ${order.no || ''} marked as dispatched`);
+    };
+  }
+
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
     const tradeLabel = opts.tradeAction === 'Follow Up' ? 'Follow Up' : opts.tradeAction === 'Create Order' ? 'Create Order' : 'Update';
-    const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : '';
-    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
+    const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : ''; const dispatch = opts.dispatchAction && all('counterSales').find((r) => r.id === id)?.status === 'Open' ? `<button class="ib" type="button" data-dispatch="${esc(id)}" title="Update dispatch" aria-label="Update dispatch">✓</button>` : '';
+    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatch}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
   }
   function table(ent, cols, rows, item = {}) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, assignVisit: item.id === 'pending-visit' })}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'dispatch', assignVisit: item.id === 'pending-visit' })}</tr>`).join('')}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
@@ -1787,6 +1817,7 @@
 
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
+    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch);
     const trade = e.target.closest('[data-trade-action]');
     if (trade) return tradingAction(trade.dataset.id, trade.dataset.tradeAction);
     const ra = e.target.closest('[data-rowact]');
