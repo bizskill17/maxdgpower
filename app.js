@@ -81,7 +81,7 @@
     invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, { ...F.branch, lockBy: 'jobNo', lockAlways: true },
         { k: 'billNo', l: 'Bill No.', t: 'text', req: true }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB', req: true }, { k: 'billDate', l: 'Bill Date', t: 'date', req: true }, { k: 'billAmount', l: 'Bill Amount (₹)', t: 'money', req: true }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
-        { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } },
+        { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
         { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billNo', 'billDate', 'billAmount', 'pdf'], noChips: true },
 
@@ -1875,7 +1875,7 @@
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
-      if (data.pendingMaterialInvoice || data.pendingTaskInvoice) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: wrap.querySelector('.material-invoice-rate[data-item="' + el.dataset.item + '"][data-unit="' + (el.dataset.unit || '') + '"]')?.value || '', amount: wrap.querySelector('.material-invoice-amount[data-item="' + el.dataset.item + '"][data-unit="' + (el.dataset.unit || '') + '"]')?.textContent || '0' })).filter((x) => x.qty !== ''));
+      if (ent === 'invoices' && wrap.querySelector('.material-invoice-qty')) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: wrap.querySelector('.material-invoice-rate[data-item="' + el.dataset.item + '"][data-unit="' + (el.dataset.unit || '') + '"]')?.value || '', amount: wrap.querySelector('.material-invoice-amount[data-item="' + el.dataset.item + '"][data-unit="' + (el.dataset.unit || '') + '"]')?.textContent || '0' })).filter((x) => x.qty !== ''));
       if (ent === 'counterSales') {
         const lines = parseLines(vals.items);
         const calculated = lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.rate) || 0), 0);
