@@ -159,7 +159,7 @@ td{overflow-wrap:break-word}
 .subs .subrow input,.subs .subrow select,.subs .subrow textarea{min-height:42px;padding:10px;background:#fff;width:100%;font-size:13px;min-width:0;outline:none}
 .subs .subrow textarea{height:auto;align-self:stretch;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
 .subs input:focus,.subs select:focus,.subs textarea:focus{outline:none;box-shadow:none}
-.subrow .x{width:auto;height:auto;min-height:42px;border-radius:0;background:#fff}
+.subrow .x{width:auto;height:auto;min-height:42px;border-radius:0;background:#FEF2F2;border-left:1px solid #FECACA}
 .subrow .x:hover{background:#FEF2F2}
 .subs .btn{align-self:flex-start}
 @media (max-width:860px){.subhead{display:none}.subrow{grid-template-columns:1fr 1fr;border-bottom:2px solid #94A3B8}.subrow .s-task,.subrow .s-rem,.subrow .s-photo-cell,.subrow .l-itemcell,.subrow .l-remarks{grid-column:1/-1}.subrow[style]{grid-template-columns:1fr 1fr 46px !important}.subs .subrow>*{border-right:0}}
@@ -180,7 +180,7 @@ th.acts,td.acts{width:1%;white-space:nowrap;text-align:center;position:sticky;ri
 th.acts{background:#F8FAFC}
 tbody tr:hover td.acts{background:#F8FAFC}
 .actbtns{display:inline-flex;gap:6px}
-.ib{width:34px;height:34px;border-radius:8px;border:1px solid #E2E8F0;background:#fff;color:#334155;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ib{width:34px;height:34px;border-radius:8px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .ib:hover{background:#F1F5F9;color:#1D4ED8;border-color:#CBD5E1}
 .ib-del{color:#B91C1C}.ib-del:hover{background:#FEF2F2;color:#991B1B;border-color:#FCA5A5}
 tbody tr{cursor:default}
@@ -416,4 +416,4 @@ tbody tr{cursor:default}
 
 
 
-.order-line-actions{display:flex;align-items:center;justify-content:center;gap:4px}.order-line-actions .order-add-item{width:30px;height:30px;border-radius:7px}
+.order-line-actions{display:flex;align-items:center;justify-content:center;gap:4px}.order-line-actions .order-add-item{width:30px;height:30px;border-radius:7px;border:1px solid #93C5FD;background:#DBEAFE;color:#1D4ED8}
