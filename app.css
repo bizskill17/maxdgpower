@@ -394,3 +394,6 @@ tbody tr{cursor:default}
 
 #overlay .drawer:has(> #assign-visit, > .follow-up-form){width:min(420px,100%);height:auto;max-height:calc(100dvh - 32px)}
 #overlay #assign-visit,#overlay .follow-up-form{grid-template-columns:minmax(0,1fr)}
+
+.nav-count{margin-left:auto;padding:2px 7px;border-radius:10px;background:#f1f5f9;font-size:12px;font-variant-numeric:tabular-nums}
+.nav a.on .nav-count{background:white;color:var(--ink)}

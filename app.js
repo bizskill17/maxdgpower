@@ -505,6 +505,19 @@
     syncSidebarButton();
   });
 
+  function listRecords(item) {
+    return all(item.entity).filter(record => matches(record, item.filter) && (!item.include || item.include(record)));
+  }
+
+  function menuCount(item) {
+    let count;
+    if (item.entity && !item.view && !item.autoNew) count = listRecords(item).length;
+    else if (item.view === 'commonJobs' && item.id !== 'dashboard') count = commonJobRows(item.id).length;
+    else if (item.view === 'subtasks') count = all('serviceJobs').reduce((n, job) => n + parseSubs(job.subtasks).length, 0);
+    else if (item.view === 'rentalItems') count = all('rentalJobs').reduce((n, job) => n + listedJobItems('rentalJobs', job).length, 0);
+    return count == null ? '' : `<span class="nav-count">${count}</span>`;
+  }
+
   function renderModule(mod, viewId, q) {
     if (mod === 'amc' && viewId === 'inactive') {
       viewId = 'contracts';
@@ -516,7 +529,7 @@
     app().innerHTML = `<div class="shell${sidebarHidden ? ' sidebar-hidden' : ''}" style="--ink:${m.ink};--tint:${m.tint}"><button id="module-menu-toggle" class="menu-btn float" type="button" aria-label="Show left menu" aria-controls="side" data-act="menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
       <aside class="side" id="side">
         <div class="side-head"><span class="side-ic" style="background:${m.color}">${svg(mod, 20)}</span><span class="side-title">${m.name}</span><button type="button" class="btn btn-sm sidebar-close" aria-label="Hide left menu" data-act="menu">×</button></div>
-        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}</a>`).join('')}</nav>
+        <nav class="nav" aria-label="${m.name} menu">${m.menu.map((x) => `<a href="#/${mod}/${x.id}" class="${x.id === item.id ? 'on' : ''}"${x.id === item.id ? ' aria-current="page"' : ''}><span class="dot"></span>${esc(x.label)}${menuCount(x)}</a>`).join('')}</nav>
         <div class="side-foot"><a href="#/">← Home</a><a href="#/masters">Settings & Masters</a><button type="button" data-act="logout">Log out${ME ? ` (${esc(ME.name || ME.username)})` : ''}</button></div>
       </aside><div class="scrim" id="scrim" data-act="menu"></div>
       <main class="main" id="main"></main></div>`;
@@ -1072,8 +1085,7 @@
   function viewList(main, mod, item, q) {
     const ent = item.entity; const cfg = E[ent];
     const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
-    let base = all(ent).filter((r) => matches(r, item.filter));
-    if (item.include) base = base.filter(item.include);
+    let base = listRecords(item);
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = '';
