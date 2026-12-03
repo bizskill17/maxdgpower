@@ -90,7 +90,7 @@
       cols: ['no', 'customer', 'make', 'kva', 'engineSerial', 'warranty'] },
 
     counterSales: { one: 'Order', prefix: 'CS', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, jobLeadField, { ...F.branch, lockBy: 'leadNo' }, { ...F.customer, lockBy: 'leadNo' }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, st(['Open', 'Items Added', 'Dispatched', 'Closed'])],
+      fields: [F.date, jobLeadField, { ...F.branch, lockBy: 'leadNo' }, { ...F.customer, lockBy: 'leadNo' }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, { ...st(['Open', 'Items Added', 'Dispatched', 'Closed']), hidden: true }],
       cols: ['no', 'date', 'customer', 'amount', 'status'],
       invoiceOn: { status: 'Closed', source: 'Trading', amount: (r) => +r.amount || 0 },
       challanOn: { status: 'Dispatched', type: 'Trading' } },
@@ -586,7 +586,7 @@
   const subStatus = (t) => (t.completed || t.status === 'Done') ? 'Completed' : 'Pending';
   // generic item table (used by Delivery Challan)
   const parseLines = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-  const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + ' 46px';
+  const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + (f.orderItems ? ' 72px' : ' 46px');
   function challansFor(jobNo) { return all('challans').filter((c) => c.jobNo && (c.jobNo === jobNo || c.jobNo.startsWith(jobNo + ' '))); }
   function challanTable(dcs) {
     return dcs.length ? `<table class="infotbl"><thead><tr><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job yet.</p>';
