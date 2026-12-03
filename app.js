@@ -609,7 +609,7 @@
     const opts = all('items').map((r) => E.items.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
     return `<option value="">${opts.length ? 'Select item' : 'No items yet — tap + to add'}</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
   }
-  function lineRow(f, r) {
+  function lineRow(f, r, showAdd = false) {
     return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
       const v = r[c.k] ?? ''; const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
       if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
@@ -617,7 +617,7 @@
       if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;
       if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v)}</select><button type="button" class="plus" data-itemadd="1" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
       return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
-    }).join('')}<button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
+    }).join('')}<div class="order-line-actions"><button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>${showAdd ? '<button type="button" class="order-add-item" data-line="add" data-field="items" aria-label="Add item" title="Add item"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : ''}</div></div>`;`;
   }
   function refreshOrderTotals(root) {
     const box = root.querySelector('#f_items'); if (!box) return;
@@ -1424,7 +1424,7 @@
       let list = parseLines(v);
       if (!list.length && f.orderItems && typeof v === 'string' && v.trim()) list = v.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).map((item) => ({ item }));
       if (!list.length) list = [{}];
-      return `<div class="subs${f.orderItems ? ' order-lines' : ''}" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r) => lineRow(f, r)).join('')}</div></div>${f.orderItems ? `<div class="order-add-row"><button type="button" class="order-add-item" data-line="add" data-field="${f.k}" aria-label="Add item" title="Add item"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="order-total"><span>Order Total</span><strong id="${id}_total">₹ 0.00</strong></div>` : `<button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button>`}</div>`;
+      return `<div class="subs${f.orderItems ? ' order-lines' : ''}" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r, i) => lineRow(f, r, f.orderItems && i === list.length - 1)).join('')}</div></div>${f.orderItems ? `<div class="order-total"><span>Order Total</span><strong id="${id}_total">₹ 0.00</strong></div>` : `<button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button>`}</div>`;
     }
     if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
