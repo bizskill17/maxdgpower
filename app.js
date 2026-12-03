@@ -69,7 +69,7 @@
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text' }, { k: 'cnNo', l: 'CN No.', t: 'text' },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text', hidden: true }, { k: 'cnNo', l: 'CN No.', t: 'text', hidden: true },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
         { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { k: 'materialType', l: 'Material Type', t: 'select', o: ['Issue', 'Return'], def: 'Issue', hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'], noChips: true },
@@ -1478,7 +1478,7 @@
       if (!list.length) list = [{}];
       return `<div class="subs${f.orderItems ? ' order-lines' : ''}" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r, i) => lineRow(f, r, f.orderItems && i === list.length - 1)).join('')}</div></div>${f.orderItems ? `<div class="order-total"><span>Order Total</span><strong id="${id}_total">₹ 0.00</strong></div>` : `<button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button>`}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span class="col-complete">Complete Date</span><span class="col-rate">Rate</span><span class="col-remarks">Remarks</span><span class="col-photos">Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add Task</button><button type="button" class="btn btn-sm btn-dark" data-material-issue-job="${esc(cur?.id || '')}">+ Material Issue</button><button type="button" class="btn btn-sm" data-material-return-job="${esc(cur?.id || '')}">+ Material Return</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span class="col-complete">Complete Date</span><span class="col-rate">Rate</span><span class="col-remarks">Remarks</span><span class="col-photos">Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add Task</button><span class="material-actions"><button type="button" class="btn btn-sm btn-dark" data-material-issue-job="${esc(cur?.id || '')}">+ Material Issue</button><button type="button" class="btn btn-sm" data-material-return-job="${esc(cur?.id || '')}">+ Material Return</button></span></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept="${f.accept || '.pdf,image/*'}">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
@@ -1532,13 +1532,14 @@
       esc(item.task), esc(fmtDate(item.assigned)), esc(item.assignee),
       esc(fmtDate(item.completed)), esc(item.remarks), badge(subStatus(item)),
     ]);
-    const deliveryRows = (related.challans || []).flatMap((challan) => {
+    const deliveryRows = (related.challans || []).filter((challan) => challan.materialType !== 'Return').flatMap((challan) => {
       const lines = parseLines(challan.lines);
       return (lines.length ? lines : [{ item: challan.items }]).map((line) => [
         recordButton('challans', challan), esc(fmtDate(challan.date)), esc(line.item),
-        esc(line.qty), esc(line.unit), esc(line.remarks), esc(challan.dispatch), esc(challan.cnNo),
+        esc(line.qty), esc(line.unit), esc(line.remarks),
       ]);
     });
+    const returnRows = (related.challans || []).filter((challan) => challan.materialType === 'Return').flatMap((challan) => { const lines = parseLines(challan.lines); return (lines.length ? lines : [{ item: challan.items }]).map((line) => [recordButton('challans', challan), esc(fmtDate(challan.date)), esc(line.item), esc(line.qty), esc(line.unit), esc(line.remarks)]); });
     const invoiceRows = (related.invoices || []).map((invoice) => [
       recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
       inr(invoice.billAmount !== '' && invoice.billAmount != null ? invoice.billAmount
@@ -1549,7 +1550,8 @@
       .flatMap(([type, records]) => records.map((rec) => [esc(E[type].one), recordButton(type, rec), badge(rec.status)]));
     return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
       : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
-      <h4>Delivery Items</h4>${detailTable(['Challan No.', 'Date', 'Item', 'Qty', 'Unit', 'Remarks', 'Dispatch Through', 'CN No.'], deliveryRows, 'No delivery challans yet.')}
+      <h4>Material Issue</h4>${detailTable(['Challan No.', 'Date', 'Item', 'Qty', 'Unit', 'Remarks'], deliveryRows, 'No material issues yet.')}
+      <h4>Material Return</h4>${detailTable(['Challan No.', 'Date', 'Item', 'Qty', 'Unit', 'Remarks'], returnRows, 'No material returns yet.')}
       <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount', 'Status'], invoiceRows, 'No invoices yet.')}
       ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
   }
@@ -1653,7 +1655,7 @@
           ${amcCompletion && readOnly ? '<button type="button" class="btn btn-sm" data-act="undo-amc">Undo Completion</button>' : ''}
         </section>` : ''}
         ${showJobDetails ? `<section class="fld wide lead-panel">
-          ${linkedLead ? `<h4>Linked Lead ${recordButton('leads', linkedLead)}</h4><p class="detail-text">${esc(linkedLead.requirement || '—')}</p>` : ''}
+          
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
