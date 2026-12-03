@@ -1589,14 +1589,13 @@
       esc(item.task), esc(fmtDate(item.assigned)), esc(item.assignee),
       esc(fmtDate(item.completed)), esc(item.remarks), badge(subStatus(item)),
     ]);
-    const deliveryRows = (related.challans || []).filter((challan) => challan.materialType !== 'Return').flatMap((challan) => {
+    const materialRows = (related.challans || []).flatMap((challan) => {
       const lines = parseLines(challan.lines);
+      const type = challan.materialType === 'Return' ? 'Return' : 'Issue';
       return (lines.length ? lines : [{ item: challan.items }]).map((line) => [
-        recordButton('challans', challan), esc(fmtDate(challan.date)), esc(line.item),
-        esc(line.qty), esc(line.unit), esc(line.remarks),
+        esc(fmtDate(challan.date)), esc(line.item), esc(line.qty), esc(line.unit), esc(type), esc(line.remarks),
       ]);
     });
-    const returnRows = (related.challans || []).filter((challan) => challan.materialType === 'Return').flatMap((challan) => { const lines = parseLines(challan.lines); return (lines.length ? lines : [{ item: challan.items }]).map((line) => [recordButton('challans', challan), esc(fmtDate(challan.date)), esc(line.item), esc(line.qty), esc(line.unit), esc(line.remarks)]); });
     const invoiceRows = (related.invoices || []).map((invoice) => [
       recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
       inr(invoice.billAmount !== '' && invoice.billAmount != null ? invoice.billAmount
@@ -1607,8 +1606,7 @@
       .flatMap(([type, records]) => records.map((rec) => [esc(E[type].one), recordButton(type, rec), badge(rec.status)]));
     return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
       : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
-      <h4>Material Issue</h4>${detailTable(['Challan No.', 'Date', 'Item', 'Qty', 'Unit', 'Remarks'], deliveryRows, 'No material issues yet.')}
-      <h4>Material Return</h4>${detailTable(['Challan No.', 'Date', 'Item', 'Qty', 'Unit', 'Remarks'], returnRows, 'No material returns yet.')}
+      <h4>Material</h4>${detailTable(['Date', 'Item', 'Qty', 'Unit', 'Type', 'Remarks'], materialRows, 'No material records yet.')}
       <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount', 'Status'], invoiceRows, 'No invoices yet.')}
       ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
   }
