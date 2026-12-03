@@ -1180,30 +1180,43 @@
   function openDispatchForm(id) {
     const order = all('counterSales').find((r) => r.id === id);
     if (!order) return;
+    const lines = parseLines(order.items);
+    const saved = Array.isArray(order.dispatchItems) ? order.dispatchItems : [];
+    const lineRows = lines.length ? lines.map((line, i) => {
+      const old = saved[i] || {};
+      const item = line.item || '';
+      const orderedQty = line.qty || '';
+      const dispatchedQty = old.dispatchQty || '';
+      return \`<tr><td>\${esc(item)}</td><td>\${esc(orderedQty || '—')}</td><td><input class="dispatch-line-qty" data-index="\${i}" type="number" min="0" step="any" max="\${esc(orderedQty || '')}" value="\${esc(dispatchedQty)}" aria-label="Dispatch quantity for \${esc(item)}"></td></tr>\`;
+    }).join('') : '<tr><td colspan="3">No order items found.</td></tr>';
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
-    wrap.innerHTML = `<div class="drawer md"><div class="drawer-h"><h2>Dispatch Order · ${esc(order.no || '')}</h2><button class="x" type="button" aria-label="Close">×</button></div>
-      <form class="drawer-b" id="dispatch-form" novalidate>
-        <div class="fld"><label for="dispatch-qty">Dispatch Qty <span class="req" aria-hidden="true">*</span></label><input id="dispatch-qty" type="number" min="0" step="any" value="${esc(order.dispatchQty || '')}" required></div>
+    wrap.innerHTML = \`<div class="drawer lg"><div class="drawer-h"><h2>Dispatch Order · \${esc(order.no || '')}</h2><button class="x" type="button" aria-label="Close">×</button></div>
+      <form class="drawer-b dispatch-form" id="dispatch-form" novalidate>
+        <div class="fld wide"><label>Dispatch Items</label><div class="dispatch-table-wrap"><table class="dispatch-items"><thead><tr><th>Item</th><th>Ordered Qty</th><th>Dispatch Qty</th></tr></thead><tbody>\${lineRows}</tbody></table></div></div>
         <div class="fld"><label for="dispatch-proof">Dispatch Proof</label><input id="dispatch-proof" type="file" accept="image/*,.pdf"></div>
-        <div class="fld"><label for="dispatch-by">Dispatch By <span class="req" aria-hidden="true">*</span></label><input id="dispatch-by" type="text" value="${esc(order.dispatchBy || ME?.name || ME?.username || '')}" required></div>
+        <div class="fld"><label for="dispatch-by">Dispatch By <span class="req" aria-hidden="true">*</span></label><input id="dispatch-by" type="text" value="\${esc(order.dispatchBy || ME?.name || ME?.username || '')}" required></div>
       </form>
-      <div class="drawer-f"><button type="button" class="btn" data-dispatch-cancel>Cancel</button><button type="submit" form="dispatch-form" class="btn btn-primary">Mark as Dispatched</button></div></div>`;
+      <div class="drawer-f"><button type="button" class="btn" data-dispatch-cancel>Cancel</button><button type="submit" form="dispatch-form" class="btn btn-primary">Mark as Dispatched</button></div></div>\`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;
     wrap.querySelector('[data-dispatch-cancel]').onclick = closeDrawer;
-    wrap.querySelector('#dispatch-qty').focus();
+    wrap.querySelector('#dispatch-by').focus();
     wrap.querySelector('#dispatch-form').onsubmit = async (event) => {
       event.preventDefault();
-      const qty = wrap.querySelector('#dispatch-qty').value.trim();
       const dispatchBy = wrap.querySelector('#dispatch-by').value.trim();
-      if (!qty || Number(qty) <= 0) return toast('Enter a valid dispatch quantity');
       if (!dispatchBy) return toast('Enter Dispatch By');
+      const dispatchItems = [...wrap.querySelectorAll('.dispatch-line-qty')].map((input) => {
+        const i = Number(input.dataset.index);
+        return { ...(lines[i] || {}), dispatchQty: input.value.trim() };
+      }).filter((line) => Number(line.dispatchQty) > 0);
+      if (!dispatchItems.length) return toast('Enter at least one dispatch quantity');
+      const totalQty = dispatchItems.reduce((sum, line) => sum + (Number(line.dispatchQty) || 0), 0);
       const file = wrap.querySelector('#dispatch-proof').files[0];
-      const patch = { dispatchQty: qty, dispatchBy, status: 'Dispatched', dispatchDate: today() };
+      const patch = { dispatchQty: String(totalQty), dispatchItems, dispatchBy, status: 'Dispatched', dispatchDate: today() };
       if (file) patch.dispatchProof = await readFile(file);
       update('counterSales', id, patch);
-      closeDrawer(); route(); toast(`Order ${order.no || ''} marked as dispatched`);
+      closeDrawer(); route(); toast(\`Order \${order.no || ''} marked as dispatched\`);
     };
   }
 
