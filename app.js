@@ -731,7 +731,7 @@
     $('#create-material-invoice').onclick = () => {
       const chosen = rows.filter((r) => selected.has(r.jobNo + '|' + r.item + '|' + r.unit)); if (!chosen.length) return;
       const amount = chosen.reduce((sum, r) => sum + (r.issue - r.returned) * (Number(r.rate) || 0), 0);
-      openForm('invoices', null, { date: today(), jobNo: chosen[0].jobNo, customer: chosen[0].customer, source: 'Material', billAmount: String(amount || ''), selectedMaterials: JSON.stringify(chosen), materialQtyInvoice: String(chosen.reduce((sum, r) => sum + (r.issue - r.returned), 0)), pendingMaterialInvoice: true });
+      openForm('invoices', null, { date: today(), jobNo: chosen[0].jobNo, customer: chosen[0].customer, source: 'Material', billAmount: String(amount || ''), selectedMaterials: JSON.stringify(chosen), pendingMaterialInvoice: true });
     };
     draw();
   }
