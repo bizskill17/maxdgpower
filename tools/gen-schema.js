@@ -23,7 +23,7 @@ const TABLE = {
 };
 // values kept on records that are not form fields
 const EXTRA = {
-  leads: { jobNo: 'text' }, serviceJobs: { invoiceNo: 'text' }, counterSales: { invoiceNo: 'text', challanNo: 'text' },
+  leads: { jobNo: 'text', assignedTimestamp: 'datetime' }, serviceJobs: { invoiceNo: 'text' }, counterSales: { invoiceNo: 'text', challanNo: 'text' },
   rentalJobs: { challanNo: 'text' }, rentalBilling: { invoiceNo: 'text' },
 };
 // column names that follow the form labels (easier to read in phpMyAdmin)
@@ -38,7 +38,7 @@ const NAME = {
 };
 const snake = (k) => k.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 const SQL = {
-  text: 'VARCHAR(255)', ref: 'VARCHAR(255)', select: 'VARCHAR(255)', tel: 'VARCHAR(40)', email: 'VARCHAR(255)', yesno: 'VARCHAR(3)',
+  datetime: 'DATETIME', text: 'VARCHAR(255)', ref: 'VARCHAR(255)', select: 'VARCHAR(255)', tel: 'VARCHAR(40)', email: 'VARCHAR(255)', yesno: 'VARCHAR(3)',
   textarea: 'TEXT', multiref: 'VARCHAR(1000)', money: 'DECIMAL(15,2)', number: 'DECIMAL(15,3)', date: 'DATE', file: 'VARCHAR(255)',
 };
 

@@ -1088,7 +1088,7 @@
     const draw = () => {
       const t = term.toLowerCase();
       const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
-      $('#rows').innerHTML = rows.length ? table(ent, cols, rows, item.tradeAction) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      $('#rows').innerHTML = rows.length ? table(ent, cols, rows, item) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
@@ -1123,11 +1123,35 @@
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
     const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${opts.tradeAction === 'Follow Up' ? 'Follow Up' : 'Update'}" aria-label="${opts.tradeAction === 'Follow Up' ? 'Follow Up' : 'Update'}">${opts.tradeAction === 'Follow Up' ? '☎' : '✓'}</button>` : '';
-    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="${ent}" data-id="${id}" aria-label="Edit ${n}" title="Edit">${IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
+    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
   }
-  function table(ent, cols, rows, tradeAction) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction })}</tr>`).join('')}</tbody></table></div>`;
+  function table(ent, cols, rows, item = {}) {
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, assignVisit: item.id === 'pending-visit' })}</tr>`).join('')}</tbody></table></div>`;
   }
+  function assignVisit(id) {
+    const lead = all('leads').find(r => r.id === id);
+    if (lead?.type !== 'Service' || !canCancelLead(lead)) return;
+    closeDrawer();
+    const wrap = document.createElement('div');
+    wrap.id = 'overlay';
+    wrap.className = 'overlay';
+    wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>Update Assignee</h2><button class="x" type="button" aria-label="Close">×</button></div>
+      <form class="drawer-b" id="assign-visit"><div class="fld wide"><label for="visit-person">Assignee Person Name *</label>
+      <select id="visit-person" required><option value="">Select person</option>${refOptions({ref:'users'}).map(name => `<option>${esc(name)}</option>`).join('')}</select></div></form>
+      <div class="drawer-f"><button type="submit" form="assign-visit" class="btn btn-primary">Save</button></div></div>`;
+    document.body.appendChild(wrap);
+    wrap.querySelector('.x').onclick = closeDrawer;
+    const person = wrap.querySelector('select');
+    person.focus();
+    wrap.querySelector('form').onsubmit = event => {
+      event.preventDefault();
+      if (!person.value || !canCancelLead(lead)) return;
+      update('leads', id, { visitTo: person.value, assignedTimestamp: new Date().toISOString() });
+      closeDrawer();
+      route();
+    };
+  }
+
   function tradingAction(id, stage) {
     const lead = all('leads').find(r => r.id === id);
     if (!lead || lead.type !== 'Trading' || !canCancelLead(lead)) return;
@@ -1686,6 +1710,7 @@
     const ra = e.target.closest('[data-rowact]');
     if (ra) {
       const { ent, id } = ra.dataset;
+      if (ra.dataset.rowact === 'assign-visit') return assignVisit(id);
       if (ra.dataset.rowact === 'view') return openDetailRecord(ent, id);
       if (ra.dataset.rowact === 'edit') return openForm(ent, id);
       if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && !E[ent].noDelete && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
