@@ -51,9 +51,16 @@
 
   const jobLeadField = { ...F.leadNo, filterRef: (lead) => canCancelLead(lead) };
 
+  const quoteFields = [
+    { k: 'quoteNo', l: 'Quotation No', t: 'text', req: true },
+    { k: 'quoteDate', l: 'Quotation Date', t: 'date', req: true },
+    { k: 'quoteAmount', l: 'Quotation Amount', t: 'money', req: true },
+    { k: 'quotePdf', l: 'Quotation PDF', t: 'file', accept: '.pdf,application/pdf', req: true },
+  ];
+  const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -212,7 +219,8 @@
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
       menu: [
         { id: 'leads', label: 'Create Lead', entity: 'leads', filter: { type: 'Trading' } },
-        { id: 'followups', label: 'Follow Up Leads', entity: 'leads', filter: { type: 'Trading' }, include: (lead) => canCancelLead(lead) && !['Lost', 'Won'].includes(lead.status), noAdd: true, empty: 'No leads awaiting follow-up' },
+        { id: 'followups', label: 'Follow Up Leads', entity: 'leads', filter: { type: 'Trading' }, include: (lead) => canCancelLead(lead) && !['Lost', 'Won', 'Order Received', ...quoteStages].includes(lead.status), tradeAction: 'Follow Up', noAdd: true, empty: 'No leads awaiting follow-up' },
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Trading', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] })),
         { id: 'jobs', label: 'Create Order', entity: 'counterSales' },
         { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Open', 'Items Added'] }, noAdd: true, empty: 'No orders awaiting dispatch' },
       ] },
@@ -367,6 +375,9 @@
     if (cfg.challanOn && rec.status === cfg.challanOn.status && changed('status') && !rec.challanNo) {
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
+    }
+    if (ent === 'leads' && rec.type === 'Trading' && canCancelLead(rec) && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
+      setField(ent, rec.id, 'status', 'Quotation Required');
     }
     if (ent === 'leads' && rec.type === 'Service' && (rec.visitTo || rec.chargeable === 'Yes') && canCancelLead(rec)) {
       const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
@@ -1077,7 +1088,7 @@
     const draw = () => {
       const t = term.toLowerCase();
       const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
-      $('#rows').innerHTML = rows.length ? table(ent, cols, rows) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      $('#rows').innerHTML = rows.length ? table(ent, cols, rows, item.tradeAction) : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     $('#q').addEventListener('input', (e) => { term = e.target.value; draw(); });
@@ -1111,11 +1122,52 @@
   };
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
-    return `<td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="${ent}" data-id="${id}" aria-label="Edit ${n}" title="Edit">${IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
+    const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${opts.tradeAction === 'Follow Up' ? 'Follow Up' : 'Update'}" aria-label="${opts.tradeAction === 'Follow Up' ? 'Follow Up' : 'Update'}">${opts.tradeAction === 'Follow Up' ? '☎' : '✓'}</button>` : '';
+    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="${ent}" data-id="${id}" aria-label="Edit ${n}" title="Edit">${IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
   }
-  function table(ent, cols, rows) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r))}</tr>`).join('')}</tbody></table></div>`;
+  function table(ent, cols, rows, tradeAction) {
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction })}</tr>`).join('')}</tbody></table></div>`;
   }
+  function tradingAction(id, stage) {
+    const lead = all('leads').find(r => r.id === id);
+    if (!lead || lead.type !== 'Trading' || !canCancelLead(lead)) return;
+    const follow = stage === 'Follow Up';
+    const entry = stage === 'Quotation Required';
+    if (!follow && stage !== lead.status) return;
+    const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
+    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea' }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : quoteFields;
+    closeDrawer();
+    const wrap = document.createElement('div');
+    wrap.id = 'overlay'; wrap.className = 'overlay';
+    cur = lead;
+    wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>${esc(stage)} · ${esc(lead.no)}</h2><button class="x" type="button" aria-label="Close">×</button></div>
+      <form id="trade-form" class="drawer-b" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}</label>${input(f, lead[f.k])}</div>`).join('')}</form>
+      <div class="drawer-f">${['Check Quotation','Pending Approval'].includes(stage) ? '<button type="button" class="btn" data-revise>Revise</button>' : ''}<button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
+    document.body.appendChild(wrap);
+    wrap.querySelector('.x').onclick = closeDrawer;
+    const form = wrap.querySelector('form');
+    if (follow) form.elements.outcome.onchange = () => { form.elements.followUpDate.closest('.fld').hidden = form.elements.outcome.value !== 'Follow Up Again'; };
+    if (!follow && !entry) form.querySelectorAll('input').forEach(el => { el.disabled = true; });
+    const finish = (patch) => { update('leads', id, patch); closeDrawer(); route(); };
+    const revise = wrap.querySelector('[data-revise]');
+    if (revise) revise.onclick = () => finish({ status: 'Quotation Required' });
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (entry && form.elements.quotePdf.files[0] && !/\.pdf$/i.test(form.elements.quotePdf.files[0].name)) return toast('Select a PDF file');
+      const patch = follow || entry ? await collect(fields, 'f_', lead) : {};
+      if (!patch) return;
+      if (follow) {
+        patch.status = patch.outcome === 'Cancel Lead' ? 'Cancelled' : patch.outcome;
+        delete patch.outcome;
+        if (patch.status !== 'Follow Up Again') patch.followUpDate = '';
+        if (patch.status === 'Quotation Required') patch.quoteRequired = 'Yes';
+      } else {
+        patch.status = quoteStages[quoteStages.indexOf(stage) + 1] || 'Quotation Approved';
+      }
+      finish(patch);
+    };
+  }
+
   function emptyState(ent, item) {
     if (item.empty) return `<div class="empty"><h3>${esc(item.empty)}</h3></div>`;
     if (item.noAdd) return '<div class="empty"><h3>No inactive AMCs</h3></div>';
@@ -1629,6 +1681,8 @@
 
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
+    const trade = e.target.closest('[data-trade-action]');
+    if (trade) return tradingAction(trade.dataset.id, trade.dataset.tradeAction);
     const ra = e.target.closest('[data-rowact]');
     if (ra) {
       const { ent, id } = ra.dataset;
