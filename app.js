@@ -816,11 +816,59 @@
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
       <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div></div>${invoiceMode ? '<div class="invoice-actions" id="invoice-actions"><button type="button" class="btn btn-primary" data-create-invoice disabled>Create Invoice</button></div>' : ''}<div id="rows"></div></div>`;
     const table = $('#rows');
+    const openPendingDetails = (jobNo) => {
+      const job = all('serviceJobs').find((entry) => entry.no === jobNo);
+      if (!job) return;
+      const tasks = rows.filter((row) => row.job.no === jobNo);
+      const materials = [...(materialByJob.get(jobNo)?.values() || [])].filter((row) => row.issue > 0);
+      closeDrawer();
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay'; overlay.id = 'overlay';
+      overlay.innerHTML = `<div class="drawer lg" role="dialog" aria-modal="true" aria-labelledby="pending-job-title">
+        <div class="drawer-h"><div><h2 id="pending-job-title">Job No: ${esc(job.no)}</h2><span class="docno">Dt. ${esc(fmtDate(job.date).replaceAll('-', '/'))} | Lead No: ${esc(job.leadNo || '—')}</span></div><button class="x" type="button" data-close-pending aria-label="Close">×</button></div>
+        <div class="drawer-b" style="display:block">
+          <h3 class="infoh">Completed Tasks Without Invoice</h3>
+          <div class="tbl-wrap"><table class="infotbl"><thead><tr><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Rate</th><th>Actions</th></tr></thead><tbody>${tasks.map((row) => `<tr><td>${esc(row.task)}</td><td>${esc(fmtDate(row.assigned))}</td><td>${esc(row.assignee || '—')}</td><td>${esc(row.rate || '—')}</td><td><input type="checkbox" class="invoice-select" data-invoice-key="${esc(row.job.id + ':' + row.itemIndex)}" aria-label="Select task ${esc(row.task)}"${selectedInvoiceItems.has(row.job.id + ':' + row.itemIndex) ? ' checked' : ''}></td></tr>`).join('') || '<tr><td colspan="5">No pending tasks.</td></tr>'}</tbody></table></div>
+          <h3 class="infoh">Material</h3>
+          <div class="tbl-wrap"><table class="infotbl"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th><th>Invoice Qty</th><th>Actions</th></tr></thead><tbody>${materials.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${row.issue}</td><td>${row.issue}</td><td>${row.returned}</td><td>${row.issue - row.returned}</td><td>${row.invoiced}</td><td><input type="checkbox" class="material-pending-select" data-key="${esc(materialKey(jobNo, row))}" aria-label="Select material ${esc(row.item)}"${selectedMaterialItems.has(materialKey(jobNo, row)) ? ' checked' : ''}${row.issue - row.returned - row.invoiced <= 0 ? ' disabled title="Already invoiced"' : ''}></td></tr>`).join('') || '<tr><td colspan="8">No material issued for this job.</td></tr>'}</tbody></table></div>
+        </div><div class="drawer-f"><button class="btn" type="button" data-close-pending>Close</button><button class="btn btn-primary" type="button" data-popup-create>Create Invoice</button></div></div>`;
+      document.body.appendChild(overlay);
+      document.body.style.overflow = 'hidden';
+      const syncCreate = () => {
+        const enabled = selectedInvoiceItems.size || selectedMaterialItems.size;
+        const mainButton = $('#invoice-actions [data-create-invoice]');
+        if (mainButton) mainButton.disabled = !enabled;
+        overlay.querySelector('[data-popup-create]').disabled = !enabled;
+      };
+      syncCreate();
+      overlay.addEventListener('change', (event) => {
+        const cb = event.target.closest('.invoice-select, .material-pending-select');
+        if (!cb) return;
+        const selected = cb.classList.contains('invoice-select') ? selectedInvoiceItems : selectedMaterialItems;
+        const key = cb.classList.contains('invoice-select') ? cb.dataset.invoiceKey : cb.dataset.key;
+        cb.checked ? selected.add(key) : selected.delete(key);
+        syncCreate();
+      });
+      overlay.addEventListener('click', (event) => {
+        if (event.target.closest('[data-close-pending]')) closeDrawer();
+        if (event.target.closest('[data-popup-create]')) $('#invoice-actions [data-create-invoice]')?.click();
+      });
+      overlay.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeDrawer(); });
+    };
     const draw = () => {
       const scrollLeft = table.querySelector('.tbl-wrap')?.scrollLeft || 0;
       const t = term.toLowerCase();
       const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
+      if (invoiceMode) {
+        const grouped = [...new Map(list.map((row) => [row.job.no, row.job])).values()];
+        page = Math.min(page, Math.max(1, Math.ceil(grouped.length / pageSize)));
+        const pageJobs = grouped.slice((page - 1) * pageSize, page * pageSize);
+        table.innerHTML = grouped.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No.</th><th>Date</th><th>Lead No.</th><th>Customer</th><th>Tasks</th><th>Material</th><th class="acts">Actions</th></tr></thead><tbody>${pageJobs.map((job) => `<tr data-popup-job="${esc(job.no)}" style="cursor:pointer"><td class="no">${esc(job.no)}</td><td>${esc(fmtDate(job.date).replaceAll('-', '/'))}</td><td>${esc(job.leadNo || '—')}</td><td>${esc(job.customer || '—')}</td><td>${list.filter((row) => row.job.no === job.no).length}</td><td>${[...(materialByJob.get(job.no)?.values() || [])].filter((row) => row.issue > 0).length}</td><td class="acts"><button type="button" class="btn btn-sm" data-popup-job="${esc(job.no)}">View</button></td></tr>`).join('')}</tbody></table></div>${paginationHtml(grouped.length, page, pageSize)}` : '<div class="empty"><h3>No pending invoice jobs</h3></div>';
+        const wrapper = table.querySelector('.tbl-wrap'); if (wrapper) wrapper.scrollLeft = scrollLeft;
+        main.querySelectorAll('.chip').forEach((chip) => { chip.classList.toggle('on', chip.dataset.s === active); chip.setAttribute('aria-pressed', chip.dataset.s === active); });
+        return;
+      }
       page = Math.min(page, Math.max(1, Math.ceil(list.length / pageSize)));
       const pageRows = list.slice((page - 1) * pageSize, page * pageSize);
       table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table${invoiceMode ? " invoice-mode" : ""}"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th class="col-complete">Complete Date</th><th class="col-rate">Rate</th><th class="col-remarks">Remarks</th><th class="col-photos">Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r, i) => (i === 0 || pageRows[i - 1].job.no !== r.job.no ? `<tr class="group-row"><th colspan="12" style="text-align:left;background:#f1f5f9">${invoiceMode ? `<button type="button" data-toggle-job="${esc(r.job.no)}" aria-expanded="${openGroups.has(r.job.no)}" style="border:0;background:none;color:#B91C1C;font:inherit;font-weight:600;cursor:pointer;text-align:left;padding:3px 0">${openGroups.has(r.job.no) ? '▾' : '▸'} Job No: ${esc(r.job.no)} · Dt. ${esc(fmtDate(r.job.date).replaceAll('-', '/'))} | Lead No: ${esc(r.job.leadNo || '—')}</button>` : `Job No: ${esc(r.job.no)}`}</th></tr>` : '') + `<tr data-job-item-row="${r.inlineIndex}"${invoiceMode && !openGroups.has(r.job.no) ? ' style="display:none"' : ''}><td class="no" data-label="Job No">${esc(r.job.no)}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td class="col-complete" data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td class="col-rate" data-label="Rate">${invoiceMode ? esc(r.rate || '—') : commonJobCell(r, 'rate')}</td><td class="col-remarks" data-label="Remarks">${invoiceMode ? esc(r.remarks || '—') : commonJobCell(r, 'remarks')}</td><td class="col-photos" data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns">${invoiceMode ? '<input type="checkbox" class="invoice-select" data-invoice-key="' + r.job.id + ':' + r.itemIndex + '" aria-label="Select task">' : ''}<button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete task ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>` + (invoiceMode && (i === pageRows.length - 1 || pageRows[i + 1].job.no !== r.job.no) ? materialSection(r.job.no) : '')).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
@@ -837,6 +885,7 @@
         if (c.dataset.s) c.querySelector('b').textContent = rows.filter((r) => subStatus(r) === c.dataset.s).length;
       });
     };
+    table.addEventListener('click', (e) => { const row = e.target.closest('[data-popup-job]'); if (row && invoiceMode) openPendingDetails(row.dataset.popupJob); });
     table.addEventListener('click', (e) => { const btn = e.target.closest('[data-toggle-job]'); if (!btn) return; const jobNo = btn.dataset.toggleJob; openGroups.has(jobNo) ? openGroups.delete(jobNo) : openGroups.add(jobNo); draw(); });
     table.addEventListener('change', (e) => { const cb = e.target.closest('.invoice-select, .material-pending-select'); if (!cb) return; const selected = cb.classList.contains('invoice-select') ? selectedInvoiceItems : selectedMaterialItems; const key = cb.classList.contains('invoice-select') ? cb.dataset.invoiceKey : cb.dataset.key; cb.checked ? selected.add(key) : selected.delete(key); const button = $('#invoice-actions [data-create-invoice]'); if (button) button.disabled = !selectedInvoiceItems.size && !selectedMaterialItems.size; });
     $('#invoice-actions [data-create-invoice]')?.addEventListener('click', () => { const chosen = rows.filter((r) => selectedInvoiceItems.has(r.job.id + ':' + r.itemIndex)); const material = [...materialByJob.entries()].flatMap(([jobNo, items]) => [...items.values()].filter((row) => selectedMaterialItems.has(materialKey(jobNo, row))).map((row) => ({ ...row, jobNo }))); if (!chosen.length && !material.length) return; const jobNo = chosen[0]?.job.no || material[0].jobNo; if (chosen.some((row) => row.job.no !== jobNo) || material.some((row) => row.jobNo !== jobNo)) { toast('Select tasks and material from one job'); return; } const job = all('serviceJobs').find((row) => row.no === jobNo); const amount = chosen.reduce((sum, row) => sum + (Number(row.rate) || 0), 0); openForm('invoices', null, { date: today(), jobNo, customer: job?.customer || '', branch: job?.branch || '', source: 'Service', billAmount: String(amount || ''), selectedItems: JSON.stringify(chosen), selectedMaterials: JSON.stringify(material), pendingTaskInvoice: true }); });
