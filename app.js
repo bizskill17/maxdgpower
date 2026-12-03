@@ -1682,14 +1682,13 @@
       recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
       inr(invoice.billAmount !== '' && invoice.billAmount != null ? invoice.billAmount
         : invoice.taxable !== '' && invoice.taxable != null ? Number(invoice.taxable) * (1 + (Number(invoice.gstRate) || 0) / 100) : null),
-      badge(invoice.status),
     ]);
     const otherRows = Object.entries(related).filter(([type]) => !['challans', 'invoices'].includes(type))
       .flatMap(([type, records]) => records.map((rec) => [esc(E[type].one), recordButton(type, rec), badge(rec.status)]));
     return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
       : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
       <h4>Material</h4>${detailTable(['Item', 'Unit', 'Qty', 'Issue', 'Return', 'Balance', 'Invoice Qty'], materialRows, 'No material records yet.')}
-      <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount', 'Status'], invoiceRows, 'No invoices yet.')}
+      <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount'], invoiceRows, 'No invoices yet.')}
       ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
   }
 
@@ -1781,7 +1780,7 @@
       <div class="drawer-h"><div><h2 id="dh">${formTitle ? (rec ? (readOnly ? 'View ' : '') + formTitle : 'New ' + formTitle) : (rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one))}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo') && !(ent === 'invoices' && f.k === 'remarks')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k], !readOnly)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo') && !(ent === 'invoices' && f.k === 'remarks') && !(ent === 'serviceJobs' && readOnly && f.k === 'status')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k], !readOnly)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
         ${showLoginFields ? `<div class="fld"><label for="staff-login-id">Login ID</label>
           <input id="staff-login-id" type="text" value="${esc(currentLogin)}" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
         <div class="fld"><label for="staff-login-password">Password</label>
