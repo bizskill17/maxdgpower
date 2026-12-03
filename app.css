@@ -3,6 +3,7 @@ body{margin:0;background:#F4F6F9;font-family:Inter,system-ui,sans-serif;color:#0
 a{color:#1D4ED8}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid #1D4ED8;outline-offset:2px}
+form :focus-visible{outline:none;box-shadow:none}
 
 /* Top bar */
 .topbar{background:#0F172A;color:#fff;position:sticky;top:0;z-index:30}
@@ -126,7 +127,7 @@ td{overflow-wrap:break-word}
 .mchip span::before{content:'';width:14px;height:14px;border-radius:4px;border:1.5px solid #94A3B8;background:#fff}
 .mchip input:checked+span{background:#DBEAFE;border-color:#2563EB;color:#1E40AF;font-weight:600}
 .mchip input:checked+span::before{background:#2563EB url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/11px no-repeat;border-color:#2563EB}
-.mchip input:focus-visible+span{outline:3px solid #1D4ED8;outline-offset:2px}
+.mchip input:focus-visible+span{outline:none}
 
 /* Yes / No toggle */
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -134,7 +135,7 @@ td{overflow-wrap:break-word}
 .seg input{position:absolute;opacity:0;inset:0;cursor:pointer;min-height:0}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:38px;border:1px solid #CBD5E1;border-radius:9px;font-weight:600;color:#334155;background:#fff}
 .seg input:checked+span{background:#2563EB;border-color:#2563EB;color:#fff}
-.seg input:focus-visible+span{outline:3px solid #1D4ED8;outline-offset:2px}
+.seg input:focus-visible+span{outline:none}
 .fld.err .seg span{border-color:#DC2626}
 
 /* Dropdown + quick add */
@@ -157,7 +158,7 @@ td{overflow-wrap:break-word}
 .sublist:empty::before{content:'No job items yet';display:block;padding:12px 10px;color:#64748B;font-size:13px}
 .subs .subrow input,.subs .subrow select,.subs .subrow textarea{min-height:42px;padding:10px;background:#fff;width:100%;font-size:13px;min-width:0;outline:none}
 .subs .subrow textarea{height:auto;align-self:stretch;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
-.subs input:focus,.subs select:focus,.subs textarea:focus{box-shadow:inset 0 0 0 2px #2563EB}
+.subs input:focus,.subs select:focus,.subs textarea:focus{outline:none;box-shadow:none}
 .subrow .x{width:auto;height:auto;min-height:42px;border-radius:0;background:#fff}
 .subrow .x:hover{background:#FEF2F2}
 .subs .btn{align-self:flex-start}
