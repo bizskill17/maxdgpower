@@ -1187,17 +1187,17 @@
       const item = line.item || '';
       const orderedQty = line.qty || '';
       const dispatchedQty = old.dispatchQty || '';
-      return \`<tr><td>\${esc(item)}</td><td>\${esc(orderedQty || '—')}</td><td><input class="dispatch-line-qty" data-index="\${i}" type="number" min="0" step="any" max="\${esc(orderedQty || '')}" value="\${esc(dispatchedQty)}" aria-label="Dispatch quantity for \${esc(item)}"></td></tr>\`;
+      return `<tr><td>${esc(item)}</td><td>${esc(orderedQty || '—')}</td><td><input class="dispatch-line-qty" data-index="${i}" type="number" min="0" step="any" max="${esc(orderedQty || '')}" value="${esc(dispatchedQty)}" aria-label="Dispatch quantity for ${esc(item)}"></td></tr>`;
     }).join('') : '<tr><td colspan="3">No order items found.</td></tr>';
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
-    wrap.innerHTML = \`<div class="drawer lg"><div class="drawer-h"><h2>Dispatch Order · \${esc(order.no || '')}</h2><button class="x" type="button" aria-label="Close">×</button></div>
+    wrap.innerHTML = `<div class="drawer lg"><div class="drawer-h"><h2>Dispatch Order · ${esc(order.no || '')}</h2><button class="x" type="button" aria-label="Close">×</button></div>
       <form class="drawer-b dispatch-form" id="dispatch-form" novalidate>
-        <div class="fld wide"><label>Dispatch Items</label><div class="dispatch-table-wrap"><table class="dispatch-items"><thead><tr><th>Item</th><th>Ordered Qty</th><th>Dispatch Qty</th></tr></thead><tbody>\${lineRows}</tbody></table></div></div>
+        <div class="fld wide"><label>Dispatch Items</label><div class="dispatch-table-wrap"><table class="dispatch-items"><thead><tr><th>Item</th><th>Ordered Qty</th><th>Dispatch Qty</th></tr></thead><tbody>${lineRows}</tbody></table></div></div>
         <div class="fld"><label for="dispatch-proof">Dispatch Proof</label><input id="dispatch-proof" type="file" accept="image/*,.pdf"></div>
-        <div class="fld"><label for="dispatch-by">Dispatch By <span class="req" aria-hidden="true">*</span></label><input id="dispatch-by" type="text" value="\${esc(order.dispatchBy || ME?.name || ME?.username || '')}" required></div>
+        <div class="fld"><label for="dispatch-by">Dispatch By <span class="req" aria-hidden="true">*</span></label><input id="dispatch-by" type="text" value="${esc(order.dispatchBy || ME?.name || ME?.username || '')}" required></div>
       </form>
-      <div class="drawer-f"><button type="button" class="btn" data-dispatch-cancel>Cancel</button><button type="submit" form="dispatch-form" class="btn btn-primary">Mark as Dispatched</button></div></div>\`;
+      <div class="drawer-f"><button type="button" class="btn" data-dispatch-cancel>Cancel</button><button type="submit" form="dispatch-form" class="btn btn-primary">Mark as Dispatched</button></div></div>`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;
     wrap.querySelector('[data-dispatch-cancel]').onclick = closeDrawer;
@@ -1216,7 +1216,7 @@
       const patch = { dispatchQty: String(totalQty), dispatchItems, dispatchBy, status: 'Dispatched', dispatchDate: today() };
       if (file) patch.dispatchProof = await readFile(file);
       update('counterSales', id, patch);
-      closeDrawer(); route(); toast(\`Order \${order.no || ''} marked as dispatched\`);
+      closeDrawer(); route(); toast(`Order ${order.no || ''} marked as dispatched`);
     };
   }
 
