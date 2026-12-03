@@ -1102,8 +1102,9 @@
     const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = '';
     const listTitle = item.title || item.label;
-    const cols = ent === 'users' && ME?.role === 'admin'
-      ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols);
+    const cols = (ent === 'users' && ME?.role === 'admin'
+      ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
+      .filter((k) => mod !== 'trading' || ent !== 'leads' || k !== 'jobNo');
     main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1><p class="sub">${base.length} record${base.length === 1 ? '' : 's'}${item.filter ? ' · filtered for ' + esc(M[mod].name) : ''}</p></div>
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
