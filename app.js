@@ -1160,7 +1160,7 @@
     wrap.id = 'overlay';
     wrap.className = 'overlay';
     wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>Update Assignee</h2><button class="x" type="button" aria-label="Close">×</button></div>
-      <form class="drawer-b" id="assign-visit"><div class="fld wide"><label for="visit-person">Assignee Person Name *</label>
+      <form class="drawer-b" id="assign-visit"><div class="fld wide"><label for="visit-person">Assignee Person Name <span class="req" aria-hidden="true">*</span></label>
       <select id="visit-person" required><option value="">Select person</option>${refOptions({ref:'users'}).map(name => `<option>${esc(name)}</option>`).join('')}</select></div></form>
       <div class="drawer-f"><button type="submit" form="assign-visit" class="btn btn-primary">Save</button></div></div>`;
     document.body.appendChild(wrap);
@@ -1189,7 +1189,7 @@
     wrap.id = 'overlay'; wrap.className = 'overlay';
     cur = lead;
     wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>${esc(stage)} · ${esc(lead.no)}</h2><button class="x" type="button" aria-label="Close">×</button></div>
-      <form id="trade-form" class="drawer-b${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${follow && f.req ? ' <span class="req">*</span>' : ''}</label>${input(f, lead[f.k])}</div>`).join('')}</form>
+      <form id="trade-form" class="drawer-b${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, lead[f.k])}</div>`).join('')}</form>
       <div class="drawer-f">${['Check Quotation','Pending Approval'].includes(stage) ? '<button type="button" class="btn" data-revise>Revise</button>' : ''}<button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;
@@ -1819,7 +1819,7 @@
   // ---------- sign-in and loading from the database ----------
   function authScreen(setup, msg) {
     ONLINE = false; document.title = (setup ? 'Set up' : 'Sign in') + ' — DG Set ERP';
-    const fld = (k, l, type, ac) => `<div class="fld"><label for="a_${k}">${l}</label><input id="a_${k}" name="${k}" type="${type}"${ac ? ` autocomplete="${ac}"` : ''} required></div>`;
+    const fld = (k, l, type, ac) => `<div class="fld"><label for="a_${k}">${l} <span class="req" aria-hidden="true">*</span></label><input id="a_${k}" name="${k}" type="${type}"${ac ? ` autocomplete="${ac}"` : ''} required></div>`;
     app().innerHTML = `<main class="auth"><form class="authcard" id="authf" novalidate>
       <div class="authbrand"><span class="logo">DG</span><span>DG Set ERP</span></div>
       <h1>${setup ? 'Create the admin login' : 'Sign in'}</h1>
