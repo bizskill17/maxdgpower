@@ -562,7 +562,7 @@
     if (mod === 'amc') kpis.push(`<a class="kpi" href="#/amc/due"><span class="kpi-n">${all('pmVisits').filter((r) => r.status === 'Due' || r.status === 'Overdue').length}</span><span class="kpi-l">PM visits due</span></a>`);
     const recent = recs.slice(0, 6);
     return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(plural(cfg.one.toLowerCase()))}. Tap a number to open the list.</p></div>
-      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(item.newLabel || cfg.one)}</button></div>
+      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">+ New ${esc(item.newLabel || cfg.one)}</button></div>
       <div class="kpis">${kpis.join('')}</div>
       ${m.flow ? `<div class="card" style="margin-bottom:20px"><div class="card-h"><h2>How ${m.name.toLowerCase()} works</h2></div><div class="flow">${m.flow.map((s, i) => `${i ? '<span class="arr" aria-hidden="true">→</span>' : ''}<span class="step">${esc(s)}</span>`).join('')}</div></div>` : ''}
       <div class="card"><div class="card-h"><h2>Recent ${esc(plural(cfg.one.toLowerCase()))}</h2><a href="#/${mod}/${listId}" class="btn btn-sm">View all</a></div>
@@ -1848,7 +1848,7 @@
     }
     const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
     const act = a.dataset.act;
-    if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed); }
+    if (act === 'new') { const main = $('#main'); const seed = main && main.dataset.filter ? JSON.parse(main.dataset.filter) : {}; openForm(a.dataset.ent, null, seed, '', false, null, a.dataset.title ? 'New ' + a.dataset.title : undefined); }
     if (act === 'logout') { if (window.confirm('Log out of DG Set ERP?')) logout(); return; }
     if (act === 'menu') {
       const side = $('#side');
