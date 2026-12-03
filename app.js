@@ -608,10 +608,22 @@
     const selectedTasks = selected.length ? new Set(selected.map((t) => t.task + '|' + (t.assigned || ''))) : null;
     const items = parseSubs(job.subtasks).filter((t) => !selectedTasks || selectedTasks.has(t.task + '|' + (t.assigned || '')));
     const dcs = all('challans').filter((c) => c.jobNo && (c.jobNo === job.no || c.jobNo.startsWith(job.no + ' ')));
-    const t1 = items.length ? `<table class="infotbl"><thead><tr><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th></tr></thead><tbody>${items.map((t) => `<tr><td>${esc(t.task)}</td><td>${esc(fmtDate(t.assigned))}</td><td>${esc(t.assignee || '')}</td><td>${esc(fmtDate(t.completed))}</td><td>${esc(t.remarks || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No selected job items.</p>';
-    const challanItems = dcs.flatMap((c) => { const lines = parseLines(c.lines); return (lines.length ? lines : [{ item: c.items || '—' }]).map((x) => [esc(c.no), esc(fmtDate(c.date)), esc(x.item || '—'), esc(x.qty || '—'), esc(x.unit || '—'), esc(x.remarks || '—')]); });
-    const t2 = challanItems.length ? `<table class="infotbl"><thead><tr><th>Challan No</th><th>Date</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>${challanItems.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
-    return `<h3 class="infoh">Job Items — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Delivery Challans</h3>${t2}`;
+    const t1 = items.length ? `<table class="infotbl"><thead><tr><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Rate</th><th>Remarks</th></tr></thead><tbody>${items.map((t) => `<tr><td>${esc(t.task)}</td><td>${esc(fmtDate(t.assigned))}</td><td>${esc(t.assignee || '')}</td><td>${esc(fmtDate(t.completed))}</td><td>${esc(t.rate || '—')}</td><td>${esc(t.remarks || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No selected tasks.</p>';
+    const materialTotals = new Map();
+    dcs.forEach((c) => {
+      const issue = c.materialType !== 'Return';
+      const lines = parseLines(c.lines);
+      (lines.length ? lines : [{ item: c.items || '—', qty: 0, unit: '' }]).forEach((x) => {
+        const key = (x.item || '—') + '|' + (x.unit || '');
+        const row = materialTotals.get(key) || { item: x.item || '—', unit: x.unit || '', issue: 0, returned: 0 };
+        const qty = Number(x.qty) || 0;
+        if (issue) row.issue += qty; else row.returned += qty;
+        materialTotals.set(key, row);
+      });
+    });
+    const challanItems = [...materialTotals.values()];
+    const t2 = challanItems.length ? `<table class="infotbl"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th></tr></thead><tbody>${challanItems.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.returned))}</td><td>${esc(String(row.issue - row.returned))}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
+    return `<h3 class="infoh">Tasks — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Delivery Challans</h3>${t2}`;
   }
   function itemOptions(v) {
     const opts = all('items').map((r) => E.items.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
