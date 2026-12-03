@@ -214,7 +214,7 @@
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
         { id: 'completed-tasks', label: 'Completed Tasks', view: 'subtasks', taskStatus: 'Completed' },
-        { id: 'material-return', label: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', noAdd: true, empty: 'No material pending return' },
+        { id: 'material-return', label: 'Material Return', newLabel: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, filterDefaults: { type: 'Service', materialType: 'Return' }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', empty: 'No material pending return' },
         { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] }, itemLevel: true },
         { id: 'pending-invoice', label: 'Pending Invoice', entity: 'invoices', filter: { source: 'Service', status: 'Draft' }, noAdd: true, empty: 'No pending invoices' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
@@ -1159,7 +1159,7 @@
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     $('#q').addEventListener('input', (e) => { term = e.target.value; page = 1; draw(); });
     main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', (e) => { active = c.dataset.s; page = 1; draw(); }));
-    main.dataset.filter = JSON.stringify(defaultsFrom(item.filter));
+    main.dataset.filter = JSON.stringify(item.filterDefaults || defaultsFrom(item.filter));
     draw();
   }
 
