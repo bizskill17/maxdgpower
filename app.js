@@ -1605,9 +1605,20 @@
         materialTotals.set(key, row);
       });
     });
+    const invoicedQty = new Map();
+    (related.invoices || []).forEach((invoice) => {
+      let lines = [];
+      try { lines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { /* older invoices */ }
+      if (!Array.isArray(lines)) return;
+      lines.forEach((line) => {
+        const key = (line.item || '') + '|' + (line.unit || '');
+        invoicedQty.set(key, (invoicedQty.get(key) || 0) + (Number(line.qty) || 0));
+      });
+    });
     const materialRows = [...materialTotals.values()].map((row) => [
       esc(row.item), esc(row.unit || '—'), esc(String(row.issue)), esc(String(row.issue)),
-      esc(String(row.returned)), esc(String(row.issue - row.returned)), '—',
+      esc(String(row.returned)), esc(String(row.issue - row.returned)),
+      esc(invoicedQty.has(row.item + '|' + row.unit) ? String(invoicedQty.get(row.item + '|' + row.unit)) : '—'),
     ]);
     const invoiceRows = (related.invoices || []).map((invoice) => [
       recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
