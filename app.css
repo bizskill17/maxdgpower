@@ -392,5 +392,5 @@ tbody tr{cursor:default}
   .sidebar-close{display:inline-flex;margin-left:auto}
 }
 
-#overlay .drawer:has(> #assign-visit){width:min(420px,100%);height:auto;max-height:calc(100dvh - 32px)}
-#overlay #assign-visit{grid-template-columns:minmax(0,1fr)}
+#overlay .drawer:has(> #assign-visit, > .follow-up-form){width:min(420px,100%);height:auto;max-height:calc(100dvh - 32px)}
+#overlay #assign-visit,#overlay .follow-up-form{grid-template-columns:minmax(0,1fr)}
