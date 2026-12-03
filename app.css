@@ -397,3 +397,8 @@ tbody tr{cursor:default}
 
 .nav-count{margin-left:auto;padding:2px 7px;border-radius:10px;background:#f1f5f9;font-size:12px;font-variant-numeric:tabular-nums}
 .nav a.on .nav-count{background:white;color:var(--ink)}
+
+/* Use the same neutral fill for locked, read-only and disabled form fields. */
+.drawer :is(input[readonly],textarea[readonly],input:disabled,select:disabled,textarea:disabled):not([type=radio]):not([type=checkbox]):not([type=hidden]){
+  background-color:#e5e7eb;color:#334155;opacity:1;-webkit-text-fill-color:currentColor;
+}
