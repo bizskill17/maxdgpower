@@ -82,7 +82,7 @@
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, { ...F.branch, lockBy: 'jobNo', lockAlways: true },
         { k: 'billNo', l: 'Bill No.', t: 'text', req: true }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB', req: true }, { k: 'billDate', l: 'Bill Date', t: 'date', req: true }, { k: 'billAmount', l: 'Bill Amount (₹)', t: 'money', req: true }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
-        { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
+        { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billNo', 'billDate', 'billAmount', 'pdf'], noChips: true },
 
     customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
@@ -218,7 +218,8 @@
         { id: 'material-return', label: 'Material Return', newLabel: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, filterDefaults: { type: 'Service', materialType: 'Return' }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', empty: 'No material pending return', itemLevel: true },
         { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] }, itemLevel: true },
         { id: 'pending-invoice', label: 'Pending Invoice', view: 'subtasks', taskStatus: 'Completed', empty: 'No completed tasks pending invoice' },
-        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
+        { id: 'material-invoice', label: 'Material Invoice', view: 'materialInvoices' },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] } },
       ] },
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
       menu: [
@@ -546,6 +547,7 @@
     else if (item.view === 'masters') main.innerHTML = viewMasters();
     else if (item.view === 'subtasks') viewSubtasks(main, q, item);
     else if (item.view === 'tradingItems' || item.view === 'rentalItems') viewJobItems(main, m.main);
+    else if (item.view === 'materialInvoices') viewMaterialInvoices(main);
     else if (item.view === 'amcCalendar') viewAmcCalendar(main);
     else viewList(main, mod, item, q);
     if (item.autoNew || q.get('new') === '1') setTimeout(() => openForm(item.entity, null, { ...(item.filterDefaults || defaultsFrom(item.filter)) }), 30);
@@ -695,6 +697,44 @@
     const pages = Math.ceil(total / pageSize);
     if (pages <= 1) return '';
     return `<nav class="pagination" aria-label="Table pages"><span>Page ${page} of ${pages}</span><div><button class="btn" type="button" data-page="${page - 1}"${page <= 1 ? ' disabled' : ''}>Previous</button><button class="btn" type="button" data-page="${page + 1}"${page >= pages ? ' disabled' : ''}>Next</button></div></nav>`;
+  }
+
+  function viewMaterialInvoices(main) {
+    const totals = new Map();
+    all('challans').filter((c) => c.materialType !== 'Return' && c.jobNo).forEach((c) => {
+      const lines = parseLines(c.lines);
+      (lines.length ? lines : [{ item: c.items || '—', qty: 0, unit: '' }]).forEach((x) => {
+        const item = x.item || '—'; const unit = x.unit || ''; const key = c.jobNo + '|' + item + '|' + unit;
+        const row = totals.get(key) || { jobNo: c.jobNo, customer: c.customer || '—', item, unit, issue: 0, returned: 0 };
+        row.issue += Number(x.qty) || 0; totals.set(key, row);
+      });
+    });
+    all('challans').filter((c) => c.materialType === 'Return' && c.jobNo).forEach((c) => {
+      parseLines(c.lines).forEach((x) => {
+        const key = c.jobNo + '|' + (x.item || '—') + '|' + (x.unit || ''); const row = totals.get(key);
+        if (row) row.returned += Number(x.qty) || 0;
+      });
+    });
+    const rows = [...totals.values()].filter((r) => r.issue - r.returned > 0);
+    const selected = new Set();
+    main.innerHTML = '<div class="page-head"><div><h1>Material Invoice</h1><p class="sub">Select material items by job to create an invoice.</p></div><button class="btn btn-primary" id="create-material-invoice" disabled>Create Material Invoice</button></div><div class="card"><div class="toolbar"><input class="search" id="material-invoice-search" type="search" placeholder="Search material invoices…"></div><div id="material-invoice-rows"></div></div>';
+    const draw = () => {
+      const q = ($('#material-invoice-search')?.value || '').toLowerCase();
+      const filtered = rows.filter((r) => [r.jobNo, r.customer, r.item, r.unit].join(' ').toLowerCase().includes(q));
+      const groups = new Map(); filtered.forEach((r) => { if (!groups.has(r.jobNo)) groups.set(r.jobNo, []); groups.get(r.jobNo).push(r); });
+      let html = '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No.</th><th>Customer</th><th>Item</th><th>Unit</th><th>Issue</th><th>Return</th><th>Balance</th><th>Action</th></tr></thead><tbody>';
+      groups.forEach((items, jobNo) => { html += '<tr class="group-row"><th colspan="8" style="text-align:left;background:#f1f5f9">Job No: ' + esc(jobNo) + '</th></tr>'; items.forEach((r) => { const key = jobNo + '|' + r.item + '|' + r.unit; html += '<tr><td>' + esc(jobNo) + '</td><td>' + esc(r.customer) + '</td><td>' + esc(r.item) + '</td><td>' + esc(r.unit || '—') + '</td><td>' + r.issue + '</td><td>' + r.returned + '</td><td><b>' + (r.issue - r.returned) + '</b></td><td><input type="checkbox" class="material-invoice-select" data-key="' + esc(key) + '"></td></tr>'; }); });
+      html += '</tbody></table></div>'; $('#material-invoice-rows').innerHTML = groups.size ? html : '<div class="empty"><h3>No material pending invoice</h3></div>';
+      $('#create-material-invoice').disabled = !selected.size;
+      document.querySelectorAll('.material-invoice-select').forEach((el) => { el.checked = selected.has(el.dataset.key); el.onchange = () => { el.checked ? selected.add(el.dataset.key) : selected.delete(el.dataset.key); $('#create-material-invoice').disabled = !selected.size; }; });
+    };
+    $('#material-invoice-search').oninput = draw;
+    $('#create-material-invoice').onclick = () => {
+      const chosen = rows.filter((r) => selected.has(r.jobNo + '|' + r.item + '|' + r.unit)); if (!chosen.length) return;
+      const amount = chosen.reduce((sum, r) => sum + (r.issue - r.returned) * (Number(r.rate) || 0), 0);
+      openForm('invoices', null, { date: today(), jobNo: chosen[0].jobNo, customer: chosen[0].customer, source: 'Material', billAmount: String(amount || ''), selectedMaterials: JSON.stringify(chosen), pendingMaterialInvoice: true });
+    };
+    draw();
   }
 
   function viewSubtasks(main, q, item = {}) {
