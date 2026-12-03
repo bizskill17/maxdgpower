@@ -391,3 +391,6 @@ tbody tr{cursor:default}
 @media(max-width:860px){
   .sidebar-close{display:inline-flex;margin-left:auto}
 }
+
+#overlay .drawer:has(> #assign-visit){width:min(420px,100%);height:auto;max-height:calc(100dvh - 32px)}
+#overlay #assign-visit{grid-template-columns:minmax(0,1fr)}
