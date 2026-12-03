@@ -1811,6 +1811,87 @@
     wrap.addEventListener('keydown', (event) => { if (event.key === 'Escape') (onClose || closeDrawer)(); });
   }
 
+  function downloadInvoicePdf(invoice) {
+    const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs. ').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
+    const escapePdf = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
+    const money = (value) => 'Rs. ' + (Number(value) || 0).toFixed(2);
+    const pages = []; let commands = []; let y = 780;
+    const write = (value, x = 48, size = 10) => {
+      if (y < 70) { pages.push(commands.join('')); commands = []; y = 780; }
+      commands.push(`BT /F1 ${size} Tf ${x} ${y} Td (${escapePdf(value)}) Tj ET\n`);
+      y -= size + 9;
+    };
+    const rule = () => { if (y < 70) { pages.push(commands.join('')); commands = []; y = 780; } commands.push(`0.7 w 48 ${y} m 547 ${y} l S\n`); y -= 18; };
+    const row = (cells, positions, widths) => {
+      if (y < 70) { pages.push(commands.join('')); commands = []; y = 780; }
+      cells.forEach((value, index) => {
+        const max = widths[index]; const text = ascii(value);
+        const clipped = text.length > max ? text.slice(0, max - 3) + '...' : text;
+        commands.push(`BT /F1 9 Tf ${positions[index]} ${y} Td (${escapePdf(clipped)}) Tj ET\n`);
+      });
+      y -= 17;
+    };
+    write('MAX DG POWER', 48, 18);
+    write('INVOICE', 48, 14);
+    rule();
+    write('Invoice No: ' + (invoice.no || '-') + '    Date: ' + fmtDate(invoice.date), 48, 10);
+    write('Bill No: ' + (invoice.billNo || '-') + '    Bill Date: ' + fmtDate(invoice.billDate), 48, 10);
+    write('Job No: ' + (invoice.jobNo || '-') + '    Customer: ' + (invoice.customer || '-'), 48, 10);
+    write('Branch: ' + (invoice.branch || '-'), 48, 10);
+    rule();
+    let tasks = [];
+    try { tasks = JSON.parse(invoice.selectedItems || '[]'); } catch (e) { /* older invoice */ }
+    if (!Array.isArray(tasks)) tasks = [];
+    if (tasks.length) {
+      write('TASKS', 48, 12);
+      row(['Particular', 'Assigned', 'Assignee', 'Rate'], [48, 250, 335, 490], [35, 12, 25, 12]);
+      tasks.forEach((task) => row([task.task || '', fmtDate(task.assigned || ''), task.assignee || '', money(task.rate)], [48, 250, 335, 490], [35, 12, 25, 12]));
+      rule();
+    }
+    let materials = [];
+    try { materials = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { /* older invoice */ }
+    if (!Array.isArray(materials)) materials = [];
+    if (materials.length) {
+      write('MATERIAL', 48, 12);
+      row(['Item', 'Unit', 'Invoice Qty', 'Rate', 'Amount'], [48, 260, 320, 405, 478], [35, 8, 12, 12, 13]);
+      materials.forEach((line) => row([line.item || '', line.unit || '', line.qty || '0', money(line.rate), money(line.amount || (Number(line.qty) || 0) * (Number(line.rate) || 0))], [48, 260, 320, 405, 478], [35, 8, 12, 12, 13]));
+      rule();
+    }
+    const amount = Number(invoice.billAmount) || 0;
+    const rate = Number(invoice.gstRate) || 0;
+    const gst = invoice.gstAmount === '' || invoice.gstAmount == null ? Math.round(amount * rate) / 100 : Number(invoice.gstAmount);
+    const total = invoice.totalAmount === '' || invoice.totalAmount == null ? amount + gst : Number(invoice.totalAmount);
+    write('Amount: ' + money(amount), 365, 11);
+    write('GST (' + rate + '%): ' + money(gst), 365, 11);
+    rule();
+    write('Total Amount: ' + money(total), 365, 12);
+    pages.push(commands.join(''));
+    const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    const ids = pages.map(() => {
+      const page = objects.length + 1, content = page + 1;
+      objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R >>`);
+      objects.push('');
+      return { page, content };
+    });
+    ids.forEach((idsForPage, index) => {
+      const stream = pages[index];
+      objects[idsForPage.content - 1] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+    });
+    objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+    objects[1] = `<< /Type /Pages /Kids [${ids.map((item) => item.page + ' 0 R').join(' ')}] /Count ${ids.length} >>`;
+    let pdf = '%PDF-1.4\n'; const offsets = [0];
+    objects.forEach((object, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, '0') + ' 00000 n \n'; });
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    const link = document.createElement('a');
+    link.href = url; link.download = (invoice.no || 'Invoice').replace(/[^a-zA-Z0-9-]/g, '_') + '.pdf';
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   function openForm(ent, id, seed, note, readOnly, onClose, titleOverride) {
     let cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const showLoginFields = ent === 'users' && !readOnly && ME?.role === 'admin';
@@ -1845,7 +1926,7 @@
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}${readOnly ? ' ro' : ''}" role="dialog" aria-modal="true" aria-labelledby="dh">
       <div class="drawer-h"><div><h2 id="dh">${formTitle ? (rec ? (readOnly ? 'View ' : '') + formTitle : 'New ' + formTitle) : (rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one))}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
-      <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      ${ent === 'invoices' && rec && readOnly ? '<button class="ib" type="button" data-act="download-invoice" aria-label="Download invoice PDF" title="Download invoice PDF" style="margin-left:auto;margin-right:12px;padding:8px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button>' : ''}<button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo') && !(ent === 'invoices' && f.k === 'remarks') && !(ent === 'serviceJobs' && readOnly && f.k === 'status')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k], !readOnly)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
         ${showLoginFields ? `<div class="fld"><label for="staff-login-id">Login ID</label>
@@ -1953,6 +2034,7 @@
         if (plus.dataset.qa === 'customers') fillFromCustomer(el.value);
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
+      if (a.dataset.act === 'download-invoice' && rec) return downloadInvoicePdf(rec);
       if (a.dataset.act === 'close') (onClose || closeDrawer)();
       if (a.dataset.act === 'undo-amc') {
         const latest = all('amcContracts').find((row) => row.id === rec.id);
