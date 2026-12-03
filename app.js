@@ -53,7 +53,7 @@
 
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -1163,7 +1163,10 @@
     applyLocks(ent); return true;
   }
   function fillFromCustomer(name) {
-    const c = all('customers').find((r) => r.name === name); if (!c) return;
+    const c = all('customers').find((r) => r.name === name);
+    const leadBranch = $('#f_branch[readonly]');
+    if (leadBranch) leadBranch.value = c?.branch || '';
+    if (!c) return;
     const map = { contact: c.contact, phone: c.phone, branch: c.branch, site: c.address, address: c.address, email: c.email };
     Object.entries(map).forEach(([k, v]) => {
       const el = $('#f_' + k); if (!el || !v) return;
@@ -1255,6 +1258,7 @@
     const id = 'f_' + f.k; const val = esc(v ?? '');
     if (f.t === 'select') return `<select id="${id}" name="${f.k}">${f.req && !f.placeholder ? '' : `<option value="">${esc(f.placeholder || '')}</option>`}${f.o.map((o) => `<option${String(v) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     if (f.t === 'textarea') return `<textarea id="${id}" name="${f.k}">${val}</textarea>`;
+    if (f.customerBranch) return `<input id="${id}" name="${f.k}" value="${val}" readonly>`;
     if (f.t === 'ref') {
       const sel = `<select id="${id}" name="${f.k}">${refOptionsHtml(f, v)}</select>`;
       if (!canQuickAdd(f.ref)) return sel;
