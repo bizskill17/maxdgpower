@@ -1184,16 +1184,17 @@
     const entry = stage === 'Quotation Required';
     if (!follow && stage !== lead.status) return;
     const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
-    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : quoteFields;
+    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : quoteFields;
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
     cur = lead;
     wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>${esc(stage)} · ${esc(lead.no)}</h2><button class="x" type="button" aria-label="Close">×</button></div>
-      <form id="trade-form" class="drawer-b${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, lead[f.k])}</div>`).join('')}</form>
-      <div class="drawer-f">${['Check Quotation','Pending Approval'].includes(stage) ? '<button type="button" class="btn" data-revise>Revise</button>' : ''}<button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
+      <form id="trade-form" class="drawer-b trading-form${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, f.k === 'checkedBy' ? (lead.checkedBy || ME?.name || ME?.username || '') : lead[f.k])}</div>`).join('')}${['Check Quotation','Pending Approval'].includes(stage) ? '<div class="fld wide revise-field"><label>Revise</label><button type="button" class="btn" data-revise>Revise</button></div>' : ''}</form>
+      <div class="drawer-f"><button class="btn" type="button" data-cancel>Cancel</button><span class="sp"></span><button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;
+    wrap.querySelector('[data-cancel]').onclick = closeDrawer;
     const form = wrap.querySelector('form');
     if (follow) form.elements.outcome.onchange = () => { form.elements.followUpDate.closest('.fld').hidden = form.elements.outcome.value !== 'Follow Up Again'; };
     if (!follow && !entry) form.querySelectorAll('input').forEach(el => { el.disabled = true; });
@@ -1205,6 +1206,7 @@
       if (entry && form.elements.quotePdf.files[0] && !/\.pdf$/i.test(form.elements.quotePdf.files[0].name)) return toast('Select a PDF file');
       const patch = follow || entry ? await collect(fields, 'f_', lead) : {};
       if (!patch) return;
+      if (stage === 'Check Quotation') patch.checkedBy = ME?.name || ME?.username || '';
       if (follow) {
         patch.status = patch.outcome === 'Cancel Lead' ? 'Cancelled' : patch.outcome;
         delete patch.outcome;
