@@ -1589,13 +1589,22 @@
       esc(item.task), esc(fmtDate(item.assigned)), esc(item.assignee),
       esc(fmtDate(item.completed)), esc(item.remarks), badge(subStatus(item)),
     ]);
-    const materialRows = (related.challans || []).flatMap((challan) => {
+    const materialTotals = new Map();
+    (related.challans || []).forEach((challan) => {
+      const isReturn = challan.materialType === 'Return';
       const lines = parseLines(challan.lines);
-      const type = challan.materialType === 'Return' ? 'Return' : 'Issue';
-      return (lines.length ? lines : [{ item: challan.items }]).map((line) => [
-        esc(fmtDate(challan.date)), esc(line.item), esc(line.qty), esc(line.unit), esc(type), esc(line.remarks),
-      ]);
+      (lines.length ? lines : [{ item: challan.items, qty: 0, unit: '' }]).forEach((line) => {
+        const key = (line.item || '—') + '|' + (line.unit || '');
+        const row = materialTotals.get(key) || { item: line.item || '—', unit: line.unit || '', issue: 0, returned: 0 };
+        const qty = Number(line.qty) || 0;
+        if (isReturn) row.returned += qty; else row.issue += qty;
+        materialTotals.set(key, row);
+      });
     });
+    const materialRows = [...materialTotals.values()].map((row) => [
+      esc(row.item), esc(row.unit || '—'), esc(String(row.issue)), esc(String(row.issue)),
+      esc(String(row.returned)), esc(String(row.issue - row.returned)), '—',
+    ]);
     const invoiceRows = (related.invoices || []).map((invoice) => [
       recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
       inr(invoice.billAmount !== '' && invoice.billAmount != null ? invoice.billAmount
@@ -1606,7 +1615,7 @@
       .flatMap(([type, records]) => records.map((rec) => [esc(E[type].one), recordButton(type, rec), badge(rec.status)]));
     return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
       : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
-      <h4>Material</h4>${detailTable(['Date', 'Item', 'Qty', 'Unit', 'Type', 'Remarks'], materialRows, 'No material records yet.')}
+      <h4>Material</h4>${detailTable(['Item', 'Unit', 'Qty', 'Issue', 'Return', 'Balance', 'Invoice Qty'], materialRows, 'No material records yet.')}
       <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount', 'Status'], invoiceRows, 'No invoices yet.')}
       ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
   }
