@@ -741,8 +741,19 @@
 
   function viewSubtasks(main, q, item = {}) {
     const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, photos: t.photos || [], n: i + 1, job: j, rec: j, itemIndex: i, detail: t.task, date: t.assigned, inlineIndex: rows.length, status: subStatus(t) })));
+    const invoiceMode = item.id === 'pending-invoice';
+    if (invoiceMode) {
+      const billed = new Set();
+      all('invoices').forEach((invoice) => {
+        let selected = [];
+        try { selected = JSON.parse(invoice.selectedItems || '[]'); } catch (e) { /* older invoice */ }
+        if (!Array.isArray(selected)) return;
+        selected.forEach((task) => billed.add((task.job?.no || invoice.jobNo || '') + '|' + task.task + '|' + (task.assigned || '')));
+      });
+      for (let i = rows.length - 1; i >= 0; i--) if (billed.has(rows[i].job.no + '|' + rows[i].task + '|' + (rows[i].assigned || ''))) rows.splice(i, 1);
+    }
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
-    let active = item.taskStatus || q.get('status') || ''; let who = ''; let term = ''; let page = 1; const pageSize = 20; const invoiceMode = item.id === 'pending-invoice'; const selectedInvoiceItems = new Set();
+    let active = item.taskStatus || q.get('status') || ''; let who = ''; let term = ''; let page = 1; const pageSize = 20; const selectedInvoiceItems = new Set();
     main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label || 'Tasks')}</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search tasks…" id="q" aria-label="Search tasks">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
