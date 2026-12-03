@@ -1689,12 +1689,23 @@
           const selected = jobSelect.value;
           const job = all('serviceJobs').find((r) => r.no === selected || E.serviceJobs.label(r) === selected);
           const issues = job ? all('challans').filter((c) => c.materialType !== 'Return' && (c.jobNo === job.no || c.jobNo === E.serviceJobs.label(job) || String(c.jobNo || '').startsWith(job.no + ' '))) : [];
-          const rows = issues.flatMap((c) => {
+          const totals = new Map();
+          issues.forEach((c) => {
+            const isIssue = c.materialType !== 'Return';
             const items = parseLines(c.lines);
-            const lines = items.length ? items : [{ item: c.items || '—', qty: '', unit: '', remarks: '' }];
-            return lines.map((x) => '<tr><td><strong>' + esc(c.no) + '</strong></td><td>' + esc(fmtDate(c.date)) + '</td><td>' + esc(x.item || '—') + '</td><td>' + esc(x.qty || '—') + '</td><td>' + esc(x.unit || '—') + '</td><td>' + esc(x.remarks || '—') + '</td></tr>');
-          }).join('');
-          history.innerHTML = issues.length ? '<h3>Previous Material Issues</h3><div class="tbl-wrap material-history-table"><table class="cards"><thead><tr><th>Challan No.</th><th>Date</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<h3>Previous Material Issues</h3><p class="hint">No material issues against this Job.</p>';
+            const lines = items.length ? items : [{ item: c.items || '—', qty: 0, unit: '' }];
+            lines.forEach((x) => {
+              const item = x.item || '—';
+              const unit = x.unit || '';
+              const key = item + '|' + unit;
+              const row = totals.get(key) || { item, unit, issue: 0, returned: 0 };
+              const qty = Number(x.qty) || 0;
+              if (isIssue) row.issue += qty; else row.returned += qty;
+              totals.set(key, row);
+            });
+          });
+          const rows = [...totals.values()].map((row) => '<tr><td>' + esc(row.item) + '</td><td>' + esc(row.unit || '—') + '</td><td>' + esc(String(row.issue)) + '</td><td>' + esc(String(row.issue)) + '</td><td>' + esc(String(row.returned)) + '</td><td>' + esc(String(row.issue - row.returned)) + '</td></tr>').join('');
+          history.innerHTML = issues.length ? '<h3>Materials</h3><div class="tbl-wrap material-history-table"><table class="cards"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<h3>Materials</h3><p class="hint">No materials against this Job.</p>';
         };
         wrap.querySelector('#f_customer')?.closest('.fld')?.insertAdjacentElement('afterend', history);
         renderHistory();
