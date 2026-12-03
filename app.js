@@ -71,7 +71,7 @@
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text' }, { k: 'cnNo', l: 'CN No.', t: 'text' },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
-        { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
+        { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { k: 'materialType', l: 'Material Type', t: 'select', o: ['Issue', 'Return'], def: 'Issue', hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'], noChips: true },
 
     fsr: { one: 'Field Service Report', prefix: 'FSR', label: (r) => `${r.no} — ${r.jobNo || ''}`,
@@ -589,7 +589,7 @@
   const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + (f.orderItems ? ' 72px' : ' 46px');
   function challansFor(jobNo) { return all('challans').filter((c) => c.jobNo && (c.jobNo === jobNo || c.jobNo.startsWith(jobNo + ' '))); }
   function challanTable(dcs) {
-    return dcs.length ? `<table class="infotbl"><thead><tr><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job yet.</p>';
+    return dcs.length ? `<table class="infotbl"><thead><tr><th>Type</th><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.materialType || 'Issue')}</td><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No material issues or returns for this job yet.</p>';
   }
   function jobInfoHtml(jobVal, ent) {
     const job = byNoPrefix(ent, jobVal);
@@ -1465,7 +1465,7 @@
       const plus = canQuickAdd(f.ref) ? `<button type="button" class="plus" data-qa="${f.ref}" data-for="${f.k}" aria-label="Add new ${esc(E[f.ref].one.toLowerCase())}" title="Add new ${esc(E[f.ref].one.toLowerCase())}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>` : '';
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
-    if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Delivery Challans</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
+    if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Material Issues & Returns</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
     if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, jobDocumentEntity('invoices', cur))}</div>`;
     if (f.t === 'lines') {
       let list = parseLines(v);
@@ -1473,7 +1473,7 @@
       if (!list.length) list = [{}];
       return `<div class="subs${f.orderItems ? ' order-lines' : ''}" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r, i) => lineRow(f, r, f.orderItems && i === list.length - 1)).join('')}</div></div>${f.orderItems ? `<div class="order-total"><span>Order Total</span><strong id="${id}_total">₹ 0.00</strong></div>` : `<button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button>`}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span class="col-complete">Complete Date</span><span class="col-rate">Rate</span><span class="col-remarks">Remarks</span><span class="col-photos">Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add Task</button><button type="button" class="btn btn-sm btn-dark" data-material-issue-job="${esc(cur?.id || '')}">+ Material Issue</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span class="col-complete">Complete Date</span><span class="col-rate">Rate</span><span class="col-remarks">Remarks</span><span class="col-photos">Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add Task</button><button type="button" class="btn btn-sm btn-dark" data-material-issue-job="${esc(cur?.id || '')}">+ Material Issue</button><button type="button" class="btn btn-sm" data-material-return-job="${esc(cur?.id || '')}">+ Material Return</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept="${f.accept || '.pdf,image/*'}">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
@@ -1604,7 +1604,7 @@
     wrap.addEventListener('keydown', (event) => { if (event.key === 'Escape') (onClose || closeDrawer)(); });
   }
 
-  function openForm(ent, id, seed, note, readOnly, onClose) {
+  function openForm(ent, id, seed, note, readOnly, onClose, titleOverride) {
     let cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
     const showLoginFields = ent === 'users' && !readOnly && ME?.role === 'admin';
     const amcAction = ent === 'amcContracts' && rec
@@ -1631,7 +1631,7 @@
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}${readOnly ? ' ro' : ''}" role="dialog" aria-modal="true" aria-labelledby="dh">
-      <div class="drawer-h"><div><h2 id="dh">${rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one)}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
+      <div class="drawer-h"><div><h2 id="dh">${titleOverride || (rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one))}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
@@ -1834,7 +1834,8 @@
 
   // ---------- events & router ----------
   document.addEventListener('click', (e) => {
-    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch); const materialIssue = e.target.closest('[data-material-issue-job]'); if (materialIssue?.dataset.materialIssueJob) { const job = all('serviceJobs').find((r) => r.id === materialIssue.dataset.materialIssueJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service' }); }
+    const dispatch = e.target.closest('[data-dispatch]'); if (dispatch) return openDispatchForm(dispatch.dataset.dispatch); const materialIssue = e.target.closest('[data-material-issue-job]'); if (materialIssue?.dataset.materialIssueJob) { const job = all('serviceJobs').find((r) => r.id === materialIssue.dataset.materialIssueJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service', materialType: 'Issue' }, '', false, null, 'New Material Issue'); }
+    const materialReturn = e.target.closest('[data-material-return-job]'); if (materialReturn?.dataset.materialReturnJob) { const job = all('serviceJobs').find((r) => r.id === materialReturn.dataset.materialReturnJob); if (job) return openForm('challans', null, { date: today(), jobNo: E.serviceJobs.label(job), customer: job.customer, type: 'Service', materialType: 'Return' }, '', false, null, 'New Material Return'); }
     const trade = e.target.closest('[data-trade-action]');
     if (trade) return tradingAction(trade.dataset.id, trade.dataset.tradeAction);
     const ra = e.target.closest('[data-rowact]');
