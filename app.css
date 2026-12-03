@@ -421,3 +421,5 @@ tbody tr{cursor:default}
 .dispatch-table-wrap{overflow-x:auto}.dispatch-items{width:100%;border-collapse:collapse;font-size:13px}.dispatch-items th,.dispatch-items td{padding:9px 10px;border:1px solid #CBD5E1;text-align:left}.dispatch-items th{background:#EFF6FF;color:#1E3A8A;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.dispatch-items input{width:100%;min-height:34px}
 
 .task-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.job-items-table th.col-complete,.job-items-table td.col-complete,.subhead .col-complete,.subrow>.col-complete{background:#EFF6FF!important}.job-items-table th.col-rate,.job-items-table td.col-rate,.subhead .col-rate,.subrow>.col-rate{background:#F0FDF4!important}.job-items-table th.col-remarks,.job-items-table td.col-remarks,.subhead .col-remarks,.subrow>.col-remarks{background:#FFF7ED!important}.job-items-table th.col-photos,.job-items-table td.col-photos,.subhead .col-photos,.subrow>.col-photos{background:#FDF2F8!important}
