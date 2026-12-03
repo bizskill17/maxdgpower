@@ -149,7 +149,7 @@ td{overflow-wrap:break-word}
 /* Job items as a bordered grid */
 .subs{display:flex;flex-direction:column;gap:10px}
 .subgrid{border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;background:#fff}
-.subhead,.subrow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1.05fr) minmax(0,1.2fr) minmax(0,1.05fr) minmax(0,1.5fr) minmax(0,1.6fr) 46px}
+.subhead,.subrow{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1.05fr) minmax(0,1.2fr) minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.6fr) 46px}
 .subhead{background:#F1F5F9}
 .subhead span{font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.04em;padding:8px 10px;border-right:1px solid #CBD5E1;border-bottom:1px solid #CBD5E1}
 .subs .subrow>*{border:0;border-right:1px solid #CBD5E1;border-bottom:1px solid #CBD5E1;border-radius:0}

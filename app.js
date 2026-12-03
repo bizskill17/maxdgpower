@@ -666,6 +666,7 @@
       <input class="s-assigned" type="date" value="${esc(t.assigned || today())}" aria-label="Assigned date">
       <select class="s-who" aria-label="Assignee"><option value="">${eng.length ? 'Assignee' : 'Add users in Masters'}</option>${eng.map((o) => `<option${o === t.assignee ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <input class="s-done" type="date" value="${esc(t.completed || '')}" aria-label="Complete date">
+      <input class="s-rate" type="number" step="any" min="0" value="${esc(t.rate || '')}" placeholder="Rate" aria-label="Rate">
       <textarea class="s-rem" rows="1" placeholder="Remarks" aria-label="Remarks">${esc(t.remarks || '')}</textarea>
       ${jobItemPhotoEditor(t.photos || [])}
       <button type="button" class="x" data-sub="del" aria-label="Remove job item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
@@ -692,7 +693,7 @@
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
       page = Math.min(page, Math.max(1, Math.ceil(list.length / pageSize)));
       const pageRows = list.slice((page - 1) * pageSize, page * pageSize);
-      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete task ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
+      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Rate</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Rate">${commonJobCell(r, 'rate')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete task ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No tasks yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add task”.'}</p></div>`;
       const wrapper = table.querySelector('.tbl-wrap');
       if (wrapper) wrapper.scrollLeft = scrollLeft;
@@ -800,6 +801,7 @@
     if (key === 'status') return badge(row.status);
     if (row.itemIndex != null) {
       if (key === 'completed') return `<input class="job-item-date" type="date" data-job-item-field="completed" value="${esc(row.completed || '')}" aria-label="Complete Date">`;
+      if (key === 'rate') return `<input class="job-item-rate" type="number" min="0" step="any" data-job-item-field="rate" value="${esc(row.rate || '')}" aria-label="Rate">`;
       if (key === 'remarks') return `<textarea class="job-item-remarks" rows="1" data-job-item-field="remarks" aria-label="Remarks">${esc(row.remarks || '')}</textarea>`;
       if (key === 'photos') return jobItemPhotoEditor(row.photos);
     }
@@ -843,6 +845,8 @@
           saveInlineJobItem(row, { completed: field.value }, tr);
           if (jobItemFilterStatus(row) !== previous) onStatusChange();
         }
+      } else if (field.dataset.jobItemField === 'rate') {
+        saveInlineJobItem(row, { rate: field.value.trim() }, tr);
       } else if (field.dataset.jobItemField === 'remarks') {
         saveInlineJobItem(row, { remarks: field.value.trim() }, tr);
       } else if (field.matches('.s-file')) {
@@ -1469,7 +1473,7 @@
       if (!list.length) list = [{}];
       return `<div class="subs${f.orderItems ? ' order-lines' : ''}" id="${id}"><div class="subgrid"><div class="subhead" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => `<span>${esc(c.l)}</span>`).join('')}<span></span></div><div class="sublist" data-field="${f.k}">${list.map((r, i) => lineRow(f, r, f.orderItems && i === list.length - 1)).join('')}</div></div>${f.orderItems ? `<div class="order-total"><span>Order Total</span><strong id="${id}_total">₹ 0.00</strong></div>` : `<button type="button" class="btn btn-sm" data-line="add" data-field="${f.k}">+ Add item</button>`}</div>`;
     }
-    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
+    if (f.t === 'subtasks') { const list = parseSubs(v); return `<div class="subs" id="${id}"><div class="subgrid"><div class="subhead"><span>Particular</span><span>Assigned Date</span><span>Assignee</span><span>Complete Date</span><span>Rate</span><span>Remarks</span><span>Photos (max 5)</span><span></span></div><div class="sublist">${list.map(subRow).join('')}</div></div><button type="button" class="btn btn-sm" data-sub="add">+ Add job item</button></div>`; }
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept="${f.accept || '.pdf,image/*'}">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
