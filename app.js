@@ -1397,7 +1397,7 @@
       }
       if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
       else if (f.t === 'lines') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((row) => { const o = {}; f.cols.filter((c) => c.t !== 'computed').forEach((c) => { o[c.k] = row.querySelector('.l-' + c.k).value.trim(); }); return o; }).filter((o) => Object.values(o).some(Boolean)));
-      else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, remarks: r.querySelector('.s-rem').value.trim(), photos: JSON.parse(r.querySelector('.s-photos').value || '[]') })).filter((t) => t.task || t.assignee || t.photos.length));
+      else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, rate: r.querySelector('.s-rate').value.trim(), remarks: r.querySelector('.s-rem').value.trim(), photos: JSON.parse(r.querySelector('.s-photos').value || '[]') })).filter((t) => t.task || t.assignee || t.rate || t.photos.length));
       else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
       else vals[f.k] = el.value.trim();
       const miss = !!(f.req && !vals[f.k]); el.closest('.fld').classList.toggle('err', miss); if (miss && !bad) bad = el;
