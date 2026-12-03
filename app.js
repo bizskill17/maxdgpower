@@ -1189,6 +1189,7 @@
     for (const f of fields) {
       if (f.hidden || f.virtual) continue;
       const el = $('#' + prefix + f.k);
+      if (prefix === 'f_' && ['visitTo', 'chargeable', 'followUpDate'].includes(f.k) && el?.closest('.fld')?.hidden) continue;
       if (f.showIf && el.closest('.fld').hidden) { vals[f.k] = ''; continue; }
       if (f.t === 'file') {
         const file = el.files && el.files[0];
@@ -1513,13 +1514,29 @@
     });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#qa')) (onClose || closeDrawer)(); });
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
+    if (ent === 'leads') {
+      const type = wrap.querySelector('#f_type');
+      const syncTradingFields = () => {
+        const trading = type.value === 'Trading';
+        for (const key of ['visitTo', 'chargeable', 'followUpDate']) {
+          const field = wrap.querySelector('#f_' + key)?.closest('.fld');
+          if (!field) continue;
+          const followUp = location.hash.split('?')[0] === '#/trading/followups';
+          field.hidden = key === 'followUpDate' ? !(trading && followUp) : trading;
+        }
+      };
+      syncTradingFields();
+      wrap.addEventListener('change', (event) => {
+        if (event.target === type) syncTradingFields();
+      });
+    }
     wrap.addEventListener('input', onGrow); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
       if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, jobDocumentEntity(ent, data));
-      if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
+      if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { if (ent === 'leads' && fl.querySelector('#f_followUpDate')) return; const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
     });
     wrap.addEventListener('change', async (e) => {
