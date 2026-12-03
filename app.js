@@ -597,7 +597,7 @@
   function challanTable(dcs) {
     return dcs.length ? `<table class="infotbl"><thead><tr><th>Type</th><th>Challan No</th><th>Date</th><th>Items</th><th>Dispatch Through</th><th>CN No.</th></tr></thead><tbody>${dcs.map((c) => `<tr><td>${esc(c.materialType || 'Issue')}</td><td>${esc(c.no)}</td><td>${esc(fmtDate(c.date))}</td><td>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') || esc(c.items || '')}</td><td>${esc(c.dispatch || '')}</td><td>${esc(c.cnNo || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No material issues or returns for this job yet.</p>';
   }
-  function jobInfoHtml(jobVal, ent) {
+  function jobInfoHtml(jobVal, ent, editable = false) {
     const job = byNoPrefix(ent, jobVal);
     if (!job) return '<p class="hint" style="margin:0">Select a Job No. to see its job items and delivery challans.</p>';
     if (ent !== 'serviceJobs') {
@@ -631,7 +631,7 @@
     const chosenKeys = new Set(chosenMaterial.map((row) => (row.item || '') + '|' + (row.unit || '')));
     if (selectedMaterialKeys.size || chosenKeys.size) challanItems = challanItems.filter((row) => selectedMaterialKeys.has((row.item || '') + '|' + (row.unit || '')) || chosenKeys.has((row.item || '') + '|' + (row.unit || '')));
     const showMaterialBalance = !!(cur?.pendingMaterialInvoice || cur?.pendingTaskInvoice);
-    const editableMaterial = showMaterialBalance || !!cur?.invoiceEditing;
+    const editableMaterial = !cur?.invoiceReadOnly && (editable || showMaterialBalance);
     const savedLineFor = (row) => savedMaterialLines.find((x) => x.item === row.item && (x.unit || '') === (row.unit || '')) || savedMaterialLines.find((x) => x.item === row.item) || {};
     const t2 = challanItems.length ? `<table class="infotbl"><thead><tr>${showMaterialBalance ? '<th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th><th>Invoice Qty</th><th>Rate</th><th>Amount</th>' : '<th>Item</th><th>Unit</th><th>Invoice Qty</th><th>Rate</th><th>Amount</th>'}</tr></thead><tbody>${challanItems.map((row) => {
       const line = savedLineFor(row);
@@ -1575,7 +1575,7 @@
     return recs.map((r) => E[f.ref].label(r));
   }
   let cur = {};
-  function input(f, v) {
+  function input(f, v, editable = false) {
     const id = 'f_' + f.k; const val = esc(v ?? '');
     if (f.t === 'select') return `<select id="${id}" name="${f.k}">${f.req && !f.placeholder ? '' : `<option value="">${esc(f.placeholder || '')}</option>`}${f.o.map((o) => `<option${String(v) === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
     if (f.t === 'textarea') return `<textarea id="${id}" name="${f.k}">${val}</textarea>`;
@@ -1590,7 +1590,7 @@
       return `<div class="refrow"><div class="multi" id="${id}" role="group" aria-label="${esc(f.l)}">${multiHtml(f, v)}</div>${plus}</div>`;
     }
     if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Material Issues & Returns</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
-    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, jobDocumentEntity('invoices', cur))}</div>`;
+    if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, jobDocumentEntity('invoices', cur), editable)}</div>`;
     if (f.t === 'lines') {
       let list = parseLines(v);
       if (!list.length && f.orderItems && typeof v === 'string' && v.trim()) list = v.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).map((item) => ({ item }));
@@ -1773,7 +1773,7 @@
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     if (ent === 'challans' && data.type === 'Service') cfg = { ...cfg, fields: cfg.fields.filter((f) => !['dispatch', 'cnNo'].includes(f.k)) };
     closeDrawer(); cur = data;
-    if (ent === 'invoices') cur.invoiceEditing = !readOnly;
+    if (ent === 'invoices') cur.invoiceReadOnly = !!readOnly;
     const formTitle = (titleOverride ? String(titleOverride).replace(/^(New\s+)+/, '') : titleOverride) || (ent === 'challans' && data.type === 'Service' ? (data.materialType === 'Return' ? 'Material Return' : 'Material Issue') : '');
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
@@ -1781,7 +1781,7 @@
       <div class="drawer-h"><div><h2 id="dh">${formTitle ? (rec ? (readOnly ? 'View ' : '') + formTitle : 'New ' + formTitle) : (rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one))}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
       <button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
-        ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo') && !(ent === 'invoices' && f.k === 'remarks')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k])}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
+        ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo') && !(ent === 'invoices' && f.k === 'remarks')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k], !readOnly)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
         ${showLoginFields ? `<div class="fld"><label for="staff-login-id">Login ID</label>
           <input id="staff-login-id" type="text" value="${esc(currentLogin)}" maxlength="60" autocomplete="off" spellcheck="false" autocapitalize="none"></div>
         <div class="fld"><label for="staff-login-password">Password</label>
@@ -1914,7 +1914,7 @@
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
-      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, jobDocumentEntity(ent, data));
+      if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, jobDocumentEntity(ent, data), !readOnly);
       if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { if (ent === 'leads' && fl.querySelector('#f_followUpDate')) return; const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
     });
