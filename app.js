@@ -49,7 +49,7 @@
   };
   const st = (o, def) => ({ k: 'status', l: 'Status', t: 'select', o, req: true, def: def || o[0] });
 
-  const jobLeadField = { ...F.leadNo, filterRef: (lead) => canCancelLead(lead) };
+  const jobLeadField = { ...F.leadNo, req: true, filterRef: (lead) => canCancelLead(lead) };
 
   const quoteFields = [
     { k: 'quoteNo', l: 'Quotation No', t: 'text', req: true },
@@ -1700,7 +1700,7 @@
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     if (ent === 'challans' && data.type === 'Service') cfg = { ...cfg, fields: cfg.fields.filter((f) => !['dispatch', 'cnNo'].includes(f.k)) };
     closeDrawer(); cur = data;
-    const formTitle = titleOverride || (ent === 'challans' && data.type === 'Service' ? (data.materialType === 'Return' ? 'Material Return' : 'Material Issue') : '');
+    const formTitle = (titleOverride && titleOverride.startsWith('New ') ? titleOverride.slice(4) : titleOverride) || (ent === 'challans' && data.type === 'Service' ? (data.materialType === 'Return' ? 'Material Return' : 'Material Issue') : '');
     const wrap = document.createElement('div'); wrap.className = 'overlay'; wrap.id = 'overlay';
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}${readOnly ? ' ro' : ''}" role="dialog" aria-modal="true" aria-labelledby="dh">
