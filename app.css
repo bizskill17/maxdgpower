@@ -419,3 +419,5 @@ tbody tr{cursor:default}
 .order-line-actions{display:flex;align-items:center;justify-content:center;gap:4px}.order-line-actions .order-add-item{width:30px;height:30px;border-radius:7px;border:1px solid #93C5FD;background:#DBEAFE;color:#1D4ED8}
 
 .dispatch-table-wrap{overflow-x:auto}.dispatch-items{width:100%;border-collapse:collapse;font-size:13px}.dispatch-items th,.dispatch-items td{padding:9px 10px;border:1px solid #CBD5E1;text-align:left}.dispatch-items th{background:#EFF6FF;color:#1E3A8A;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.dispatch-items input{width:100%;min-height:34px}
+
+.task-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
