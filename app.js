@@ -1184,14 +1184,14 @@
     const entry = stage === 'Quotation Required';
     if (!follow && stage !== lead.status) return;
     const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
-    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode' }] : quoteFields;
+    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode' }] : stage === 'Pending Approval' ? [...quoteFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Cancel'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteFields;
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
     cur = lead;
     wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><h2>${esc(stage)} · ${esc(lead.no)}</h2><button class="x" type="button" aria-label="Close">×</button></div>
-      <form id="trade-form" class="drawer-b trading-form${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, ['checkedBy','sendBy'].includes(f.k) ? (lead[f.k] || ME?.name || ME?.username || '') : lead[f.k])}</div>`).join('')}${['Check Quotation','Pending Approval'].includes(stage) ? '<div class="fld wide revise-field"><label>Revise</label><button type="button" class="btn" data-revise>Revise</button></div>' : ''}</form>
-      <div class="drawer-f"><button class="btn" type="button" data-cancel>Cancel</button><span class="sp"></span><button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Approve' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
+      <form id="trade-form" class="drawer-b trading-form${follow ? ' follow-up-form' : entry ? ' quote-entry-form' : ''}" novalidate>${fields.map(f => `<div class="fld"${f.showIf ? ' hidden' : ''}><label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>${input(f, ['checkedBy','sendBy'].includes(f.k) ? (lead[f.k] || ME?.name || ME?.username || '') : lead[f.k])}</div>`).join('')}${stage === 'Check Quotation' ? '<div class="fld wide revise-field"><label>Revise</label><button type="button" class="btn" data-revise>Revise</button></div>' : ''}</form>
+      <div class="drawer-f"><button class="btn" type="button" data-cancel>Cancel</button><span class="sp"></span><button class="btn btn-primary" form="trade-form">${follow ? 'Save' : stage === 'Pending Approval' ? 'Update' : stage === 'Send Quotation' ? 'Mark as Sent' : 'Update'}</button></div></div>`;
     document.body.appendChild(wrap);
     wrap.querySelector('.x').onclick = closeDrawer;
     wrap.querySelector('[data-cancel]').onclick = () => { if (window.confirm('Are you sure you want to cancel? Any unsaved changes will be lost.')) closeDrawer(); };
@@ -1199,20 +1199,26 @@
     if (follow) form.elements.outcome.onchange = () => { form.elements.followUpDate.closest('.fld').hidden = form.elements.outcome.value !== 'Follow Up Again'; };
     if (!follow && !entry) form.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = true; });
     if (stage === 'Send Quotation' && form.elements.sendMode) form.elements.sendMode.disabled = false;
+    if (stage === 'Pending Approval') ['approvalDecision','approvalRemarks'].forEach(k => { if (form.elements[k]) form.elements[k].disabled = false; });
     const finish = (patch) => { update('leads', id, patch); closeDrawer(); route(); };
     const revise = wrap.querySelector('[data-revise]');
     if (revise) revise.onclick = () => { if (window.confirm('Are you sure you want to revise this quotation? It will return to Quotation Required.')) finish({ status: 'Quotation Required' }); };
     form.onsubmit = async event => {
       event.preventDefault();
       if (entry && form.elements.quotePdf.files[0] && !/\.pdf$/i.test(form.elements.quotePdf.files[0].name)) return toast('Select a PDF file');
-      const patch = follow || entry ? await collect(fields, 'f_', lead) : stage === 'Send Quotation' ? await collect(fields.filter(f => ['sendBy','sendMode'].includes(f.k)), 'f_', lead) : {};
+      const patch = follow || entry ? await collect(fields, 'f_', lead) : stage === 'Send Quotation' ? await collect(fields.filter(f => ['sendBy','sendMode'].includes(f.k)), 'f_', lead) : stage === 'Pending Approval' ? await collect(fields.filter(f => ['approvalDecision','approvalRemarks'].includes(f.k)), 'f_', lead) : {};
       if (!patch) return;
       if (stage === 'Check Quotation') patch.checkedBy = ME?.name || ME?.username || '';
+      if (stage === 'Pending Approval' && ['Revise','Cancel'].includes(patch.approvalDecision) && !window.confirm(`Are you sure you want to ${patch.approvalDecision.toLowerCase()} this quotation?`)) return;
       if (follow) {
         patch.status = patch.outcome === 'Cancel Lead' ? 'Cancelled' : patch.outcome;
         delete patch.outcome;
         if (patch.status !== 'Follow Up Again') patch.followUpDate = '';
         if (patch.status === 'Quotation Required') patch.quoteRequired = 'Yes';
+      } else if (stage === 'Pending Approval') {
+        const decision = patch.approvalDecision;
+        patch.status = decision === 'Revise' ? 'Quotation Required' : decision === 'Cancel' ? 'Cancelled' : 'Quotation Approved';
+        delete patch.approvalDecision;
       } else {
         patch.status = quoteStages[quoteStages.indexOf(stage) + 1] || 'Quotation Approved';
       }
