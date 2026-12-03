@@ -413,3 +413,5 @@ tbody tr{cursor:default}
 .pagination>div{display:flex;gap:6px}.pagination .btn{min-height:32px;padding:4px 10px;font-size:12px}.pagination .btn:disabled{opacity:.45;cursor:not-allowed}
 
 .order-lines .order-total{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:10px 4px 4px;color:#334155;font-size:13px}.order-lines .order-total strong{font-size:15px;color:#0F172A}.order-lines .l-amount{display:block;min-height:38px;padding:10px 4px;text-align:right;font-size:13px;font-weight:650;white-space:nowrap}.order-lines .subrow input[type=number]{text-align:right}
+
+.order-add-row{display:flex;justify-content:flex-end;margin-top:4px}.order-add-item{width:38px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid #2563EB;border-radius:8px;background:#EFF6FF;color:#1D4ED8;cursor:pointer;padding:0}.order-add-item:hover{background:#DBEAFE}
