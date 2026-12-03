@@ -64,7 +64,7 @@
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Job Items', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
+      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Tasks', t: 'subtasks', wide: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
       cols: ['no', 'date', 'leadNo', 'customer', 'site', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: { status: 'Complete', source: 'Service', amount: (r) => (+r.serviceCharge || 0) + (+r.partsAmount || 0) } },
 
@@ -206,13 +206,13 @@
         { id: 'challans', label: 'Delivery Challans', view: 'commonJobs' },
         { id: 'invoices', label: 'Invoices', view: 'commonJobs' },
       ] },
-    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Job Items', 'Delivery Challan', 'Complete Job', 'Invoice to Accounts'],
+    service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Delivery Challan', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: canCancelLead, noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
-        { id: 'subtasks', label: 'Job Items', view: 'subtasks' },
+        { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
         { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
       ] },
@@ -680,8 +680,8 @@
     const rows = []; all('serviceJobs').forEach((j) => parseSubs(j.subtasks).forEach((t, i) => rows.push({ ...t, photos: t.photos || [], n: i + 1, job: j, rec: j, itemIndex: i, detail: t.task, date: t.assigned, inlineIndex: rows.length, status: subStatus(t) })));
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
     let active = q.get('status') || ''; let who = ''; let term = ''; let page = 1; const pageSize = 20;
-    main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
-      <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search job items…" id="q" aria-label="Search job items">
+    main.innerHTML = `<div class="page-head"><div><h1>Tasks</h1></div></div>
+      <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search tasks…" id="q" aria-label="Search tasks">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
       <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div></div><div id="rows"></div></div>`;
     const table = $('#rows');
@@ -692,8 +692,8 @@
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
       page = Math.min(page, Math.max(1, Math.ceil(list.length / pageSize)));
       const pageRows = list.slice((page - 1) * pageSize, page * pageSize);
-      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete job item ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
-        : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add job item”.'}</p></div>`;
+      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table"><thead><tr><th>Job No</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Remarks</th><th>Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr data-job-item-row="${r.inlineIndex}"><td class="no" data-label="Job No">${esc(r.job.no)} · #${r.n}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td data-label="Remarks">${commonJobCell(r, 'remarks')}</td><td data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns"><button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}" aria-label="Delete task ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>`).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
+        : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No tasks yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add task”.'}</p></div>`;
       const wrapper = table.querySelector('.tbl-wrap');
       if (wrapper) wrapper.scrollLeft = scrollLeft;
       requestAnimationFrame(() => growAll(table));
@@ -713,7 +713,7 @@
       const d = e.target.closest('[data-delitem]'); if (!d) return; e.stopPropagation();
       const job = all('serviceJobs').find((j) => j.id === d.dataset.delitem); if (!job) return;
       const items = parseSubs(job.subtasks); const it = items[+d.dataset.n - 1];
-      if (!window.confirm(`Delete job item "${it ? it.task : ''}" from ${job.no}?`)) return;
+      if (!window.confirm(`Delete task "${it ? it.task : ''}" from ${job.no}?`)) return;
       items.splice(+d.dataset.n - 1, 1); setField('serviceJobs', job.id, 'subtasks', JSON.stringify(items));
       toast('Job item deleted'); route();
     });
