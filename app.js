@@ -765,7 +765,7 @@
     const materialByJob = new Map();
     if (invoiceMode) {
       all('challans').filter((c) => c.jobNo).forEach((c) => {
-        const job = all('serviceJobs').find((j) => j.no === c.jobNo);
+        const job = all('serviceJobs').find((j) => c.jobNo === j.no || String(c.jobNo).startsWith(j.no + ' '));
         if (!job) return;
         const items = materialByJob.get(job.no) || new Map();
         const lines = parseLines(c.lines);
@@ -793,9 +793,9 @@
     const selectedMaterialItems = new Set();
     const materialKey = (jobNo, row) => jobNo + '|' + row.item + '|' + row.unit;
     const materialSection = (jobNo) => {
-      const available = [...(materialByJob.get(jobNo)?.values() || [])].filter((row) => row.issue - row.returned - row.invoiced > 0);
-      if (!available.length) return '';
-      return `<tr><td colspan="12"><div style="padding:12px 8px"><strong>Material available for invoice</strong><div class="tbl-wrap"><table class="infotbl" style="width:100%;margin-top:8px"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th><th>Invoice Qty</th><th>Actions</th></tr></thead><tbody>${available.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${row.issue}</td><td>${row.issue}</td><td>${row.returned}</td><td>${row.issue - row.returned - row.invoiced}</td><td>${row.invoiced}</td><td><input type="checkbox" class="material-pending-select" data-key="${esc(materialKey(jobNo, row))}" aria-label="Select ${esc(row.item)}"></td></tr>`).join('')}</tbody></table></div></div></td></tr>`;
+      const available = [...(materialByJob.get(jobNo)?.values() || [])].filter((row) => row.issue > 0);
+      if (!available.length) return `<tr><td colspan="12" style="padding:12px 16px"><strong>Material</strong><p class="hint">No material issued for this job.</p></td></tr>`;
+      return `<tr><td colspan="12"><div style="padding:12px 8px"><strong>Material</strong><div class="tbl-wrap"><table class="infotbl" style="width:100%;margin-top:8px"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th><th>Invoice Qty</th><th>Actions</th></tr></thead><tbody>${available.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${row.issue}</td><td>${row.issue}</td><td>${row.returned}</td><td>${row.issue - row.returned}</td><td>${row.invoiced}</td><td><input type="checkbox" class="material-pending-select" data-key="${esc(materialKey(jobNo, row))}" aria-label="Select ${esc(row.item)}"${row.issue - row.returned - row.invoiced <= 0 ? ' disabled title="Already invoiced"' : ''}></td></tr>`).join('')}</tbody></table></div></div></td></tr>`;
     };
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
     let active = item.taskStatus || q.get('status') || ''; let who = ''; let term = ''; let page = 1; const pageSize = 20; const selectedInvoiceItems = new Set();
