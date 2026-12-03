@@ -1872,7 +1872,7 @@
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
-      if (data.pendingMaterialInvoice || data.pendingTaskInvoice) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value })).filter((x) => x.qty !== ''));
+      if (data.pendingMaterialInvoice || data.pendingTaskInvoice) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: wrap.querySelector('.material-invoice-rate[data-item="' + el.dataset.item + '"][data-unit="' + (el.dataset.unit || '') + '"]')?.value || '', amount: wrap.querySelector('.material-invoice-amount[data-item="' + el.dataset.item + '"][data-unit="' + (el.dataset.unit || '') + '"]')?.textContent || '0' })).filter((x) => x.qty !== ''));
       if (ent === 'counterSales') {
         const lines = parseLines(vals.items);
         const calculated = lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.rate) || 0), 0);
