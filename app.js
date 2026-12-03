@@ -1664,10 +1664,13 @@
           const selected = jobSelect.value;
           const job = all('serviceJobs').find((r) => r.no === selected || E.serviceJobs.label(r) === selected);
           const issues = job ? all('challans').filter((c) => c.materialType !== 'Return' && (c.jobNo === job.no || c.jobNo === E.serviceJobs.label(job) || String(c.jobNo || '').startsWith(job.no + ' '))) : [];
-          history.innerHTML = issues.length
-            ? `<h3>Previous Material Issues</h3><div class="material-history-list">${issues.map((c) => `<div class="material-history-row"><strong>${esc(c.no)}</strong><span>${esc(fmtDate(c.date))}</span><span>${parseLines(c.lines).map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join(', ') || esc(c.items || '—')}</span></div>`).join('')}</div>`
-            : '<h3>Previous Material Issues</h3><p class="hint">No material issues against this Job.</p>';
-        wrap.querySelector('#f_jobNo')?.closest('.fld')?.insertAdjacentElement('afterend', history);
+          const rows = issues.map((c) => {
+            const items = parseLines(c.lines).map((x) => esc((x.item || '') + (x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''))).join(', ') || esc(c.items || '—');
+            return '<div class="material-history-row"><strong>' + esc(c.no) + '</strong><span>' + esc(fmtDate(c.date)) + '</span><span>' + items + '</span></div>';
+          }).join('');
+          history.innerHTML = issues.length ? '<h3>Previous Material Issues</h3><div class="material-history-list">' + rows + '</div>' : '<h3>Previous Material Issues</h3><p class="hint">No material issues against this Job.</p>';
+        };
+        jobSelect.closest('.fld')?.insertAdjacentElement('afterend', history);
         renderHistory();
         jobSelect.addEventListener('change', renderHistory);
       }
