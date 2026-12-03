@@ -253,11 +253,10 @@
   };
   const BUSINESS_LINES = ['service', 'trading', 'rental'];
   const HOME_TILES = [
-    { key: 'leads', label: 'Leads', href: '#/leads/service', color: M.leads.color },
-    { key: 'jobs', label: 'Jobs', href: '#/jobs', color: '#EA580C' },
-    { key: 'masters', label: 'Master', href: '#/masters', color: M.masters.color },
+    ...BUSINESS_LINES.map((key) => ({ key, label: M[key].name, href: '#/' + key, color: M[key].color })),
     { key: 'amc', label: 'AMC', href: '#/amc/calendar', color: M.amc.color },
     { key: 'quotations', label: 'Quotation', href: '#/quotations/all', color: M.quotations.color },
+    { key: 'masters', label: 'Master', href: '#/masters', color: M.masters.color },
   ];
 
   // ---------- store: MySQL database through api/ ----------
