@@ -203,7 +203,7 @@
         { id: 'dashboard', label: 'Dashboard', view: 'commonJobs' },
         { id: 'jobs', label: 'Jobs', view: 'commonJobs' },
         { id: 'subtasks', label: 'Job Items', view: 'commonJobs' },
-        { id: 'challans', label: 'Delivery Challans', view: 'commonJobs' },
+        { id: 'challans', label: 'Material', view: 'commonJobs' },
         { id: 'invoices', label: 'Invoices', view: 'commonJobs' },
       ] },
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
@@ -235,7 +235,7 @@
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' } },
         { id: 'jobs', label: 'Jobs', entity: 'rentalJobs' },
         { id: 'subtasks', label: 'Job Items', view: 'rentalItems' },
-        { id: 'challans', label: 'Delivery Challans', entity: 'challans', filter: { type: 'Rental' } },
+        { id: 'challans', label: 'Material', entity: 'challans', filter: { type: 'Rental' } },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Rental' } },
       ] },
     amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts',
@@ -602,7 +602,7 @@
     if (ent !== 'serviceJobs') {
       const rows = listedJobItems(ent, job).map((part) => [esc(part)]);
       return `<h3 class="infoh">Job Items — ${esc(job.no)}</h3>${detailTable(['Particular'], rows, 'No job items on this job.')}
-        <h3 class="infoh">Delivery Challans</h3>${challanTable(challansFor(job.no))}`;
+        <h3 class="infoh">Material</h3>${challanTable(challansFor(job.no))}`;
     }
     const selected = parseSubs(cur?.selectedItems || '[]');
     const selectedTasks = selected.length ? new Set(selected.map((t) => t.task + '|' + (t.assigned || ''))) : null;
@@ -623,7 +623,7 @@
     });
     const challanItems = [...materialTotals.values()];
     const t2 = challanItems.length ? `<table class="infotbl"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th></tr></thead><tbody>${challanItems.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.issue))}</td><td>${esc(String(row.returned))}</td><td>${esc(String(row.issue - row.returned))}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
-    return `<h3 class="infoh">Tasks — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Delivery Challans</h3>${t2}`;
+    return `<h3 class="infoh">Tasks — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Material</h3>${t2}`;
   }
   function itemOptions(v) {
     const opts = all('items').map((r) => E.items.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
@@ -913,7 +913,7 @@
   function viewCommonJobs(main, item) {
     const types = Object.keys(COMMON_JOB_TYPES);
     if (item.id === 'dashboard') {
-      const label = { jobs: 'Jobs', subtasks: 'Job Items', challans: 'Delivery Challans', invoices: 'Invoices' };
+      const label = { jobs: 'Jobs', subtasks: 'Job Items', challans: 'Material', invoices: 'Invoices' };
       main.innerHTML = `<div class="page-head"><h1>Jobs Dashboard</h1></div>
         <div class="mgrid">${Object.keys(COMMON_JOB_VIEWS).map((id) => {
           const count = commonJobRows(id).length;
