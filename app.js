@@ -80,9 +80,11 @@
 
     invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, { ...F.branch, lockBy: 'jobNo', lockAlways: true },
-        { k: 'billNo', l: 'Bill No.', t: 'text', req: true }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB', req: true }, { k: 'billDate', l: 'Bill Date', t: 'date', req: true }, { k: 'billAmount', l: 'Bill Amount (₹)', t: 'money', req: true }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
-        { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
-        { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
+        { k: 'billNo', l: 'Bill No.', t: 'text', req: true }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB', req: true }, { k: 'billDate', l: 'Bill Date', t: 'date', req: true }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
+        { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
+        { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
+        { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
+        { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billNo', 'billDate', 'billAmount', 'pdf'], noChips: true },
 
     customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
@@ -1663,7 +1665,7 @@
     if (f.t === 'yesno') return `<div class="seg" id="${id}" role="radiogroup" aria-label="${esc(f.l)}">${['Yes', 'No'].map((o) => `<label><input type="radio" name="${id}" value="${o}"${String(v) === o ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div>`;
     if (f.t === 'file') return `<input id="${id}" name="${f.k}" type="file" accept="${f.accept || '.pdf,image/*'}">${v ? `<a class="hint" href="${esc(v)}" download="${esc(cur[f.k + 'Name'] || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}`;
     const type = f.t === 'money' || f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : f.t === 'tel' ? 'tel' : f.t === 'email' ? 'email' : 'text';
-    return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}">`;
+    return `<input id="${id}" name="${f.k}" type="${type}"${type === 'number' ? ' step="any" inputmode="decimal"' : ''} value="${val}"${f.readOnly ? ' readonly' : ''}>`;
   }
   const JOB_RECORDS = {
     serviceJobs: [['challans', 'jobNo'], ['fsr', 'jobNo'], ['invoices', 'jobNo']],
@@ -1833,6 +1835,9 @@
     }
     if (!rec) cfg.fields.forEach((f) => { if (data[f.k] == null && f.def != null) data[f.k] = typeof f.def === 'function' ? f.def() : f.def; });
     if (ent === 'challans' && data.type === 'Service') cfg = { ...cfg, fields: cfg.fields.filter((f) => !['dispatch', 'cnNo'].includes(f.k)) };
+    if (ent === 'invoices' && ['Service', 'Material'].includes(data.source || 'Service')) {
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'billAmount' ? { ...f, readOnly: true } : f) };
+    }
     closeDrawer(); cur = data;
     if (ent === 'invoices') cur.invoiceReadOnly = !!readOnly;
     const formTitle = (titleOverride ? String(titleOverride).replace(/^(New\s+)+/, '') : titleOverride) || (ent === 'challans' && data.type === 'Service' ? (data.materialType === 'Return' ? 'Material Return' : 'Material Issue') : '');
@@ -1861,6 +1866,32 @@
       <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
+    const refreshInvoiceTotals = () => {
+      if (ent !== 'invoices') return;
+      const amountField = wrap.querySelector('#f_billAmount');
+      const gstField = wrap.querySelector('#f_gstAmount');
+      const totalField = wrap.querySelector('#f_totalAmount');
+      const gstRateField = wrap.querySelector('#f_gstRate');
+      if (!amountField || !gstField || !totalField || !gstRateField) return;
+      if (amountField.readOnly && !readOnly) {
+        let selected = [];
+        try { selected = JSON.parse(cur.selectedItems || '[]'); } catch (e) { /* legacy record */ }
+        const taskAmount = Array.isArray(selected) ? selected.reduce((sum, task) => sum + (Number(task.rate) || 0), 0) : 0;
+        const materialAmount = [...wrap.querySelectorAll('.material-invoice-qty')].reduce((sum, qty) => {
+          const rate = qty.closest('tr').querySelector('.material-invoice-rate');
+          return sum + (Number(qty.value) || 0) * (Number(rate?.value) || 0);
+        }, 0);
+        const hasLines = Array.isArray(selected) && selected.length || wrap.querySelectorAll('.material-invoice-qty').length;
+        if (hasLines || !rec) amountField.value = (Math.round((taskAmount + materialAmount) * 100) / 100).toFixed(2);
+      }
+      const amount = Number(amountField.value) || 0;
+      const rate = Number(gstRateField.value) || 0;
+      const gst = Math.round(amount * rate) / 100;
+      gstField.value = gst.toFixed(2);
+      totalField.value = (Math.round((amount + gst) * 100) / 100).toFixed(2);
+    };
+    if (ent === 'invoices' && !readOnly) refreshInvoiceTotals();
+    if (ent === 'invoices' && readOnly && (!data.gstAmount || !data.totalAmount)) refreshInvoiceTotals();
     if (ent === 'challans' && data.type === 'Service') {
       const jobSelect = wrap.querySelector('#f_jobNo');
       if (jobSelect) {
@@ -1969,13 +2000,14 @@
         if (event.target === type) syncTradingFields();
       });
     }
-    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = String(qty * rate); } }); requestAnimationFrame(() => growAll(wrap));
+    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * 100) / 100).toFixed(2); } if (ent === 'invoices') refreshInvoiceTotals(); }); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
     if (ent === 'counterSales') refreshOrderTotals(wrap);
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
       if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, jobDocumentEntity(ent, data), !readOnly);
+      if (ent === 'invoices') refreshInvoiceTotals();
       if (e.target.id && e.target.id.startsWith('f_')) { const k = e.target.id.slice(2); wrap.querySelectorAll(`[data-showif^="${k}="]`).forEach((fl) => { if (ent === 'leads' && fl.querySelector('#f_followUpDate')) return; const show = fl.dataset.showif.split('=').slice(1).join('=') === e.target.value; fl.hidden = !show; if (show) { const i = fl.querySelector('input,select,textarea'); if (i) setTimeout(() => i.focus(), 0); } }); }
       if (e.target.classList.contains('l-item')) { const it = all('items').find((r) => E.items.label(r) === e.target.value); const u = e.target.closest('.subrow').querySelector('.l-unit'); if (it && u && it.uom) u.value = it.uom; }
     });
@@ -2005,7 +2037,9 @@
     const custEl = $('#f_customer'); if (custEl) custEl.addEventListener('change', () => fillFromCustomer(custEl.value));
     $('#frm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (ent === 'invoices') refreshInvoiceTotals();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
+      if (ent === 'invoices') vals.taxable = vals.billAmount;
       if (ent === 'invoices' && wrap.querySelector('.material-invoice-qty')) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: el.closest('tr').querySelector('.material-invoice-rate')?.value || '', amount: el.closest('tr').querySelector('.material-invoice-amount')?.textContent || '0' })).filter((x) => x.qty !== ''));
       if (ent === 'counterSales') {
         const lines = parseLines(vals.items);
