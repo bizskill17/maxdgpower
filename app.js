@@ -215,7 +215,7 @@
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
         { id: 'completed-tasks', label: 'Completed Tasks', view: 'subtasks', taskStatus: 'Completed' },
         { id: 'material-return', label: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', noAdd: true, empty: 'No material pending return' },
-        { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] } },
+        { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] }, itemLevel: true },
         { id: 'pending-invoice', label: 'Pending Invoice', entity: 'invoices', filter: { source: 'Service', status: 'Draft' }, noAdd: true, empty: 'No pending invoices' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Service' } },
       ] },
@@ -1142,6 +1142,7 @@
     const cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
       .filter((k) => mod !== 'trading' || ent !== 'leads' || k !== 'jobNo');
+    const itemRows = item.itemLevel ? base.flatMap((challan) => { const lines = parseLines(challan.lines); return (lines.length ? lines : [{ item: challan.items || '—', qty: '', unit: '', remarks: '' }]).map((line) => ({ ...challan, itemName: line.item || '—', itemQty: line.qty || '', itemUnit: line.unit || '', itemRemarks: line.remarks || '' })); }) : null;
     main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1></div>
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">+ New ${esc(item.newLabel || cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
@@ -1149,10 +1150,10 @@
       <div id="rows"></div></div>`;
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = base.filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      const rows = (item.itemLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
       const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
-      $('#rows').innerHTML = rows.length ? `${table(ent, cols, pageRows, item)}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>No.</th><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td class="no">${esc(r.no)}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.jobNo || '—')}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, item)}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
