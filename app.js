@@ -693,12 +693,12 @@
         <h3 class="infoh">Material</h3>${challanTable(challansFor(job.no))}`;
     }
     const selected = parseSubs(cur?.selectedItems || '[]');
-    let savedMaterialLines = [];
-    try { savedMaterialLines = JSON.parse(cur?.materialInvoiceLines || '[]'); } catch (e) { savedMaterialLines = []; }
-    let chosenMaterials = [];
-    try { chosenMaterials = JSON.parse(cur?.selectedMaterials || '[]'); } catch (e) { chosenMaterials = []; }
-    const hasSavedMaterials = (Array.isArray(savedMaterialLines) && savedMaterialLines.length > 0)
-      || (Array.isArray(chosenMaterials) && chosenMaterials.length > 0)
+    let taskFormSavedMaterialLines = [];
+    try { taskFormSavedMaterialLines = JSON.parse(cur?.materialInvoiceLines || '[]'); } catch (e) { taskFormSavedMaterialLines = []; }
+    let taskFormChosenMaterials = [];
+    try { taskFormChosenMaterials = JSON.parse(cur?.selectedMaterials || '[]'); } catch (e) { taskFormChosenMaterials = []; }
+    const hasSavedMaterials = (Array.isArray(taskFormSavedMaterialLines) && taskFormSavedMaterialLines.length > 0)
+      || (Array.isArray(taskFormChosenMaterials) && taskFormChosenMaterials.length > 0)
       || cur?.source === 'Material';
     const hasSelectedTaskList = cur?.selectedItems != null && cur.selectedItems !== '';
     const items = hasSelectedTaskList || hasSavedMaterials ? selected : parseSubs(job.subtasks);
