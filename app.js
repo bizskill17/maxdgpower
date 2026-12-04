@@ -1975,7 +1975,7 @@
       .flatMap(([type, records]) => records.map((rec) => [esc(E[type].one), recordButton(type, rec), badge(rec.status)]));
     return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
       : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Rate', 'Qty', 'Amount', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
-      <h4>Material</h4>${detailTable(['Item', 'Unit', 'Qty', 'Issue', 'Return', 'Balance', 'Invoice Qty'], materialRows, 'No material records yet.')}
+      ${ent === 'counterSales' ? '' : `<h4>Material</h4>${detailTable(['Item', 'Unit', 'Qty', 'Issue', 'Return', 'Balance', 'Invoice Qty'], materialRows, 'No material records yet.')}`}
       <h4>Invoices</h4>${detailTable(['Invoice No.', 'Date', 'Amount'], invoiceRows, 'No invoices yet.')}
       ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
   }
