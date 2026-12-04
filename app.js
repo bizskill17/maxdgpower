@@ -85,7 +85,7 @@
         { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
         { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'roundOff', l: 'Round Off', t: 'money' }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
         { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
-      cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount'], noChips: true },
+      cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstRate', 'gstAmount', 'roundOff', 'totalAmount'], noChips: true },
 
     customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
       fields: [F.customer, { k: 'site', l: 'Site', t: 'text' }, { k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text' }, { k: 'kva', l: 'Rating (kVA)', t: 'number', req: true }, { k: 'engineSerial', l: 'Engine serial no', t: 'text', req: true }, { k: 'altSerial', l: 'Alternator serial no', t: 'text' }, { k: 'installDate', l: 'Installation date', t: 'date' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'warranty', l: 'Coverage', t: 'select', o: ['In Warranty', 'Under AMC', 'Out of Warranty'], def: 'Out of Warranty' }],
@@ -1401,6 +1401,11 @@
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
+    if (ent === 'invoices' && (v === '' || v == null) && ['gstAmount', 'roundOff', 'totalAmount'].includes(k)) {
+      const amount = Number(r.billAmount) || 0;
+      const gst = r.gstAmount === '' || r.gstAmount == null ? Math.round(amount * (Number(r.gstRate) || 0)) / 100 : Number(r.gstAmount);
+      v = k === 'gstAmount' ? gst : k === 'roundOff' ? 0 : Math.round((amount + gst + (Number(r.roundOff) || 0)) * 100) / 100;
+    }
     if (f.t === 'lines') { const l = parseLines(v); return `<td data-label="${lab}">${l.length ? l.map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') : esc(r.items || '')}</td>`; }
     if (f.t === 'subtasks') { const l = parseSubs(v); return `<td data-label="${lab}">${l.length ? `${l.filter((t) => subStatus(t) === 'Completed').length}/${l.length} done` : '—'}</td>`; }
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
