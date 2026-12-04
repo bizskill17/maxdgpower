@@ -495,9 +495,11 @@ tbody tr{cursor:default}
 .acts .ib{cursor:none!important}
 
 @media(min-width:681px){
-  .job-items-table{width:max-content!important;min-width:100%!important;table-layout:auto!important}
-  .job-items-table th,.job-items-table td{box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
-  .job-items-table td.no,.job-items-table td[data-label="Assigned Date"]{white-space:nowrap}
+  .job-items-table{width:max-content!important;min-width:1500px!important;table-layout:auto!important}
+  .job-items-table th,.job-items-table td{box-sizing:border-box;white-space:nowrap;overflow-wrap:normal}
+  .job-items-table td[data-label="Particular"],.job-items-table td[data-label="Location"],.job-items-table td[data-label="Customer"],.job-items-table td[data-label="Assignee"],.job-items-table td[data-label="Remarks"]{white-space:normal;overflow-wrap:anywhere}
+  .job-items-table th:nth-child(5),.job-items-table td:nth-child(5){min-width:125px}
+  .job-items-table th:nth-child(6),.job-items-table td:nth-child(6){min-width:100px}
   .job-items-table .actbtns{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 }
 @media(min-width:681px){
