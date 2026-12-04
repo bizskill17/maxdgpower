@@ -434,3 +434,7 @@ tbody tr{cursor:default}
 #f_subtasks .subhead,#f_subtasks .subrow{grid-template-columns:minmax(160px,1.7fr) minmax(125px,1fr) minmax(130px,1.15fr) minmax(125px,1fr) minmax(85px,.8fr) minmax(70px,.65fr) minmax(90px,.8fr) minmax(130px,1.2fr) minmax(115px,1fr) 46px;min-width:1150px}
 #f_subtasks .s-amount{display:flex;align-items:center;padding:10px;font-size:13px;background:#f0fdf4}
 .job-items-table .job-item-qty{min-width:65px;width:75px;min-height:30px;padding:3px 5px;font-size:12px}
+
+/* Highlight the entire completed task row, including editable cells. */
+.job-items-table tr.task-completed > td,.job-items-table tr.task-completed > td.col-rate,.job-items-table tr.task-completed > td.col-remarks,.job-items-table tr.task-completed > td.col-photos{background:#DCFCE7!important}
+.job-items-table tr.task-completed input,.job-items-table tr.task-completed textarea,.job-items-table tr.task-completed select{background:#F0FDF4!important}
