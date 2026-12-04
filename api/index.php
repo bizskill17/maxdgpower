@@ -131,6 +131,47 @@ function deleteRecord(string $ent, string $id): void {
     foreach ($s['children'] as $ch) deleteChildren($ch, $id);
     db()->prepare('DELETE FROM ' . q($s['table']) . ' WHERE id = ?')->execute([$id]);
 }
+function billedJobTaskChanged(string $jobId, ?array $incoming): bool {
+    $data = loadAll();
+    $job = null;
+    foreach ($data['serviceJobs'] ?? [] as $row) if (($row['id'] ?? '') === $jobId) { $job = $row; break; }
+    if (!$job) return false;
+    $old = json_decode((string) ($job['subtasks'] ?? '[]'), true);
+    $next = $incoming === null ? [] : json_decode((string) ($incoming['subtasks'] ?? '[]'), true);
+    if (!is_array($old)) $old = [];
+    if (!is_array($next)) $next = [];
+    $billed = [];
+    foreach ($data['invoices'] ?? [] as $invoice) {
+        if (($invoice['jobNo'] ?? '') !== ($job['no'] ?? '') && !str_starts_with((string) ($invoice['jobNo'] ?? ''), (string) ($job['no'] ?? '') . ' ')) continue;
+        $lines = json_decode((string) ($invoice['selectedItems'] ?? '[]'), true);
+        if (!is_array($lines)) continue;
+        foreach ($lines as $line) if (is_array($line)) {
+            $key = (string) ($line['task'] ?? '') . "\x1f" . (string) ($line['assigned'] ?? '') . "\x1f" . (string) ($line['assignee'] ?? '');
+            $billed[$key] = true;
+        }
+    }
+    if (!$billed) return false;
+    $signature = static function (array $task): string {
+        $qty = ($task['qty'] ?? '') === '' ? 1 : (float) $task['qty'];
+        return json_encode([
+            (string) ($task['task'] ?? ''), (string) ($task['assigned'] ?? ''), (string) ($task['assignee'] ?? ''),
+            (string) ($task['completed'] ?? ''), (float) ($task['rate'] ?? 0), $qty,
+            (($task['amount'] ?? '') === '' ? round((float) ($task['rate'] ?? 0) * $qty, 2) : (float) $task['amount']), (string) ($task['remarks'] ?? ''),
+            array_values(is_array($task['photos'] ?? null) ? $task['photos'] : [])
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    };
+    $protected = static function (array $tasks) use ($billed, $signature): array {
+        $result = [];
+        foreach ($tasks as $task) {
+            if (!is_array($task)) continue;
+            $key = (string) ($task['task'] ?? '') . "\x1f" . (string) ($task['assigned'] ?? '') . "\x1f" . (string) ($task['assignee'] ?? '');
+            if (isset($billed[$key])) $result[] = $signature($task);
+        }
+        sort($result);
+        return $result;
+    };
+    return $protected($old) !== $protected($next);
+}
 function loadAll(): array {
     $pdo = db(); $by = [];
     foreach (schema() as $ent => $s) {
@@ -327,8 +368,9 @@ try {
             foreach ($ops as $op) {
                 $ent = (string) ($op['ent'] ?? ''); $id = (string) ($op['id'] ?? '');
                 if (!isset(schema()[$ent]) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id)) { $pdo->rollBack(); out(['error' => 'Bad record'], 400); }
-                if (!empty($op['del'])) { deleteRecord($ent, $id); continue; }
+                if (!empty($op['del'])) { if ($ent === 'serviceJobs' && billedJobTaskChanged($id, null)) { $pdo->rollBack(); out(['error' => 'This job has invoiced tasks and cannot be deleted'], 409); } deleteRecord($ent, $id); continue; }
                 $data = $op['data'] ?? null; if (!is_array($data)) { $pdo->rollBack(); out(['error' => 'Bad record'], 400); }
+                if ($ent === 'serviceJobs' && billedJobTaskChanged($id, $data)) { $pdo->rollBack(); out(['error' => 'An invoiced task cannot be edited or deleted'], 409); }
                 saveRecord($ent, $id, $data);
             }
             $pdo->commit();
