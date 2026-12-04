@@ -464,3 +464,9 @@ tbody tr{cursor:default}
 .task-filter-foot .btn{flex:1}
 
 .task-filter-body #who{flex:none;height:40px;max-width:none;min-height:40px}
+
+.task-filter-group-title{font-size:13px;font-weight:600;color:#334155;margin:0 0 9px}
+.task-filter-group-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+.task-filter-group-buttons button{min-height:38px;border:1px solid #CBD5E1;border-radius:9px;background:#fff;color:#334155;cursor:pointer;font-size:13px;font-weight:600}
+.task-filter-group-buttons button:hover{background:#EFF6FF}
+.task-filter-group-buttons button.on{background:#1D4ED8;color:#fff;border-color:#1D4ED8}

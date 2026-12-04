@@ -852,7 +852,23 @@
       const controls = $('#task-filter-controls', panel);
       const assignee = $('#who', main); assignee.removeAttribute('style'); assignee.classList.remove('search');
       const assigneeLabel = document.createElement('label'); assigneeLabel.textContent = 'Assignee'; assigneeLabel.appendChild(assignee); controls.appendChild(assigneeLabel);
-      const group = $('.task-group-control', main); if (group) controls.appendChild(group);
+      const group = $('.task-group-control', main);
+      if (group) {
+        group.remove();
+        const groupTitle = document.createElement('div'); groupTitle.className = 'task-filter-group-title'; groupTitle.textContent = 'Group by';
+        const groupButtons = document.createElement('div'); groupButtons.className = 'task-filter-group-buttons'; groupButtons.setAttribute('role', 'group'); groupButtons.setAttribute('aria-label', 'Group by');
+        [['job', 'Job No.'], ['assignee', 'Assignee'], ['client', 'Client'], ['date', 'Assign Date']].forEach(([value, label]) => {
+          const option = document.createElement('button'); option.type = 'button'; option.dataset.group = value; option.textContent = label;
+          option.className = value === groupBy ? 'on' : ''; option.setAttribute('aria-pressed', String(value === groupBy));
+          option.addEventListener('click', () => {
+            groupBy = value; page = 1;
+            groupButtons.querySelectorAll('button').forEach((entry) => { const selected = entry.dataset.group === value; entry.classList.toggle('on', selected); entry.setAttribute('aria-pressed', String(selected)); });
+            draw();
+          });
+          groupButtons.appendChild(option);
+        });
+        controls.append(groupTitle, groupButtons);
+      }
       const chips = $('.chips', main); if (chips) controls.appendChild(chips);
       const setOpen = (open) => { panel.hidden = !open; backdrop.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) assignee.focus(); else button.focus(); };
       button.addEventListener('click', () => setOpen(true));
@@ -865,7 +881,7 @@
       });
       $('#task-filter-clear', panel).addEventListener('click', () => {
         who = ''; groupBy = 'job'; assignedFrom = assignedTo = completedFrom = completedTo = '';
-        assignee.value = ''; $('#task-group-by', panel).value = 'job';
+        assignee.value = ''; panel.querySelectorAll('[data-group]').forEach((entry) => { const selected = entry.dataset.group === 'job'; entry.classList.toggle('on', selected); entry.setAttribute('aria-pressed', String(selected)); });
         panel.querySelectorAll('input[type="date"]').forEach((input) => { input.value = ''; });
         page = 1; draw();
       });
