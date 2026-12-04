@@ -2043,7 +2043,12 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  function downloadInvoicePdf(invoice) {
+  async function downloadInvoicePdf(invoice) {
+    let orgName = 'MAX DG POWER';
+    try {
+      const settings = await api('org_settings');
+      orgName = String(settings?.name || '').trim() || orgName;
+    } catch (e) { /* Use the default heading when settings are unavailable. */ }
     const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs.').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
     const escapePdf = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
     const money = (value) => (Number(value) || 0).toFixed(2);
@@ -2064,7 +2069,7 @@
     const startPage = () => {
       commands = [];
       box(35, 35, 525, 772);
-      text('MAX DG POWER', 297.5, 772, 23, true, 'center');
+      text(orgName, 297.5, 772, Math.min(23, 460 / Math.max(1, ascii(orgName).length * .55)), true, 'center');
       line(55, 751, 540, 751, 1.2);
       box(55, 705, 485, 34, true);
       text('INVOICE', 297.5, 714, 18, true, 'center');
