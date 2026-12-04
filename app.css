@@ -490,9 +490,7 @@ tbody tr{cursor:default}
 .action-btn{width:auto!important;min-width:62px!important;padding:0 8px!important;gap:5px;font-size:12px;font-weight:600}
 .action-btn .action-icon{display:inline-flex;align-items:center}
 
-.acts .ib{cursor:default!important}
-
-.acts .ib{cursor:none!important}
+.acts .ib{cursor:pointer!important}
 
 @media(min-width:681px){
   .job-items-table{width:max-content!important;min-width:100%!important;table-layout:auto!important}
