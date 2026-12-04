@@ -387,7 +387,7 @@
     if (ent === 'leads' && rec.type === 'Trading' && canCancelLead(rec) && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
       setField(ent, rec.id, 'status', 'Quotation Required');
     }
-    if (ent === 'leads' && rec.type === 'Service' && (rec.visitTo || rec.chargeable === 'Yes') && canCancelLead(rec)) {
+    if (ent === 'leads' && rec.type === 'Service' && String(rec.visitTo || '').trim() && canCancelLead(rec)) {
       const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
       setField('leads', rec.id, 'jobNo', job.no); setField('leads', rec.id, 'status', 'Won');
     }
