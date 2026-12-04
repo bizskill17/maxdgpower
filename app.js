@@ -683,7 +683,7 @@
     try { chosenMaterial = JSON.parse(cur?.selectedMaterials || '[]'); } catch (e) { /* older invoice */ }
     if (!Array.isArray(chosenMaterial)) chosenMaterial = [];
     const chosenKeys = new Set(chosenMaterial.map((row) => (row.item || '') + '|' + (row.unit || '')));
-    if (selectedMaterialKeys.size || chosenKeys.size) challanItems = challanItems.filter((row) => selectedMaterialKeys.has((row.item || '') + '|' + (row.unit || '')) || chosenKeys.has((row.item || '') + '|' + (row.unit || '')));
+    if (selectedMaterialKeys.size || chosenKeys.size || cur?.pendingMaterialInvoice || cur?.pendingTaskInvoice) challanItems = challanItems.filter((row) => selectedMaterialKeys.has((row.item || '') + '|' + (row.unit || '')) || chosenKeys.has((row.item || '') + '|' + (row.unit || '')));
     const showMaterialBalance = !!(cur?.pendingMaterialInvoice || cur?.pendingTaskInvoice);
     const editableMaterial = !cur?.invoiceReadOnly && (editable || showMaterialBalance);
     const savedLineFor = (row) => savedMaterialLines.find((x) => x.item === row.item && (x.unit || '') === (row.unit || '')) || savedMaterialLines.find((x) => x.item === row.item) || {};
