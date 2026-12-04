@@ -472,3 +472,7 @@ tbody tr{cursor:default}
 .task-filter-group-buttons button.on{background:#1D4ED8;color:#fff;border-color:#1D4ED8}
 
 .task-group-value{color:#B91C1C;font-weight:700}
+
+.cards tbody tr:not(.group-row),.infotbl tbody tr{transition:background-color .15s ease}
+.cards tbody tr:not(.group-row):hover>td,.infotbl tbody tr:hover>td{background:#FEF3C7!important}
+.cards tbody tr:not(.group-row):hover,.infotbl tbody tr:hover{cursor:pointer}
