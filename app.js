@@ -2338,6 +2338,7 @@
     ['input', 'change'].forEach((ev) => wrap.addEventListener(ev, clearErr));
     if (ent === 'leads') {
       const type = wrap.querySelector('#f_type');
+      if (data.type && type) { type.disabled = true; type.classList.add('locked'); }
       const syncTradingFields = () => {
         const trading = type.value === 'Trading';
         for (const key of ['visitTo', 'chargeable', 'followUpDate']) {
