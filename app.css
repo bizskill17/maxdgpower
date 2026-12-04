@@ -476,3 +476,7 @@ tbody tr{cursor:default}
 .cards tbody tr:not(.group-row),.infotbl tbody tr{transition:background-color .15s ease}
 .cards tbody tr:not(.group-row):hover>td,.infotbl tbody tr:hover>td{background:#FEF3C7!important}
 .cards tbody tr:not(.group-row):hover,.infotbl tbody tr:hover{cursor:pointer}
+
+.tbl-wrap{cursor:grab;user-select:none}
+.tbl-wrap.dragging{cursor:grabbing}
+.tbl-wrap input,.tbl-wrap button,.tbl-wrap select,.tbl-wrap textarea{user-select:text}

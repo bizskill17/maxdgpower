@@ -455,6 +455,24 @@
   }
 
   // ---------- rendering ----------
+  function enableTableDragScroll(root = document) {
+    root.querySelectorAll('.tbl-wrap:not([data-drag-scroll])').forEach((el) => {
+      el.dataset.dragScroll = '1';
+      let dragging = false; let startX = 0; let startScroll = 0;
+      el.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || event.target.closest('input,button,select,textarea,a')) return;
+        dragging = true; startX = event.clientX; startScroll = el.scrollLeft;
+        el.setPointerCapture(event.pointerId); el.classList.add('dragging');
+      });
+      el.addEventListener('pointermove', (event) => {
+        if (!dragging) return;
+        el.scrollLeft = startScroll - (event.clientX - startX);
+      });
+      const stop = () => { dragging = false; el.classList.remove('dragging'); };
+      el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop); el.addEventListener('lostpointercapture', stop);
+    });
+  }
+
   const app = () => $('#app');
   function topbar(mod) {
     const m = mod && M[mod];
@@ -936,7 +954,8 @@
         page = Math.min(page, Math.max(1, Math.ceil(grouped.length / pageSize)));
         const pageJobs = grouped.slice((page - 1) * pageSize, page * pageSize);
         table.innerHTML = grouped.length ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Job No.</th><th>Date</th><th>Lead No.</th><th>Customer</th><th>Tasks</th><th>Material</th><th class="acts">Actions</th></tr></thead><tbody>${pageJobs.map((job) => `<tr data-popup-job="${esc(job.no)}" style="cursor:pointer"><td class="no">${esc(job.no)}</td><td>${esc(fmtDate(job.date).replaceAll('-', '/'))}</td><td>${esc(String(job.leadNo || '—').split(/\s+[—–-]\s+/)[0])}</td><td>${esc(job.customer || '—')}</td><td>${list.filter((row) => row.job.no === job.no).length}</td><td>${[...(materialByJob.get(job.no)?.values() || [])].filter((row) => pendingMaterialQty(row) > 0).length}</td><td class="acts"><button type="button" class="btn btn-sm" data-popup-job="${esc(job.no)}">View</button></td></tr>`).join('')}</tbody></table></div>${paginationHtml(grouped.length, page, pageSize)}` : '<div class="empty"><h3>No pending invoice jobs</h3></div>';
-        const wrapper = table.querySelector('.tbl-wrap'); if (wrapper) wrapper.scrollLeft = scrollLeft;
+        enableTableDragScroll(table);
+      const wrapper = table.querySelector('.tbl-wrap'); if (wrapper) wrapper.scrollLeft = scrollLeft;
         main.querySelectorAll('.chip').forEach((chip) => { chip.classList.toggle('on', chip.dataset.s === active); chip.setAttribute('aria-pressed', chip.dataset.s === active); });
         return;
       }
@@ -1462,6 +1481,7 @@
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
       const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
       $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(String(r.jobNo || '—').split(' — ')[0])}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, item)}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      enableTableDragScroll($('#rows'));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
