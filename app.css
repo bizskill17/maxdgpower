@@ -489,3 +489,6 @@ tbody tr{cursor:default}
 .cards .actbtns,.infotbl .actbtns{gap:8px;position:relative;z-index:3}
 .cards .actbtns .ib,.infotbl .actbtns .ib{width:36px;height:36px;min-width:36px;min-height:36px;position:relative;z-index:4}
 .cards .actbtns .ib svg,.infotbl .actbtns .ib svg{width:18px;height:18px;stroke-width:2.2}
+
+.action-btn{width:auto!important;min-width:62px!important;padding:0 8px!important;gap:5px;font-size:12px;font-weight:600}
+.action-btn .action-icon{display:inline-flex;align-items:center}
