@@ -1578,19 +1578,27 @@
 
   function challanHasInvoicedMaterial(challan) {
     if (!challan?.jobNo) return false;
-    const job = all('serviceJobs').find((entry) => challan.jobNo === entry.no || String(challan.jobNo).startsWith(entry.no + ' '));
+    const job = all('serviceJobs').find((entry) => challan.jobNo === entry.no || String(challan.jobNo).startsWith(entry.no));
     if (!job) return false;
     const challanLines = parseLines(challan.lines);
-    if (!challanLines.length) return false;
-    const invoices = all('invoices').filter((invoice) => invoice.jobNo === job.no || String(invoice.jobNo || '').startsWith(job.no + ' '));
+    if (!challanLines.length && !challan.items) return false;
+    const invoices = all('invoices').filter((invoice) => invoice.jobNo === job.no || String(invoice.jobNo || '').startsWith(job.no));
     return invoices.some((invoice) => {
       let billedLines = [];
-      try { billedLines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { return false; }
-      if (!Array.isArray(billedLines)) return false;
-      return challanLines.some((source) => billedLines.some((billed) =>
+      try { billedLines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { billedLines = []; }
+      let selectedLines = [];
+      try { selectedLines = JSON.parse(invoice.selectedMaterials || '[]'); } catch (e) { selectedLines = []; }
+      if (!Array.isArray(billedLines)) billedLines = [];
+      if (!Array.isArray(selectedLines)) selectedLines = [];
+      const materialLines = [...billedLines, ...selectedLines];
+      const matchesLine = (source, billed) =>
         (Number(billed.qty) || 0) > 0 &&
         String(billed.item || '').trim().toLowerCase() === String(source.item || '').trim().toLowerCase() &&
-        String(billed.unit || '').trim().toLowerCase() === String(source.unit || '').trim().toLowerCase()
+        String(billed.unit || '').trim().toLowerCase() === String(source.unit || '').trim().toLowerCase();
+      if (challanLines.length && challanLines.some((source) => materialLines.some((billed) => matchesLine(source, billed)))) return true;
+      return Number(invoice.materialQtyInvoice) > 0 && (!materialLines.length || materialLines.some((billed) =>
+        (Number(billed.qty) || 0) > 0 &&
+        challanLines.some((source) => matchesLine(source, billed))
       ));
     });
   }
@@ -2529,7 +2537,7 @@
       if (ra.dataset.rowact === 'assign-visit') return assignVisit(id);
       if (ra.dataset.rowact === 'view') return openDetailRecord(ent, id);
       if (ra.dataset.rowact === 'edit') return openForm(ent, id);
-      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (r && !E[ent].noDelete && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
+      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (ent === 'challans' && r && challanHasInvoicedMaterial(r)) { toast('This material is already invoiced and cannot be deleted.'); return; } if (r && !E[ent].noDelete && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
     }
     const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
     const act = a.dataset.act;
