@@ -1684,6 +1684,7 @@
   function emptyState(ent, item) {
     if (item.empty) return `<div class="empty"><h3>${esc(item.empty)}</h3></div>`;
     if (item.noAdd) return '<div class="empty"><h3>No inactive AMCs</h3></div>';
+    if (ent === 'challans') return '';
     return `<div class="empty"><h3>No ${esc(plural(E[ent].one.toLowerCase()))} yet</h3><p>Create the first one to see it here.</p><button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}">+ New ${esc(E[ent].one)}</button></div>`;
   }
 
