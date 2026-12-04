@@ -459,17 +459,23 @@
     root.querySelectorAll('.tbl-wrap:not([data-drag-scroll])').forEach((el) => {
       el.dataset.dragScroll = '1';
       let dragging = false; let startX = 0; let startScroll = 0;
-      el.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || event.target.closest('input,button,select,textarea,a')) return;
+      const ignore = (target) => target.closest('input,button,select,textarea,a');
+      el.addEventListener('mousedown', (event) => {
+        if (event.button !== 0 || ignore(event.target)) return;
         dragging = true; startX = event.clientX; startScroll = el.scrollLeft;
-        el.setPointerCapture(event.pointerId); el.classList.add('dragging');
+        el.classList.add('dragging'); event.preventDefault();
       });
-      el.addEventListener('pointermove', (event) => {
+      el.addEventListener('mousemove', (event) => {
         if (!dragging) return;
         el.scrollLeft = startScroll - (event.clientX - startX);
       });
-      const stop = () => { dragging = false; el.classList.remove('dragging'); };
-      el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop); el.addEventListener('lostpointercapture', stop);
+      el.addEventListener('mouseleave', () => { if (dragging) { dragging = false; el.classList.remove('dragging'); } });
+      el.addEventListener('mouseup', () => { dragging = false; el.classList.remove('dragging'); });
+      el.addEventListener('wheel', (event) => {
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth) {
+          el.scrollLeft += event.deltaY; event.preventDefault();
+        }
+      }, { passive: false });
     });
   }
 

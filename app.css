@@ -477,6 +477,6 @@ tbody tr{cursor:default}
 .cards tbody tr:not(.group-row):hover>td,.infotbl tbody tr:hover>td{background:#FEF3C7!important}
 .cards tbody tr:not(.group-row):hover,.infotbl tbody tr:hover{cursor:pointer}
 
-.tbl-wrap{cursor:grab;user-select:none}
+.tbl-wrap{cursor:grab;user-select:none;touch-action:pan-y;scrollbar-gutter:stable}.tbl-wrap::-webkit-scrollbar{height:12px}.tbl-wrap::-webkit-scrollbar-thumb{background:#94A3B8;border-radius:8px}.tbl-wrap::-webkit-scrollbar-track{background:#E2E8F0}
 .tbl-wrap.dragging{cursor:grabbing}
 .tbl-wrap input,.tbl-wrap button,.tbl-wrap select,.tbl-wrap textarea{user-select:text}
