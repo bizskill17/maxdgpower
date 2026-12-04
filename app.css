@@ -470,3 +470,5 @@ tbody tr{cursor:default}
 .task-filter-group-buttons button{min-height:38px;border:1px solid #CBD5E1;border-radius:9px;background:#fff;color:#334155;cursor:pointer;font-size:13px;font-weight:600}
 .task-filter-group-buttons button:hover{background:#EFF6FF}
 .task-filter-group-buttons button.on{background:#1D4ED8;color:#fff;border-color:#1D4ED8}
+
+.task-group-value{color:#B91C1C;font-weight:700}
