@@ -826,7 +826,7 @@
     main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label || 'Tasks')}</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search tasks…" id="q" aria-label="Search tasks">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
-      <div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div></div>${invoiceMode ? '<div class="invoice-actions" id="invoice-actions"><button type="button" class="btn btn-primary" data-create-invoice disabled>Create Invoice</button></div>' : ''}<div id="rows"></div></div>`;
+      ${item.id === 'pending-tasks' ? '' : `<div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div>`}</div>${invoiceMode ? '<div class="invoice-actions" id="invoice-actions"><button type="button" class="btn btn-primary" data-create-invoice disabled>Create Invoice</button></div>' : ''}<div id="rows"></div></div>`;
     const table = $('#rows');
     const openPendingDetails = (jobNo) => {
       const job = all('serviceJobs').find((entry) => entry.no === jobNo);
@@ -870,7 +870,7 @@
     const draw = () => {
       const scrollLeft = table.querySelector('.tbl-wrap')?.scrollLeft || 0;
       const t = term.toLowerCase();
-      const list = rows.filter((r) => (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
+      const list = rows.filter((r) => (!item.taskStatus || subStatus(r) === item.taskStatus) && (!active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => String(b.assigned || '').localeCompare(String(a.assigned || '')));
       if (invoiceMode) {
         const grouped = [...new Map([...list.map((row) => [row.job.no, row.job]), ...all('serviceJobs').filter((job) => [...(materialByJob.get(job.no)?.values() || [])].some((row) => pendingMaterialQty(row) > 0)).map((job) => [job.no, job])]).values()];
