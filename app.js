@@ -80,12 +80,12 @@
 
     invoices: { one: 'Invoice', prefix: 'INV', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, { ...F.branch, lockBy: 'jobNo', lockAlways: true },
-        { k: 'billNo', l: 'Bill No.', t: 'text', req: true }, { k: 'pdf', l: 'Invoice PDF', t: 'file', accept: '.pdf', hint: 'PDF, up to 1.5 MB', req: true }, { k: 'billDate', l: 'Bill Date', t: 'date', req: true }, { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
+        { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
         { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
         { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
         { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
-      cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billNo', 'billDate', 'billAmount', 'pdf'], noChips: true },
+      cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount'], noChips: true },
 
     customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
       fields: [F.customer, { k: 'site', l: 'Site', t: 'text' }, { k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text' }, { k: 'kva', l: 'Rating (kVA)', t: 'number', req: true }, { k: 'engineSerial', l: 'Engine serial no', t: 'text', req: true }, { k: 'altSerial', l: 'Alternator serial no', t: 'text' }, { k: 'installDate', l: 'Installation date', t: 'date' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'warranty', l: 'Coverage', t: 'select', o: ['In Warranty', 'Under AMC', 'Out of Warranty'], def: 'Out of Warranty' }],
@@ -945,7 +945,7 @@
     jobs: { one: 'Job', columns: [['job', 'Job No.'], ['lead', 'Lead No.'], ['date', 'Date'], ['customer', 'Customer'], ['branch', 'Branch'], ['detail', 'Job Details']] },
     subtasks: { columns: [['job', 'Job No.'], ['customer', 'Customer'], ['detail', 'Particular'], ['assignee', 'Assignee'], ['date', 'Assigned Date'], ['completed', 'Complete Date'], ['remarks', 'Remarks'], ['photos', 'Photos (max 5)']] },
     challans: { one: 'Delivery Challan', columns: [['document', 'Challan No.'], ['job', 'Job No.'], ['date', 'Date'], ['customer', 'Customer'], ['detail', 'Delivery Items']] },
-    invoices: { one: 'Invoice', columns: [['document', 'Invoice No.'], ['job', 'Job No.'], ['date', 'Bill Date'], ['customer', 'Customer'], ['billNo', 'Bill No.'], ['amount', 'Amount']] },
+    invoices: { one: 'Invoice', columns: [['document', 'Invoice No.'], ['job', 'Job No.'], ['date', 'Date'], ['customer', 'Customer'], ['amount', 'Amount']] },
   };
 
   function commonJobDocumentType(record, view, linkedType) {
@@ -977,7 +977,7 @@
         [line.item, line.qty ? `× ${line.qty}` : '', line.unit].filter(Boolean).join(' ')) : [];
       return {
         ent: view, rec, type, document: rec.no, job: linked?.job || rec.jobNo,
-        customer: rec.customer || linked?.customer, date: rec.billDate || rec.date, billNo: rec.billNo, status: rec.status,
+        customer: rec.customer || linked?.customer, date: rec.date, status: rec.status,
         detail: items.join('\n') || rec.items,
         amount: rec.billAmount !== '' && rec.billAmount != null ? inr(rec.billAmount)
           : rec.taxable !== '' && rec.taxable != null ? inr(Number(rec.taxable) * (1 + (Number(rec.gstRate) || 0) / 100)) : '',
@@ -1783,7 +1783,7 @@
       esc(invoicedQty.has(row.item + '|' + row.unit) ? String(invoicedQty.get(row.item + '|' + row.unit)) : '—'),
     ]);
     const invoiceRows = (related.invoices || []).map((invoice) => [
-      recordButton('invoices', invoice), esc(invoice.billNo), esc(fmtDate(invoice.billDate || invoice.date)),
+      recordButton('invoices', invoice), esc(fmtDate(invoice.date)),
       inr(invoice.billAmount !== '' && invoice.billAmount != null ? invoice.billAmount
         : invoice.taxable !== '' && invoice.taxable != null ? Number(invoice.taxable) * (1 + (Number(invoice.gstRate) || 0) / 100) : null),
     ]);
@@ -1792,7 +1792,7 @@
     return `${includeItems ? `<h4>Job Items</h4>${items && !jobRows.length ? `<p class="detail-text">${esc(items)}</p>`
       : detailTable(['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Remarks', 'Status'], jobRows, 'No job items yet.')}` : ''}
       <h4>Material</h4>${detailTable(['Item', 'Unit', 'Qty', 'Issue', 'Return', 'Balance', 'Invoice Qty'], materialRows, 'No material records yet.')}
-      <h4>Invoices</h4>${detailTable(['Invoice No.', 'Bill No.', 'Bill Date', 'Amount'], invoiceRows, 'No invoices yet.')}
+      <h4>Invoices</h4>${detailTable(['Invoice No.', 'Date', 'Amount'], invoiceRows, 'No invoices yet.')}
       ${otherRows.length ? `<h4>Other Related Records</h4>${detailTable(['Record Type', 'Document No.', 'Status'], otherRows, '')}` : ''}`;
   }
 
