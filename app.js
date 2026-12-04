@@ -1812,79 +1812,114 @@
   }
 
   function downloadInvoicePdf(invoice) {
-    const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs. ').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
+    const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs.').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
     const escapePdf = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
-    const money = (value) => 'Rs. ' + (Number(value) || 0).toFixed(2);
-    const pages = []; let commands = []; let y = 780;
-    const write = (value, x = 48, size = 10) => {
-      if (y < 70) { pages.push(commands.join('')); commands = []; y = 780; }
-      commands.push(`BT /F1 ${size} Tf ${x} ${y} Td (${escapePdf(value)}) Tj ET\n`);
-      y -= size + 9;
-    };
-    const rule = () => { if (y < 70) { pages.push(commands.join('')); commands = []; y = 780; } commands.push(`0.7 w 48 ${y} m 547 ${y} l S\n`); y -= 18; };
-    const row = (cells, positions, widths) => {
-      if (y < 70) { pages.push(commands.join('')); commands = []; y = 780; }
-      cells.forEach((value, index) => {
-        const max = widths[index]; const text = ascii(value);
-        const clipped = text.length > max ? text.slice(0, max - 3) + '...' : text;
-        commands.push(`BT /F1 9 Tf ${positions[index]} ${y} Td (${escapePdf(clipped)}) Tj ET\n`);
+    const money = (value) => (Number(value) || 0).toFixed(2);
+    const pages = [];
+    let commands = [], y = 0;
+    const text = (value, x, baseline, size = 11, bold = false, align = 'left') => {
+      const pieces = String(value ?? '').split('₹').map(ascii);
+      const unit = size * (bold ? 0.55 : 0.49), glyph = size * 0.75;
+      const width = pieces.reduce((sum, piece) => sum + piece.length * unit, 0) + (pieces.length - 1) * glyph;
+      let cursor = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
+      pieces.forEach((piece, index) => {
+        if (piece) commands.push('BT /F' + (bold ? '2' : '1') + ' ' + size + ' Tf ' + cursor.toFixed(1) + ' ' + baseline.toFixed(1) + ' Td (' + escapePdf(piece) + ') Tj ET\n');
+        cursor += piece.length * unit;
+        if (index < pieces.length - 1) {
+          const gx = cursor + 0.5, sy = size / 11;
+          commands.push('1.0 w ' + gx.toFixed(1) + ' ' + (baseline + 10 * sy).toFixed(1) + ' m ' + (gx + 8 * sy).toFixed(1) + ' ' + (baseline + 10 * sy).toFixed(1) + ' l S\n');
+          commands.push(gx.toFixed(1) + ' ' + (baseline + 7 * sy).toFixed(1) + ' m ' + (gx + 8 * sy).toFixed(1) + ' ' + (baseline + 7 * sy).toFixed(1) + ' l S\n');
+          commands.push((gx + 2 * sy).toFixed(1) + ' ' + (baseline + 10 * sy).toFixed(1) + ' m ' + (gx + 7 * sy).toFixed(1) + ' ' + (baseline + 6 * sy).toFixed(1) + ' ' + (gx + 5 * sy).toFixed(1) + ' ' + (baseline + 4 * sy).toFixed(1) + ' ' + (gx + 2 * sy).toFixed(1) + ' ' + (baseline + 4 * sy).toFixed(1) + ' c S\n');
+          commands.push((gx + 2 * sy).toFixed(1) + ' ' + (baseline + 4 * sy).toFixed(1) + ' m ' + (gx + 8 * sy).toFixed(1) + ' ' + (baseline - 2 * sy).toFixed(1) + ' l S\n');
+          cursor += glyph;
+        }
       });
-      y -= 17;
     };
-    write('MAX DG POWER', 48, 18);
-    write('INVOICE', 48, 14);
-    rule();
-    write('Invoice No: ' + (invoice.no || '-') + '    Date: ' + fmtDate(invoice.date), 48, 10);
-    write('Bill No: ' + (invoice.billNo || '-') + '    Bill Date: ' + fmtDate(invoice.billDate), 48, 10);
-    write('Job No: ' + (invoice.jobNo || '-') + '    Customer: ' + (invoice.customer || '-'), 48, 10);
-    write('Branch: ' + (invoice.branch || '-'), 48, 10);
-    rule();
+    const line = (x1, y1, x2, y2, width = 0.8) => { commands.push(width + ' w ' + x1 + ' ' + y1 + ' m ' + x2 + ' ' + y2 + ' l S\n'); };
+    const box = (x, bottom, width, height, gray = false) => {
+      if (gray) commands.push('0.88 g ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re f 0 g\n');
+      commands.push('0.8 w ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re S\n');
+    };
+    const tableTop = 515, left = 42, right = 553, split = 360;
+    const startPage = () => {
+      commands = [];
+      box(25, 25, 545, 792);
+      text('MAX DG POWER', 297.5, 755, 29, true, 'center');
+      line(42, 728, 553, 728, 1.5);
+      box(42, 657, 511, 48, true);
+      text('INVOICE', 297.5, 672, 24, true, 'center');
+      box(42, 564, 511, 68);
+      line(310, 564, 310, 632);
+      line(42, 598, 553, 598);
+      text('Invoice No.: ' + (invoice.no || '-'), 54, 610, 10, true);
+      text('Date: ' + fmtDate(invoice.date), 321, 610, 10, true);
+      text('Customer: ' + (invoice.customer || '-'), 54, 576, 10, true);
+      text('Job No.: ' + (invoice.jobNo || '-'), 321, 576, 10, true);
+      box(left, tableTop - 32, right - left, 32, true);
+      line(split, tableTop - 32, split, tableTop);
+      text('Particular', left + 12, tableTop - 22, 12, true);
+      text('Amount (₹)', right - 12, tableTop - 22, 12, true, 'right');
+      y = tableTop - 32;
+    };
+    const finishPage = () => {
+      text('Page ' + (pages.length + 1), right - 10, 37, 9, false, 'right');
+      pages.push(commands.join(''));
+    };
+    const itemRow = (particular, amount) => {
+      if (y < 190) { finishPage(); startPage(); }
+      box(left, y - 29, right - left, 29);
+      line(split, y - 29, split, y);
+      const label = ascii(particular);
+      text(label.length > 53 ? label.slice(0, 50) + '...' : label, left + 12, y - 19, 11);
+      text(money(amount), right - 12, y - 19, 11, false, 'right');
+      y -= 29;
+    };
+    startPage();
     let tasks = [];
     try { tasks = JSON.parse(invoice.selectedItems || '[]'); } catch (e) { /* older invoice */ }
     if (!Array.isArray(tasks)) tasks = [];
-    if (tasks.length) {
-      write('TASKS', 48, 12);
-      row(['Particular', 'Assigned', 'Assignee', 'Rate'], [48, 250, 335, 490], [35, 12, 25, 12]);
-      tasks.forEach((task) => row([task.task || '', fmtDate(task.assigned || ''), task.assignee || '', money(task.rate)], [48, 250, 335, 490], [35, 12, 25, 12]));
-      rule();
-    }
+    tasks.forEach((task) => itemRow(task.task || 'Task', task.rate));
     let materials = [];
     try { materials = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { /* older invoice */ }
     if (!Array.isArray(materials)) materials = [];
-    if (materials.length) {
-      write('MATERIAL', 48, 12);
-      row(['Item', 'Unit', 'Invoice Qty', 'Rate', 'Amount'], [48, 260, 320, 405, 478], [35, 8, 12, 12, 13]);
-      materials.forEach((line) => row([line.item || '', line.unit || '', line.qty || '0', money(line.rate), money(line.amount || (Number(line.qty) || 0) * (Number(line.rate) || 0))], [48, 260, 320, 405, 478], [35, 8, 12, 12, 13]));
-      rule();
-    }
+    materials.forEach((material) => {
+      const qty = Number(material.qty) || 0, rate = Number(material.rate) || 0;
+      itemRow((material.item || 'Material') + ' (' + qty + ' x ' + rate + ')', qty * rate);
+    });
+    if (y < 165) { finishPage(); startPage(); }
+    y -= 25;
     const amount = Number(invoice.billAmount) || 0;
     const rate = Number(invoice.gstRate) || 0;
     const gst = invoice.gstAmount === '' || invoice.gstAmount == null ? Math.round(amount * rate) / 100 : Number(invoice.gstAmount);
     const total = invoice.totalAmount === '' || invoice.totalAmount == null ? amount + gst : Number(invoice.totalAmount);
-    write('Amount: ' + money(amount), 365, 11);
-    write('GST (' + rate + '%): ' + money(gst), 365, 11);
-    rule();
-    write('Total Amount: ' + money(total), 365, 12);
-    pages.push(commands.join(''));
-    const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    [['Amount (Rs.)', money(amount)], ['GST %', String(rate)], ['GST (₹)', money(gst)], ['Total Amount (₹)', money(total)]].forEach((entry, index) => {
+      const last = index === 3;
+      box(left, y - 31, right - left, 31, last);
+      line(split, y - 31, split, y);
+      text(entry[0], split - 12, y - 21, last ? 13 : 11, true, 'right');
+      text(entry[1], right - 12, y - 21, last ? 13 : 11, last, 'right');
+      y -= 31;
+    });
+    finishPage();
+    const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>'];
     const ids = pages.map(() => {
       const page = objects.length + 1, content = page + 1;
-      objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R >>`);
+      objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + content + ' 0 R >>');
       objects.push('');
       return { page, content };
     });
-    ids.forEach((idsForPage, index) => {
+    ids.forEach((entry, index) => {
       const stream = pages[index];
-      objects[idsForPage.content - 1] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+      objects[entry.content - 1] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream';
     });
     objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
-    objects[1] = `<< /Type /Pages /Kids [${ids.map((item) => item.page + ' 0 R').join(' ')}] /Count ${ids.length} >>`;
+    objects[1] = '<< /Type /Pages /Kids [' + ids.map((entry) => entry.page + ' 0 R').join(' ') + '] /Count ' + ids.length + ' >>';
     let pdf = '%PDF-1.4\n'; const offsets = [0];
-    objects.forEach((object, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+    objects.forEach((object, index) => { offsets.push(pdf.length); pdf += (index + 1) + ' 0 obj\n' + object + '\nendobj\n'; });
     const xref = pdf.length;
-    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
     offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, '0') + ' 00000 n \n'; });
-    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
     const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
     const link = document.createElement('a');
     link.href = url; link.download = (invoice.no || 'Invoice').replace(/[^a-zA-Z0-9-]/g, '_') + '.pdf';
