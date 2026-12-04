@@ -636,7 +636,8 @@
   function viewDashboard(mod) {
     const m = M[mod]; const ent = m.main; const cfg = E[ent]; const recs = all(ent);
     const statuses = (fieldOf(ent, 'status') || {}).o || [];
-    const listId = m.menu.find((x) => x.entity === ent && !x.filter && !x.autoNew).id;
+    const listItem = m.menu.find((x) => x.entity === ent && !x.filter && !x.autoNew) || {};
+    const listId = listItem.id;
     const kpis = [`<a class="kpi" href="#/${mod}/${listId}"><span class="kpi-n">${recs.length}</span><span class="kpi-l">All ${esc(plural(cfg.one))}</span></a>`]
       .concat(statuses.map((s) => `<a class="kpi" href="#/${mod}/${listId}?status=${encodeURIComponent(s)}"><span class="kpi-n">${recs.filter((r) => r.status === s).length}</span><span class="kpi-l">${esc(s)}</span></a>`));
     if (mod === 'rental') ['Available', 'On Rent', 'Under Maintenance'].forEach((s) => kpis.push(`<a class="kpi" href="#/rental/fleet?status=${encodeURIComponent(s)}"><span class="kpi-n">${all('fleet').filter((r) => r.status === s).length}</span><span class="kpi-l">Fleet · ${s}</span></a>`));
@@ -644,7 +645,7 @@
     if (mod === 'amc') kpis.push(`<a class="kpi" href="#/amc/due"><span class="kpi-n">${all('pmVisits').filter((r) => r.status === 'Due' || r.status === 'Overdue').length}</span><span class="kpi-l">PM visits due</span></a>`);
     const recent = recs.slice(0, 6);
     return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(plural(cfg.one.toLowerCase()))}. Tap a number to open the list.</p></div>
-      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">${(item.newLabel || cfg.one).startsWith("New ") ? esc(item.newLabel || cfg.one) : "New " + esc(item.newLabel || cfg.one)}</button></div>
+      <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(listItem.newLabel || cfg.one)}">${(listItem.newLabel || cfg.one).startsWith("New ") ? esc(listItem.newLabel || cfg.one) : "New " + esc(listItem.newLabel || cfg.one)}</button></div>
       <div class="kpis">${kpis.join('')}</div>
       ${m.flow ? `<div class="card" style="margin-bottom:20px"><div class="card-h"><h2>How ${m.name.toLowerCase()} works</h2></div><div class="flow">${m.flow.map((s, i) => `${i ? '<span class="arr" aria-hidden="true">→</span>' : ''}<span class="step">${esc(s)}</span>`).join('')}</div></div>` : ''}
       <div class="card"><div class="card-h"><h2>Recent ${esc(plural(cfg.one.toLowerCase()))}</h2><a href="#/${mod}/${listId}" class="btn btn-sm">View all</a></div>
