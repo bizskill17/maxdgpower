@@ -494,3 +494,5 @@ tbody tr{cursor:default}
 .action-btn .action-icon{display:inline-flex;align-items:center}
 
 .acts .ib{cursor:default!important}
+
+.acts .ib{cursor:none!important}
