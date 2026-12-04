@@ -1894,6 +1894,108 @@
     wrap.addEventListener('keydown', (event) => { if (event.key === 'Escape') (onClose || closeDrawer)(); });
   }
 
+  function downloadJobSummary(job) {
+    const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^ -~]/g, '?');
+    const escaped = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
+    const money = (value) => (Number(value) || 0).toFixed(2);
+    const pages = []; let commands = [], y = 0;
+    const text = (value, x, baseline, size = 9, bold = false, right = false) => {
+      const str = ascii(value), pos = right ? x - str.length * size * (bold ? .55 : .49) : x;
+      commands.push('BT /F' + (bold ? '2' : '1') + ' ' + size + ' Tf ' + pos.toFixed(1) + ' ' + baseline.toFixed(1) + ' Td (' + escaped(str) + ') Tj ET\n');
+    };
+    const line = (x1, y1, x2, y2) => commands.push('0.7 w ' + x1 + ' ' + y1 + ' m ' + x2 + ' ' + y2 + ' l S\n');
+    const box = (x, bottom, width, height, shade = false) => {
+      if (shade) commands.push('0.91 g ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re f 0 g\n');
+      commands.push('0.7 w ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re S\n');
+    };
+    const page = () => {
+      commands = [];
+      box(25, 25, 792, 545);
+      text('MAX DG POWER', 42, 540, 18, true);
+      text('JOB SUMMARY', 800, 540, 15, true, true);
+      line(42, 525, 800, 525);
+      text('Job No.: ' + (job.no || '-'), 42, 505, 10, true);
+      text('Date: ' + fmtDate(job.date), 330, 505, 10);
+      text('Lead No.: ' + (job.leadNo || '-'), 560, 505, 10);
+      text('Customer: ' + (job.customer || '-'), 42, 486, 10);
+      text('Branch: ' + (job.branch || '-'), 330, 486, 10);
+      text('Location: ' + (job.site || '-'), 560, 486, 10);
+      line(42, 474, 800, 474); y = 458;
+    };
+    const finish = () => { text('Page ' + (pages.length + 1), 790, 36, 8, false, true); pages.push(commands.join('')); };
+    const section = (title, headers, widths, rows) => {
+      if (y < 98) { finish(); page(); }
+      text(title, 42, y, 11, true); y -= 8;
+      const draw = (values, header) => {
+        if (y < 67) { finish(); page(); text(title + ' (continued)', 42, y, 10, true); y -= 8; if (!header) draw(headers, true); }
+        const height = 22, bottom = y - height;
+        box(42, bottom, 758, height, header);
+        let x = 42;
+        values.forEach((value, index) => {
+          if (index) line(x, bottom, x, y);
+          const width = widths[index], right = index > 0 && /^(Qty|Rate|Amount|Issue|Return|Balance|Invoice Qty|Total)$/.test(headers[index]);
+          const str = ascii(value);
+          const max = Math.max(4, Math.floor((width - 12) / 4.2));
+          text(str.length > max ? str.slice(0, max - 3) + '...' : str, right ? x + width - 6 : x + 6, bottom + 7, 8, header, right);
+          x += width;
+        });
+        y = bottom;
+      };
+      draw(headers, true);
+      if (rows.length) rows.forEach((row) => draw(row, false));
+      else draw(['No records', ...headers.slice(1).map(() => '')], false);
+      y -= 16;
+    };
+    page();
+    const tasks = parseSubs(job.subtasks);
+    section('Tasks', ['Particular', 'Assigned Date', 'Assignee', 'Complete Date', 'Qty', 'Rate', 'Amount', 'Status'],
+      [195, 90, 105, 90, 45, 68, 75, 90],
+      tasks.map((task) => [task.task || '', fmtDate(task.assigned), task.assignee || '', fmtDate(task.completed), String(taskQty(task)), money(task.rate), money(taskAmount(task)), subStatus(task)]));
+    const totals = new Map();
+    all('challans').filter((row) => row.jobNo === job.no || String(row.jobNo || '').startsWith(job.no + ' ')).forEach((challan) => {
+      parseLines(challan.lines).forEach((item) => {
+        const key = (item.item || '') + '|' + (item.unit || '');
+        const row = totals.get(key) || { item: item.item || '', unit: item.unit || '', issue: 0, returned: 0, invoiced: 0 };
+        if (challan.materialType === 'Return') row.returned += Number(item.qty) || 0;
+        else row.issue += Number(item.qty) || 0;
+        totals.set(key, row);
+      });
+    });
+    const invoices = all('invoices').filter((row) => row.jobNo === job.no || String(row.jobNo || '').startsWith(job.no + ' '));
+    invoices.forEach((invoice) => {
+      let lines = []; try { lines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { /* older record */ }
+      if (Array.isArray(lines)) lines.forEach((item) => {
+        const row = totals.get((item.item || '') + '|' + (item.unit || ''));
+        if (row) row.invoiced += Number(item.qty) || 0;
+      });
+    });
+    section('Material', ['Item', 'Unit', 'Issue', 'Return', 'Balance', 'Invoice Qty'],
+      [270, 90, 95, 95, 105, 103],
+      [...totals.values()].map((row) => [row.item, row.unit, String(row.issue), String(row.returned), String(row.issue - row.returned), String(row.invoiced)]));
+    section('Invoices', ['Invoice No.', 'Date', 'Amount', 'GST %', 'Total'],
+      [270, 125, 125, 105, 133],
+      invoices.map((invoice) => [invoice.no || '', fmtDate(invoice.date), money(invoice.billAmount), String(invoice.gstRate || '0'), money(invoice.totalAmount === '' || invoice.totalAmount == null ? Number(invoice.billAmount || 0) * (1 + Number(invoice.gstRate || 0) / 100) + Number(invoice.roundOff || 0) : invoice.totalAmount)]));
+    finish();
+    const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
+    const ids = pages.map(() => {
+      const id = objects.length + 1; objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + (id + 1) + ' 0 R >>', '');
+      return id;
+    });
+    ids.forEach((id, i) => { const stream = pages[i]; objects[id] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream'; });
+    objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+    objects[1] = '<< /Type /Pages /Kids [' + ids.map((id) => id + ' 0 R').join(' ') + '] /Count ' + ids.length + ' >>';
+    let pdf = '%PDF-1.4\n'; const offsets = [0];
+    objects.forEach((object, i) => { offsets.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + object + '\nendobj\n'; });
+    const xref = pdf.length; pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
+    offsets.slice(1).forEach((offset) => { pdf += String(offset).padStart(10, '0') + ' 00000 n \n'; });
+    pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    const link = document.createElement('a'); link.href = url;
+    link.download = 'Job_Summary_' + (job.no || 'Job').replace(/[^a-zA-Z0-9-]/g, '_') + '.pdf';
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   function downloadInvoicePdf(invoice) {
     const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs.').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
     const escapePdf = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
@@ -2041,7 +2143,7 @@
     const size = cfg.fields.filter((f) => !f.hidden).length > 8 ? 'lg' : 'md';
     wrap.innerHTML = `<div class="drawer ${size}${readOnly ? ' ro' : ''}" role="dialog" aria-modal="true" aria-labelledby="dh">
       <div class="drawer-h"><div><h2 id="dh">${formTitle ? (rec ? (readOnly ? 'View ' : '') + formTitle : 'New ' + formTitle) : (rec ? (readOnly ? 'View ' : '') + esc(cfg.one) : 'New ' + esc(cfg.one))}</h2>${rec && rec.no ? `<span class="docno">${esc(rec.no)}${rec.jobNo ? ' · Job ' + esc(rec.jobNo) : ''}${rec.invoiceNo ? ' · Invoice ' + esc(rec.invoiceNo) : ''}${rec.challanNo ? ' · Challan ' + esc(rec.challanNo) : ''}</span>` : ''}</div>
-      ${ent === 'invoices' && rec && readOnly ? '<button class="ib" type="button" data-act="download-invoice" aria-label="Download invoice PDF" title="Download invoice PDF" style="margin-left:auto;margin-right:12px;padding:8px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button>' : ''}<button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+      ${ent === 'serviceJobs' && rec && readOnly ? '<button class="btn job-summary-download" type="button" data-act="download-job-summary" aria-label="Download Job Summary" title="Download Job Summary"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg>Download Job Summary</button>' : ''}${ent === 'invoices' && rec && readOnly ? '<button class="ib" type="button" data-act="download-invoice" aria-label="Download invoice PDF" title="Download invoice PDF" style="margin-left:auto;margin-right:12px;padding:8px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3"/></svg></button>' : ''}<button class="x" type="button" aria-label="Close" data-act="close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
       <form class="drawer-b" id="frm" novalidate>${note ? `<p class="fld wide hint" style="margin:0;background:#FEF3C7;color:#92400E;padding:10px 12px;border-radius:10px">${esc(note)}</p>` : ''}
         ${cfg.fields.filter((f) => !f.hidden && (!f.viewOnly || readOnly) && !(showJobDetails && f.k === 'dcInfo') && !(ent === 'invoices' && f.k === 'remarks') && !(ent === 'serviceJobs' && readOnly && f.k === 'status')).map((f) => `<div class="fld${f.wide ? ' wide' : ''}"${f.showIf ? ` data-showif="${f.showIf.k}=${esc(f.showIf.v)}"${String(data[f.showIf.k]) === f.showIf.v ? '' : ' hidden'}` : ''}>${f.l ? `<label for="f_${f.k}">${esc(f.l)}${f.req ? ' <span class="req" aria-hidden="true">*</span>' : ''}</label>` : ''}${input(f, data[f.k], !readOnly)}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`).join('')}
         ${showLoginFields ? `<div class="fld"><label for="staff-login-id">Login ID</label>
@@ -2154,6 +2256,7 @@
       });
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'download-invoice' && rec) return downloadInvoicePdf(rec);
+      if (a.dataset.act === 'download-job-summary' && rec) return downloadJobSummary(rec);
       if (a.dataset.act === 'close') (onClose || closeDrawer)();
       if (a.dataset.act === 'undo-amc') {
         const latest = all('amcContracts').find((row) => row.id === rec.id);
