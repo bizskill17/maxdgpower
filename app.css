@@ -494,4 +494,4 @@ tbody tr{cursor:default}
 
 .acts .ib{cursor:none!important}
 
-@media(min-width:681px){.tbl-wrap:has(.job-items-table){overflow-x:auto}.job-items-table{min-width:1450px}}
+@media(min-width:681px){.tbl-wrap{overflow-x:scroll!important}.job-items-table{min-width:1500px!important;width:1500px!important;table-layout:fixed}}
