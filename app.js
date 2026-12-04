@@ -229,7 +229,8 @@
         ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Trading', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] })),
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: canCancelLead, tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
         { id: 'jobs', label: 'Create Order', entity: 'counterSales' },
-        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', noAdd: true, empty: 'No orders available for dispatch', cols: ['no', 'date', 'customer', 'dispatchSummary', 'status'] },
+        { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open'] }, noAdd: true, empty: 'No orders awaiting dispatch' },
+        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, noAdd: true, empty: 'No dispatched orders yet', cols: ['no', 'date', 'customer', 'dispatchSummary', 'status'] },
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
       menu: [
