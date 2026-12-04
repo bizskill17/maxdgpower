@@ -458,22 +458,27 @@
   function enableTableDragScroll(root = document) {
     root.querySelectorAll('.tbl-wrap:not([data-drag-scroll])').forEach((el) => {
       el.dataset.dragScroll = '1';
-      let dragging = false; let startX = 0; let startScroll = 0;
+      let dragging = false; let pressed = false; let startX = 0; let startScroll = 0;
       const ignore = (target) => target.closest('input,button,select,textarea,a');
+      const moveDrag = (event) => {
+        if (!pressed) return;
+        const distance = event.clientX - startX;
+        if (!dragging && Math.abs(distance) < 6) return;
+        if (!dragging) { dragging = true; el.classList.add('dragging'); }
+        el.scrollLeft = startScroll - distance;
+        event.preventDefault();
+      };
+      const stopDrag = () => {
+        pressed = false; dragging = false; el.classList.remove('dragging');
+      };
       el.addEventListener('mousedown', (event) => {
         if (event.button !== 0 || ignore(event.target)) return;
-        dragging = true; startX = event.clientX; startScroll = el.scrollLeft;
-        el.classList.add('dragging'); event.preventDefault();
+        pressed = true; startX = event.clientX; startScroll = el.scrollLeft;
       });
-      const moveDrag = (event) => {
-        if (!dragging) return;
-        el.scrollLeft = startScroll - (event.clientX - startX);
-      };
-      const stopDrag = () => { dragging = false; el.classList.remove('dragging'); };
-      document.addEventListener('mousemove', moveDrag);
-      document.addEventListener('mouseup', stopDrag);
       el.addEventListener('mousemove', moveDrag);
+      document.addEventListener('mousemove', moveDrag);
       el.addEventListener('mouseup', stopDrag);
+      document.addEventListener('mouseup', stopDrag);
       el.addEventListener('wheel', (event) => {
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth) {
           el.scrollLeft += event.deltaY; event.preventDefault();

@@ -495,3 +495,11 @@ tbody tr{cursor:default}
 .acts .ib{cursor:none!important}
 
 @media(min-width:681px){.tbl-wrap{overflow-x:scroll!important}.job-items-table{min-width:1500px!important;width:1500px!important;table-layout:fixed}}
+
+@media(min-width:681px){
+  .job-items-table th,.job-items-table td{box-sizing:border-box}
+  .job-items-table th.acts,.job-items-table td.acts{width:120px!important;min-width:120px!important;white-space:nowrap!important}
+  .job-items-table td.acts{background:#fff!important;position:sticky!important;right:0;z-index:6}
+  .job-items-table th.acts{position:sticky!important;right:0;z-index:7}
+  .job-items-table .actbtns{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+}
