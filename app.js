@@ -1963,7 +1963,7 @@
     if (!Array.isArray(materials)) materials = [];
     materials.forEach((material) => {
       const qty = Number(material.qty) || 0, rate = Number(material.rate) || 0;
-      itemRow((material.item || 'Material') + ' (' + qty + ' x ' + rate + ')', qty * rate);
+      itemRow(material.item || 'Material', qty, rate, qty * rate);
     });
     if (y < 145) { finishPage(); startPage(); }
     y -= 12;
