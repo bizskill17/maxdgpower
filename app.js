@@ -1959,8 +1959,7 @@
     const page = () => {
       commands = [];
       box(25, 25, 792, 545);
-      text('MAX DG POWER', 42, 540, 18, true);
-      text('JOB SUMMARY', 800, 540, 15, true, true);
+      text('JOB SUMMARY', 421 - ('JOB SUMMARY'.length * 15 * .55) / 2, 540, 15, true);
       line(42, 525, 800, 525);
       text('Job No.: ' + (job.no || '-'), 42, 505, 10, true);
       text('Date: ' + fmtDate(job.date), 330, 505, 10);
