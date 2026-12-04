@@ -1449,7 +1449,7 @@
     const listTitle = item.title || item.label;
     const cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
-      .filter((k) => mod !== 'trading' || ent !== 'leads' || k !== 'jobNo');
+      .filter((k) => (mod !== 'trading' || ent !== 'leads' || k !== 'jobNo') && (mod !== 'service' || ent !== 'leads' || !['leads', 'pending-visit'].includes(item.id) || k !== 'status'));
     const itemRows = item.itemLevel ? base.flatMap((challan) => { const lines = parseLines(challan.lines); return (lines.length ? lines : [{ item: challan.items || '—', qty: '', unit: '', remarks: '' }]).map((line) => ({ ...challan, itemName: line.item || '—', itemQty: line.qty || '', itemUnit: line.unit || '', itemRemarks: line.remarks || '' })); }) : null;
     main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1></div>
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">${(item.newLabel || cfg.one).startsWith("New ") ? esc(item.newLabel || cfg.one) : "New " + esc(item.newLabel || cfg.one)}</button>`}</div>
