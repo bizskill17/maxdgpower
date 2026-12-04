@@ -1576,14 +1576,32 @@
     };
   }
 
+  function challanHasInvoicedMaterial(challan) {
+    if (!challan?.jobNo) return false;
+    const job = all('serviceJobs').find((entry) => challan.jobNo === entry.no || String(challan.jobNo).startsWith(entry.no + ' '));
+    if (!job) return false;
+    const challanLines = parseLines(challan.lines);
+    if (!challanLines.length) return false;
+    const invoices = all('invoices').filter((invoice) => invoice.jobNo === job.no || String(invoice.jobNo || '').startsWith(job.no + ' '));
+    return invoices.some((invoice) => {
+      let billedLines = [];
+      try { billedLines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { return false; }
+      if (!Array.isArray(billedLines)) return false;
+      return challanLines.some((source) => billedLines.some((billed) =>
+        (Number(billed.qty) || 0) > 0 &&
+        String(billed.item || '').trim().toLowerCase() === String(source.item || '').trim().toLowerCase() &&
+        String(billed.unit || '').trim().toLowerCase() === String(source.unit || '').trim().toLowerCase()
+      ));
+    });
+  }
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
     const tradeLabel = opts.tradeAction === 'Follow Up' ? 'Follow Up' : opts.tradeAction === 'Create Order' ? 'Create Order' : 'Update';
     const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : ''; const dispatch = opts.dispatchAction && all('counterSales').find((r) => r.id === id)?.status === 'Open' ? `<button class="ib" type="button" data-dispatch="${esc(id)}" title="Update dispatch" aria-label="Update dispatch">✓</button>` : '';
-    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatch}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
+    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatch}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="${opts.deleteLocked ? 'Cannot delete invoiced material' : 'Delete ' + n}" title="${opts.deleteLocked ? 'Material is invoiced and cannot be deleted' : 'Delete'}"${opts.deleteLocked ? ' disabled' : ''}>${IC.del}</button>`}</span></td>`;
   }
   function table(ent, cols, rows, item = {}) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'dispatch', assignVisit: item.id === 'pending-visit' })}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'dispatch', assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r) })}</tr>`).join('')}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
