@@ -850,7 +850,7 @@
       panel.innerHTML = '<div class="task-filter-head"><h2>Filters</h2><button type="button" id="task-filter-close" aria-label="Close filters">×</button></div><div class="task-filter-body"><div id="task-filter-controls"></div><h3>Assigned Date</h3><div class="task-filter-dates"><label>From<input type="date" id="assigned-from"></label><label>To<input type="date" id="assigned-to"></label></div>' + (item.id === 'pending-tasks' ? '' : '<h3>Completed Date</h3><div class="task-filter-dates"><label>From<input type="date" id="completed-from"></label><label>To<input type="date" id="completed-to"></label></div>') + '</div><div class="task-filter-foot"><button type="button" class="btn" id="task-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="task-filter-done">Done</button></div>';
       main.append(backdrop, panel);
       const controls = $('#task-filter-controls', panel);
-      const assignee = $('#who', main); assignee.removeAttribute('style');
+      const assignee = $('#who', main); assignee.removeAttribute('style'); assignee.classList.remove('search');
       const assigneeLabel = document.createElement('label'); assigneeLabel.textContent = 'Assignee'; assigneeLabel.appendChild(assignee); controls.appendChild(assigneeLabel);
       const group = $('.task-group-control', main); if (group) controls.appendChild(group);
       const chips = $('.chips', main); if (chips) controls.appendChild(chips);

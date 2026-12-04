@@ -462,3 +462,5 @@ tbody tr{cursor:default}
 .task-filter-body .chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
 .task-filter-foot{border-top:1px solid #E2E8F0;border-bottom:0;gap:12px}
 .task-filter-foot .btn{flex:1}
+
+.task-filter-body #who{flex:none;height:40px;max-width:none;min-height:40px}
