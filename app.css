@@ -494,7 +494,17 @@ tbody tr{cursor:default}
 
 .acts .ib{cursor:none!important}
 
-@media(min-width:681px){.tbl-wrap{overflow-x:auto!important}.job-items-table{min-width:1500px!important;width:max-content!important;table-layout:auto}}
+@media(min-width:681px){
+  .job-items-table{width:max-content!important;min-width:100%!important;table-layout:auto!important}
+  .job-items-table th,.job-items-table td{white-space:normal;overflow-wrap:anywhere}
+  .job-items-table td.no,.job-items-table td[data-label="Assigned Date"]{white-space:nowrap}
+  .job-items-table td[data-label="Particular"]{min-width:180px}
+  .job-items-table td[data-label="Location"],.job-items-table td[data-label="Customer"]{min-width:110px}
+  .job-items-table .col-rate,.job-items-table .col-qty,.job-items-table .col-amount{min-width:82px}
+  .job-items-table .col-remarks{min-width:160px}
+  .job-items-table .col-photos{min-width:105px}
+  .job-items-table .acts{min-width:118px}
+}
 
 @media(min-width:681px){
   .job-items-table th,.job-items-table td{box-sizing:border-box}
