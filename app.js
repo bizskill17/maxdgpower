@@ -693,7 +693,15 @@
         <h3 class="infoh">Material</h3>${challanTable(challansFor(job.no))}`;
     }
     const selected = parseSubs(cur?.selectedItems || '[]');
-    const items = selected.length ? selected : parseSubs(job.subtasks);
+    let savedMaterialLines = [];
+    try { savedMaterialLines = JSON.parse(cur?.materialInvoiceLines || '[]'); } catch (e) { savedMaterialLines = []; }
+    let chosenMaterials = [];
+    try { chosenMaterials = JSON.parse(cur?.selectedMaterials || '[]'); } catch (e) { chosenMaterials = []; }
+    const hasSavedMaterials = (Array.isArray(savedMaterialLines) && savedMaterialLines.length > 0)
+      || (Array.isArray(chosenMaterials) && chosenMaterials.length > 0)
+      || cur?.source === 'Material';
+    const hasSelectedTaskList = cur?.selectedItems != null && cur.selectedItems !== '';
+    const items = hasSelectedTaskList || hasSavedMaterials ? selected : parseSubs(job.subtasks);
     const dcs = all('challans').filter((c) => c.jobNo && (c.jobNo === job.no || c.jobNo.startsWith(job.no + ' ')));
     const t1 = items.length ? `<table class="infotbl"><thead><tr><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th>Complete Date</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${items.map((t, i) => `<tr data-invoice-task="${i}"><td>${esc(t.task)}</td><td>${esc(fmtDate(t.assigned))}</td><td>${esc(t.assignee || '')}</td><td>${esc(fmtDate(t.completed))}</td><td>${editable && selected.length ? `<input class="invoice-task-qty" type="number" min="0" step="any" value="${esc(taskQty(t))}" aria-label="Task Qty">` : esc(taskQty(t))}</td><td>${editable && selected.length ? `<input class="invoice-task-rate" type="number" min="0" step="any" value="${esc(t.rate ?? '')}" aria-label="Task Rate">` : esc(t.rate ?? '—')}</td><td class="invoice-task-amount">${esc(taskAmount(t).toFixed(2))}</td></tr>`).join('')}</tbody></table>` : '<p class="hint">No selected tasks.</p>';
     const materialTotals = new Map();
