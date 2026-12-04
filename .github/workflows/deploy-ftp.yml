@@ -46,7 +46,7 @@ jobs:
           set cmd:fail-exit no
           rm -rf public_html .git .github docs design tools README.md
           set cmd:fail-exit yes
-          mirror --reverse --verbose --only-newer \
+          mirror --reverse --verbose --transfer-all \
             --exclude '^\.git' --exclude '^\.github/' \
             --exclude '^docs/' --exclude '^design/' --exclude '^tools/' \
             --exclude '^README\.md$' \
