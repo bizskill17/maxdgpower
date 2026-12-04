@@ -458,6 +458,12 @@
   function enableTableDragScroll(root = document) {
     root.querySelectorAll('.tbl-wrap:not([data-drag-scroll])').forEach((el) => {
       el.dataset.dragScroll = '1';
+      if (!el.querySelector('.table-drag-hint')) {
+        const hint = document.createElement('span');
+        hint.className = 'table-drag-hint'; hint.textContent = '✋';
+        hint.title = 'Drag left or right to scroll'; hint.setAttribute('aria-label', 'Drag left or right to scroll');
+        el.appendChild(hint);
+      }
       let dragging = false; let startX = 0; let startScroll = 0;
       const ignore = (target) => target.closest('input,button,select,textarea,a');
       el.addEventListener('mousedown', (event) => {
