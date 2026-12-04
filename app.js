@@ -83,7 +83,7 @@
         { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
         { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
-        { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
+        { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'roundOff', l: 'Round Off', t: 'money' }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
         { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount'], noChips: true },
 
@@ -1924,9 +1924,10 @@
     const amount = Number(invoice.billAmount) || 0;
     const rate = Number(invoice.gstRate) || 0;
     const gst = invoice.gstAmount === '' || invoice.gstAmount == null ? Math.round(amount * rate) / 100 : Number(invoice.gstAmount);
-    const total = invoice.totalAmount === '' || invoice.totalAmount == null ? amount + gst : Number(invoice.totalAmount);
-    [['Amount', money(amount)], ['GST %', String(rate)], ['GST', money(gst)], ['Total Amount', money(total)]].forEach((entry, index) => {
-      const last = index === 3;
+    const roundOff = invoice.roundOff === '' || invoice.roundOff == null ? 0 : Number(invoice.roundOff);
+    const total = invoice.totalAmount === '' || invoice.totalAmount == null ? amount + gst + roundOff : Number(invoice.totalAmount);
+    [['Amount', money(amount)], ['GST %', String(rate)], ['GST', money(gst)], ['Round Off', money(roundOff)], ['Total Amount', money(total)]].forEach((entry, index) => {
+      const last = index === 4;
       box(left, y - 24, right - left, 24, last);
       line(split, y - 24, split, y);
       text(entry[0], split - 10, y - 16, last ? 11 : 9, true, 'right');
@@ -2015,11 +2016,13 @@
       <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
+    let manualRoundOff = !!(rec && rec.roundOff !== '' && rec.roundOff != null);
     const refreshInvoiceTotals = () => {
       if (ent !== 'invoices') return;
       const amountField = wrap.querySelector('#f_billAmount');
       const gstField = wrap.querySelector('#f_gstAmount');
       const totalField = wrap.querySelector('#f_totalAmount');
+      const roundOffField = wrap.querySelector('#f_roundOff');
       const gstRateField = wrap.querySelector('#f_gstRate');
       if (!amountField || !gstField || !totalField || !gstRateField) return;
       if (amountField.readOnly && !readOnly) {
@@ -2037,7 +2040,9 @@
       const rate = Number(gstRateField.value) || 0;
       const gst = Math.round(amount * rate) / 100;
       gstField.value = gst.toFixed(2);
-      totalField.value = (Math.round((amount + gst) * 100) / 100).toFixed(2);
+      const subtotal = Math.round((amount + gst) * 100) / 100;
+      if (roundOffField && !manualRoundOff) roundOffField.value = (Math.round(subtotal) - subtotal).toFixed(2);
+      totalField.value = (Math.round((subtotal + (Number(roundOffField?.value) || 0)) * 100) / 100).toFixed(2);
     };
     if (ent === 'invoices' && !readOnly) refreshInvoiceTotals();
     if (ent === 'invoices' && readOnly && (!data.gstAmount || !data.totalAmount)) refreshInvoiceTotals();
@@ -2150,7 +2155,7 @@
         if (event.target === type) syncTradingFields();
       });
     }
-    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * 100) / 100).toFixed(2); } if (ent === 'invoices') refreshInvoiceTotals(); }); requestAnimationFrame(() => growAll(wrap));
+    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * 100) / 100).toFixed(2); } if (ent === 'invoices') { if (e.target.id === 'f_roundOff') manualRoundOff = true; refreshInvoiceTotals(); } }); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
     if (ent === 'counterSales') refreshOrderTotals(wrap);
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
