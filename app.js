@@ -1933,7 +1933,7 @@
         let x = 42;
         values.forEach((value, index) => {
           if (index) line(x, bottom, x, y);
-          const width = widths[index], right = index > 0 && /^(Qty|Rate|Amount|Issue|Return|Balance|Invoice Qty|Total)$/.test(headers[index]);
+          const width = widths[index], right = !header && index > 0 && /^(Qty|Rate|Amount|Issue|Return|Balance|Invoice Qty|Total)$/.test(headers[index]);
           const str = ascii(value);
           const max = Math.max(4, Math.floor((width - 12) / 4.2));
           text(str.length > max ? str.slice(0, max - 3) + '...' : str, right ? x + width - 6 : x + 6, bottom + 7, 8, header, right);
