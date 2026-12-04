@@ -430,3 +430,7 @@ tbody tr{cursor:default}
 .material-actions{display:inline-flex;gap:8px;align-items:center;flex-wrap:nowrap;margin-left:8px}.material-actions .btn{white-space:nowrap}
 .invoice-actions{display:flex;justify-content:flex-end;padding:8px 0}.invoice-mode th:nth-child(10),.invoice-mode td:nth-child(10),.invoice-mode th:nth-child(11),.invoice-mode td:nth-child(11){display:none}.invoice-note{width:110px;min-height:30px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px}
 .invoice-mode th.col-complete,.invoice-mode td.col-complete,.invoice-mode th.col-photos,.invoice-mode td.col-photos,.invoice-mode th:nth-child(11),.invoice-mode td:nth-child(11){display:none}.invoice-mode .actbtns .ib,.invoice-mode .invoice-note{display:none}.invoice-mode .actbtns{justify-content:center}
+/* Job task quantity and calculated amount */
+#f_subtasks .subhead,#f_subtasks .subrow{grid-template-columns:minmax(160px,1.7fr) minmax(125px,1fr) minmax(130px,1.15fr) minmax(125px,1fr) minmax(85px,.8fr) minmax(70px,.65fr) minmax(90px,.8fr) minmax(130px,1.2fr) minmax(115px,1fr) 46px;min-width:1150px}
+#f_subtasks .s-amount{display:flex;align-items:center;padding:10px;font-size:13px;background:#f0fdf4}
+.job-items-table .job-item-qty{min-width:65px;width:75px;min-height:30px;padding:3px 5px;font-size:12px}
