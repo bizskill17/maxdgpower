@@ -471,12 +471,15 @@
         dragging = true; startX = event.clientX; startScroll = el.scrollLeft;
         el.classList.add('dragging'); event.preventDefault();
       });
-      el.addEventListener('mousemove', (event) => {
+      const moveDrag = (event) => {
         if (!dragging) return;
         el.scrollLeft = startScroll - (event.clientX - startX);
-      });
-      el.addEventListener('mouseleave', () => { if (dragging) { dragging = false; el.classList.remove('dragging'); } });
-      el.addEventListener('mouseup', () => { dragging = false; el.classList.remove('dragging'); });
+      };
+      const stopDrag = () => { dragging = false; el.classList.remove('dragging'); };
+      document.addEventListener('mousemove', moveDrag);
+      document.addEventListener('mouseup', stopDrag);
+      el.addEventListener('mousemove', moveDrag);
+      el.addEventListener('mouseup', stopDrag);
       el.addEventListener('wheel', (event) => {
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth) {
           el.scrollLeft += event.deltaY; event.preventDefault();
