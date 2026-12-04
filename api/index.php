@@ -228,6 +228,20 @@ try {
     // ---- everything below needs a login ----
     $user = requireLogin();
     switch ($r) {
+        case 'org_settings':
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                post(); $in = body();
+                $name = trim((string) ($in['name'] ?? ''));
+                $logo = (string) ($in['logo'] ?? '');
+                if ($name === '' || strlen($name) > 360) out(['error' => 'Org Name is required (up to 120 characters)'], 400);
+                if ($logo !== '' && !preg_match('#^api/\\?r=file&f=\\d{4}/\\d{2}/[a-f0-9]{24}\\.(jpg|png|webp|gif)$#', $logo)) out(['error' => 'Invalid logo'], 400);
+                $st = db()->prepare("INSERT INTO app_meta (k, v) VALUES ('org_settings', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
+                $st->execute([json_encode(['name' => $name, 'logo' => $logo], JSON_UNESCAPED_UNICODE)]);
+            }
+            $st = db()->prepare("SELECT v FROM app_meta WHERE k = 'org_settings'"); $st->execute();
+            $settings = json_decode((string) ($st->fetchColumn() ?: '{}'), true);
+            out(['name' => $settings['name'] ?? '', 'logo' => $settings['logo'] ?? '']);
+
         case 'all': // every record, grouped by form
             ensureSchema();
             $logins = [];

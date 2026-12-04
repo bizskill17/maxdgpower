@@ -263,6 +263,7 @@
         { id: 'items', label: 'Item', entity: 'items' },
         { id: 'vendors', label: 'Vendors', entity: 'vendors' },
         { id: 'templates', label: 'Print & WhatsApp Templates', entity: 'templates' },
+        { id: 'settings', label: 'Settings', view: 'orgSettings' },
       ] },
   };
   const BUSINESS_LINES = ['service', 'trading', 'rental'];
@@ -555,6 +556,7 @@
     if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
     else if (item.view === 'masters') main.innerHTML = viewMasters();
+    else if (item.view === 'orgSettings') viewOrgSettings(main);
     else if (item.view === 'subtasks') viewSubtasks(main, q, item);
     else if (item.view === 'tradingItems' || item.view === 'rentalItems') viewJobItems(main, m.main);
     else if (item.view === 'materialInvoices') viewMaterialInvoices(main);
@@ -1152,9 +1154,47 @@
   }
 
   function viewMasters() {
-    const items = M.masters.menu.filter((x) => x.entity);
+    const items = M.masters.menu.filter((x) => x.entity || x.view === 'orgSettings');
     return `<div class="page-head"><div><h1>Masters</h1><p class="sub">Setup data used across Service, Trading, Rental and AMC.</p></div></div>
-      <div class="mgrid">${items.map((x) => `<a class="kpi" href="#/masters/${x.id}"><span class="kpi-n">${all(x.entity).length}</span><span class="kpi-l">${esc(x.label)}</span></a>`).join('')}</div>`;
+      <div class="mgrid">${items.map((x) => `<a class="kpi" href="#/masters/${x.id}"><span class="kpi-n">${x.entity ? all(x.entity).length : '⚙'}</span><span class="kpi-l">${esc(x.label)}</span></a>`).join('')}</div>`;
+  }
+
+  async function viewOrgSettings(main) {
+    main.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
+      <form id="org-settings-form" class="authcard" style="max-width:620px;margin:0">
+        <div class="field"><label for="org-name">Org Name *</label><input id="org-name" name="name" maxlength="120" required placeholder="Organization name"></div>
+        <div class="field"><label for="org-logo">Logo</label><input id="org-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><small>JPG, PNG, WEBP or GIF, up to 2 MB</small></div>
+        <div id="org-logo-preview"></div>
+        <p id="org-settings-message" role="status" class="muted"></p>
+        <button class="btn btn-primary" type="submit">Save</button>
+      </form>`;
+    const form = $('#org-settings-form', main), msg = $('#org-settings-message', main);
+    const preview = (url) => { $('#org-logo-preview', main).innerHTML = url ? `<img src="${esc(url)}" alt="Organization logo" style="max-width:180px;max-height:100px;object-fit:contain;margin:12px 0">` : ''; };
+    let logo = '';
+    try {
+      const data = await api('org_settings');
+      if (!form.isConnected) return;
+      form.elements.name.value = data.name || '';
+      logo = data.logo || ''; preview(logo);
+    } catch (e) { if (form.isConnected) msg.textContent = e.message; }
+    $('#org-logo', main).addEventListener('change', (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { msg.textContent = 'Logo must be 2 MB or smaller.'; e.target.value = ''; return; }
+      if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)) { msg.textContent = 'Choose a JPG, PNG, WEBP or GIF image.'; e.target.value = ''; return; }
+      msg.textContent = ''; preview(URL.createObjectURL(file));
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); const button = form.querySelector('button[type=submit]');
+      button.disabled = true; msg.textContent = 'Saving…';
+      try {
+        const file = $('#org-logo', main).files[0];
+        if (file) { const fd = new FormData(); fd.append('file', file); logo = (await api('upload', null, fd)).url; }
+        const data = await api('org_settings', { name: form.elements.name.value.trim(), logo });
+        logo = data.logo || ''; preview(logo); $('#org-logo', main).value = '';
+        msg.textContent = 'Settings saved.';
+      } catch (err) { msg.textContent = 'Could not save: ' + err.message; }
+      finally { button.disabled = false; }
+    });
   }
 
   const amcToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
