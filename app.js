@@ -1573,13 +1573,13 @@
       const item = line.item || '';
       const orderedQty = line.qty || '';
       const dispatchedQty = old.dispatchQty || '';
-      return `<tr><td>${esc(item)}</td><td>${esc(orderedQty || '—')}</td><td><input class="dispatch-line-qty" data-index="${i}" type="number" min="0" step="any" max="${esc(orderedQty || '')}" value="${esc(dispatchedQty)}" aria-label="Dispatch quantity for ${esc(item)}"></td></tr>`;
-    }).join('') : '<tr><td colspan="3">No order items found.</td></tr>';
+      return `<tr><td>${esc(item)}</td><td>${esc(orderedQty || '—')}</td><td><input class="dispatch-line-qty" data-index="${i}" type="number" min="0" step="any" max="${esc(orderedQty || '')}" value="${esc(dispatchedQty)}" aria-label="Dispatch quantity for ${esc(item)}"></td><td><input class="dispatch-line-remark" data-index="${i}" type="text" value="${esc(old.remark || '')}" aria-label="Remarks for ${esc(item)}"></td></tr>`;
+    }).join('') : '<tr><td colspan="4">No order items found.</td></tr>';
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
     wrap.innerHTML = `<div class="drawer lg"><div class="drawer-h"><h2>Dispatch Order · ${esc(order.no || '')}</h2><button class="x" type="button" aria-label="Close">×</button></div>
       <form class="drawer-b dispatch-form" id="dispatch-form" novalidate>
-        <div class="fld wide"><label>Dispatch Items</label><div class="dispatch-table-wrap"><table class="dispatch-items"><thead><tr><th>Item</th><th>Ordered Qty</th><th>Dispatch Qty</th></tr></thead><tbody>${lineRows}</tbody></table></div></div>
+        <div class="fld wide"><label>Dispatch Items</label><div class="dispatch-table-wrap"><table class="dispatch-items"><thead><tr><th>Item</th><th>Ordered Qty</th><th>Dispatch Qty</th><th>Remarks</th></tr></thead><tbody>${lineRows}</tbody></table></div></div>
         <div class="fld"><label for="dispatch-proof">Dispatch Proof</label><input id="dispatch-proof" type="file" accept="image/*,.pdf"></div>
         <div class="fld"><label for="dispatch-by">Dispatch By <span class="req" aria-hidden="true">*</span></label><input id="dispatch-by" type="text" value="${esc(order.dispatchBy || ME?.name || ME?.username || '')}" required></div>
       </form>
@@ -1594,7 +1594,7 @@
       if (!dispatchBy) return toast('Enter Dispatch By');
       const dispatchItems = [...wrap.querySelectorAll('.dispatch-line-qty')].map((input) => {
         const i = Number(input.dataset.index);
-        return { ...(lines[i] || {}), dispatchQty: input.value.trim() };
+        return { ...(lines[i] || {}), dispatchQty: input.value.trim(), remark: wrap.querySelector(`.dispatch-line-remark[data-index="${i}"]`)?.value.trim() || '' };
       }).filter((line) => Number(line.dispatchQty) > 0);
       if (!dispatchItems.length) return toast('Enter at least one dispatch quantity');
       const totalQty = dispatchItems.reduce((sum, line) => sum + (Number(line.dispatchQty) || 0), 0);
