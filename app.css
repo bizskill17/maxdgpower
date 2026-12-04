@@ -492,3 +492,5 @@ tbody tr{cursor:default}
 
 .action-btn{width:auto!important;min-width:62px!important;padding:0 8px!important;gap:5px;font-size:12px;font-weight:600}
 .action-btn .action-icon{display:inline-flex;align-items:center}
+
+.acts .ib{cursor:default!important}
