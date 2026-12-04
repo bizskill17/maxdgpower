@@ -832,12 +832,44 @@
       return `<tr${rowStyle}><td colspan="14"><div style="padding:12px 8px"><strong>Material</strong><div class="tbl-wrap"><table class="infotbl" style="width:100%;margin-top:8px"><thead><tr><th>Item</th><th>Unit</th><th>Qty</th><th>Issue</th><th>Return</th><th>Balance</th><th>Invoice Qty</th><th>Pending Invoice Qty</th><th>Actions</th></tr></thead><tbody>${available.map((row) => `<tr><td>${esc(row.item)}</td><td>${esc(row.unit || '—')}</td><td>${row.issue}</td><td>${row.issue}</td><td>${row.returned}</td><td>${row.issue - row.returned}</td><td>${row.invoiced}</td><td>${Math.max(0, row.issue - row.returned - row.invoiced)}</td><td><input type="checkbox" class="material-pending-select" data-key="${esc(materialKey(jobNo, row))}" aria-label="Select ${esc(row.item)}"${pendingMaterialQty(row) <= 0 ? ' disabled title="Already invoiced"' : ''}></td></tr>`).join('')}</tbody></table></div></div></td></tr>`;
     };
     const people = [...new Set(rows.map((r) => r.assignee).filter(Boolean))].sort();
-    let active = item.id === 'subtasks' ? '' : item.taskStatus || q.get('status') || ''; let who = ''; let term = ''; let groupBy = 'job'; let page = 1; const pageSize = 20; const selectedInvoiceItems = new Set();
+    let active = item.id === 'subtasks' ? '' : item.taskStatus || q.get('status') || ''; let who = ''; let term = ''; let groupBy = 'job'; let assignedFrom = ''; let assignedTo = ''; let completedFrom = ''; let completedTo = ''; let page = 1; const pageSize = 20; const selectedInvoiceItems = new Set();
     main.innerHTML = `<div class="page-head"><div><h1>${esc(item.label || 'Tasks')}</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" placeholder="Search tasks…" id="q" aria-label="Search tasks">
       <select class="search" id="who" style="max-width:220px" aria-label="Assignee"><option value="">All assignees</option>${people.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
       ${!invoiceMode ? `<label class="task-group-control">Group by <select id="task-group-by" aria-label="Group by"><option value="job">Job No.</option><option value="assignee">Assignee</option><option value="client">Client</option><option value="date">Assign Date</option></select></label>` : ''}
       ${item.id === 'pending-tasks' ? '' : item.id === 'completed-tasks' ? `<div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip on" data-s="Completed" aria-pressed="true">Completed<b>${rows.filter((r) => subStatus(r) === 'Completed').length}</b></button></div>` : `<div class="chips" role="group" aria-label="Filter by status"><button type="button" class="chip" data-s="">All<b>${rows.length}</b></button>${item.id === 'subtasks' ? '' : SUB_ST.map((s) => `<button type="button" class="chip" data-s="${s}">${s}<b>${rows.filter((r) => subStatus(r) === s).length}</b></button>`).join('')}</div>`}</div>${invoiceMode ? '<div class="invoice-actions" id="invoice-actions"><button type="button" class="btn btn-primary" data-create-invoice disabled>Create Invoice</button></div>' : ''}<div id="rows"></div></div>`;
+    if (!invoiceMode) {
+      const search = $('#q', main);
+      const button = document.createElement('button');
+      button.type = 'button'; button.id = 'task-filter-toggle'; button.className = 'task-filter-toggle';
+      button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false');
+      button.textContent = '⚙'; search.after(button);
+      const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
+      const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true;
+      panel.setAttribute('aria-label', 'Task filters');
+      panel.innerHTML = '<div class="task-filter-head"><h2>Filters</h2><button type="button" id="task-filter-close" aria-label="Close filters">×</button></div><div class="task-filter-body"><div id="task-filter-controls"></div><h3>Assigned Date</h3><div class="task-filter-dates"><label>From<input type="date" id="assigned-from"></label><label>To<input type="date" id="assigned-to"></label></div>' + (item.id === 'pending-tasks' ? '' : '<h3>Completed Date</h3><div class="task-filter-dates"><label>From<input type="date" id="completed-from"></label><label>To<input type="date" id="completed-to"></label></div>') + '</div><div class="task-filter-foot"><button type="button" class="btn" id="task-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="task-filter-done">Done</button></div>';
+      main.append(backdrop, panel);
+      const controls = $('#task-filter-controls', panel);
+      const assignee = $('#who', main); assignee.removeAttribute('style');
+      const assigneeLabel = document.createElement('label'); assigneeLabel.textContent = 'Assignee'; assigneeLabel.appendChild(assignee); controls.appendChild(assigneeLabel);
+      const group = $('.task-group-control', main); if (group) controls.appendChild(group);
+      const chips = $('.chips', main); if (chips) controls.appendChild(chips);
+      const setOpen = (open) => { panel.hidden = !open; backdrop.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) assignee.focus(); else button.focus(); };
+      button.addEventListener('click', () => setOpen(true));
+      $('#task-filter-close', panel).addEventListener('click', () => setOpen(false));
+      $('#task-filter-done', panel).addEventListener('click', () => setOpen(false));
+      backdrop.addEventListener('click', () => setOpen(false));
+      panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') setOpen(false); });
+      [['assigned-from', (value) => assignedFrom = value], ['assigned-to', (value) => assignedTo = value], ['completed-from', (value) => completedFrom = value], ['completed-to', (value) => completedTo = value]].forEach(([id, setter]) => {
+        const input = $('#' + id, panel); if (input) input.addEventListener('change', () => { setter(input.value); page = 1; draw(); });
+      });
+      $('#task-filter-clear', panel).addEventListener('click', () => {
+        who = ''; groupBy = 'job'; assignedFrom = assignedTo = completedFrom = completedTo = '';
+        assignee.value = ''; $('#task-group-by', panel).value = 'job';
+        panel.querySelectorAll('input[type="date"]').forEach((input) => { input.value = ''; });
+        page = 1; draw();
+      });
+    }
     const table = $('#rows');
     const openPendingDetails = (jobNo) => {
       const job = all('serviceJobs').find((entry) => entry.no === jobNo);
@@ -881,7 +913,7 @@
     const draw = () => {
       const scrollLeft = table.querySelector('.tbl-wrap')?.scrollLeft || 0;
       const t = term.toLowerCase();
-      const list = rows.filter((r) => (!item.taskStatus || subStatus(r) === item.taskStatus) && (item.id === 'subtasks' || !active || subStatus(r) === active) && (!who || r.assignee === who) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
+      const list = rows.filter((r) => (!item.taskStatus || subStatus(r) === item.taskStatus) && (item.id === 'subtasks' || !active || subStatus(r) === active) && (!who || r.assignee === who) && (!assignedFrom || normaliseTaskDate(r.assigned) >= assignedFrom) && (!assignedTo || normaliseTaskDate(r.assigned) <= assignedTo) && (!completedFrom || normaliseTaskDate(r.completed) >= completedFrom) && (!completedTo || normaliseTaskDate(r.completed) <= completedTo) && (!t || [r.task, r.assignee, r.remarks, r.job.no, r.job.customer, r.job.site].join(' ').toLowerCase().includes(t)))
         .sort((a, b) => { if (invoiceMode) return String(b.assigned || '').localeCompare(String(a.assigned || '')); const key = (r) => groupBy === 'assignee' ? r.assignee || 'Unassigned' : groupBy === 'client' ? r.job.customer || 'No client' : groupBy === 'date' ? r.assigned || '' : r.job.no || ''; const order = groupBy === 'date' ? String(key(b)).localeCompare(String(key(a))) : String(key(a)).localeCompare(String(key(b)), undefined, { numeric: true }); return order || String(b.assigned || '').localeCompare(String(a.assigned || '')); });
       if (invoiceMode) {
         const grouped = [...new Map([...list.map((row) => [row.job.no, row.job]), ...all('serviceJobs').filter((job) => [...(materialByJob.get(job.no)?.values() || [])].some((row) => pendingMaterialQty(row) > 0)).map((job) => [job.no, job])]).values()];
