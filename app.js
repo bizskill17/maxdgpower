@@ -1428,7 +1428,7 @@
 
   function cell(ent, k, r) {
     if (k === 'no') return `<td class="no" data-label="No">${esc(r.no)}</td>`;
-    const lab = esc(colLabel(ent, k));
+    const lab = esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k));
     if (ent === 'users' && k === 'loginId') return `<td data-label="${lab}">${esc(staffLogins[r.id] || '—')}</td>`;
     if (ent === 'users' && k === 'passwordStatus') return `<td data-label="${lab}">${staffLogins[r.id] ? 'Set' : 'Not set'}</td>`;
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
@@ -1443,7 +1443,7 @@
     if (f.t === 'subtasks') { const l = parseSubs(v); return `<td data-label="${lab}">${l.length ? `${l.filter((t) => subStatus(t) === 'Completed').length}/${l.length} done` : '—'}</td>`; }
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
-    if (f.t === 'date') v = ent === 'amcContracts' ? amcDateLabel(v) : fmtDate(v); else if (f.t === 'money') v = inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
+    if (f.t === 'date') v = ent === 'amcContracts' ? amcDateLabel(v) : fmtDate(v); else if (f.t === 'money') v = ent === 'invoices' ? (v === '' ? '' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
     return `<td data-label="${lab}">${esc(v)}</td>`;
   }
   const IC = {
@@ -1501,7 +1501,7 @@
     return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatch}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="Delete ${n}" title="Delete">${IC.del}</button>`}</span></td>`;
   }
   function table(ent, cols, rows, item = {}) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'dispatch', assignVisit: item.id === 'pending-visit' })}</tr>`).join('')}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'dispatch', assignVisit: item.id === 'pending-visit' })}</tr>`).join('')}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
