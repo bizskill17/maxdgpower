@@ -644,6 +644,27 @@
     if (mod === 'trading') kpis.push(`<a class="kpi" href="#/trading/stock"><span class="kpi-n">${all('items').filter((r) => +r.stock <= +r.reorder).length}</span><span class="kpi-l">Low-stock items</span></a>`);
     if (mod === 'amc') kpis.push(`<a class="kpi" href="#/amc/due"><span class="kpi-n">${all('pmVisits').filter((r) => r.status === 'Due' || r.status === 'Overdue').length}</span><span class="kpi-l">PM visits due</span></a>`);
     const recent = recs.slice(0, 6);
+    if (mod === 'service') {
+      const newLabel = listItem.newLabel || cfg.one;
+      const workflow = (m.flow || []).map((step, index) => `<div class="sd-step"><span class="sd-step-number">${index + 1}</span><span>${esc(step)}</span></div>`).join('');
+      const activity = recent.slice(0, 3).map((job) => `<li class="sd-activity-item"><span class="sd-activity-dot"></span><div><strong>${esc(job.no || 'Job')}</strong><span>${esc(job.customer || 'Customer')} · ${esc(job.site || 'Location')}</span><small>Job entry · ${esc(fmtDate(job.date) || 'Date unavailable')}</small></div></li>`).join('');
+      const recentRows = recent.map((job) => {
+        const tasks = parseSubs(job.subtasks);
+        const completed = tasks.filter((task) => subStatus(task) === 'Completed').length;
+        return `<tr><td class="no">${esc(job.no || '—')}</td><td>${esc(job.customer || '—')}</td><td>${esc(job.site || '—')}</td><td><span class="sd-task-count">${completed}/${tasks.length}</span></td><td>${badge(job.status || 'Open')}</td>${actionsCell('serviceJobs', job.id, job.no || 'Job', { noDel: true })}</tr>`;
+      }).join('');
+      return `<div class="service-dashboard">
+        <section class="sd-hero"><div class="sd-hero-copy"><span class="sd-eyebrow">SERVICE OPERATIONS</span><h1>Service Dashboard</h1><p>End-to-end service operations for your DG sets.</p><button class="btn sd-new-job" type="button" data-act="new" data-ent="${ent}" data-title="${esc(newLabel)}">+ New Job</button></div><div class="sd-hero-mark" aria-hidden="true"><span>DG</span><i></i></div></section>
+        <div class="kpis service-kpis">${kpis.join('')}</div>
+        <div class="sd-overview">
+          <section class="card sd-workflow"><div class="card-h"><div><h2>Service Workflow</h2><p>From lead to invoice</p></div></div><div class="sd-steps">${workflow}</div></section>
+          <section class="card sd-activity"><div class="card-h"><div><h2>Recent Activity</h2><p>Latest job updates</p></div></div><ul>${activity || '<li class="sd-no-activity">No recent jobs yet.</li>'}</ul></section>
+        </div>
+        <section class="card sd-recent"><div class="card-h"><div><h2>Recent Jobs</h2><p>Track service progress at a glance</p></div><a href="#/${mod}/${listId}" class="btn btn-sm">View all jobs</a></div>
+          ${recent.length ? `<div class="tbl-wrap"><table class="sd-table"><thead><tr><th>Job No.</th><th>Customer</th><th>Location</th><th>Tasks Done</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${recentRows}</tbody></table></div>` : '<div class="empty"><h3>No jobs yet</h3><p>Create the first job using New Job.</p></div>'}
+        </section>
+      </div>`;
+    }
     return `<div class="page-head"><div><h1>${m.name} Dashboard</h1><p class="sub">Live counts from your ${esc(plural(cfg.one.toLowerCase()))}. Tap a number to open the list.</p></div>
       <button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(listItem.newLabel || cfg.one)}">${(listItem.newLabel || cfg.one).startsWith("New ") ? esc(listItem.newLabel || cfg.one) : "New " + esc(listItem.newLabel || cfg.one)}</button></div>
       <div class="kpis">${kpis.join('')}</div>
