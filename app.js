@@ -1105,6 +1105,35 @@
     main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" id="q" placeholder="Search job items…" aria-label="Search job items"></div>
       <div id="rows"></div></div>`;
+    if (mod === 'trading') {
+      const search = $('#q', main);
+      const button = document.createElement('button'); button.type = 'button'; button.id = 'trading-filter-toggle'; button.className = 'task-filter-toggle';
+      button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false'); button.textContent = '⚙'; search.after(button);
+      const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
+      const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Trading filters');
+      panel.innerHTML = `<div class="task-filter-head"><h2>Filters</h2><button type="button" id="trading-filter-close" aria-label="Close filters">×</button></div>
+        <div class="task-filter-body"><label>Branch<select id="trading-branch-filter"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select></label>
+        <label>Group by<select id="trading-group-by"><option value="">None</option><option value="date">Date</option><option value="branch">Branch</option></select></label>
+        <h3>Date range</h3><div class="task-filter-dates"><label>From<input type="date" id="trading-date-from"></label><label>To<input type="date" id="trading-date-to"></label></div></div>
+        <div class="task-filter-foot"><button type="button" class="btn" id="trading-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="trading-filter-done">Done</button></div>`;
+      main.append(backdrop, panel);
+      const setFilterOpen = (open) => { panel.hidden = !open; backdrop.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) $('#trading-branch-filter', panel).focus(); else button.focus(); };
+      button.addEventListener('click', () => setFilterOpen(true));
+      $('#trading-filter-close', panel).addEventListener('click', () => setFilterOpen(false));
+      $('#trading-filter-done', panel).addEventListener('click', () => setFilterOpen(false));
+      backdrop.addEventListener('click', () => setFilterOpen(false));
+      panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') setFilterOpen(false); });
+      $('#trading-branch-filter', panel).addEventListener('change', (event) => { selectedBranch = event.target.value; page = 1; draw(); });
+      $('#trading-group-by', panel).addEventListener('change', (event) => { selectedGroup = event.target.value; page = 1; draw(); });
+      $('#trading-date-from', panel).addEventListener('change', (event) => { dateFrom = event.target.value; page = 1; draw(); });
+      $('#trading-date-to', panel).addEventListener('change', (event) => { dateTo = event.target.value; page = 1; draw(); });
+      $('#trading-filter-clear', panel).addEventListener('click', () => {
+        selectedBranch = ''; selectedGroup = ''; dateFrom = ''; dateTo = ''; active = '';
+        $('#trading-branch-filter', panel).value = ''; $('#trading-group-by', panel).value = '';
+        $('#trading-date-from', panel).value = ''; $('#trading-date-to', panel).value = '';
+        page = 1; draw();
+      });
+    }
     const draw = () => {
       const term = $('#q').value.trim().toLowerCase();
       const found = rows.filter(({ job, part }) => [job.no, job.customer, part, job.status].join(' ').toLowerCase().includes(term));
@@ -1563,7 +1592,7 @@
     let base = listRecords(item);
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips && !item.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
-    let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let page = 1; const pageSize = 20;
+    let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let selectedGroup = ''; let dateFrom = ''; let dateTo = ''; let page = 1; const pageSize = 20;
     const listTitle = item.title || item.label;
     let cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
@@ -1572,9 +1601,9 @@
       const insertAt = cols.indexOf('customer');
       cols.splice(insertAt >= 0 ? insertAt + 1 : 1, 0, 'branch');
     }
-    const branchOptions = mod === 'service' ? [...new Set([
+    const branchOptions = ['service', 'trading'].includes(mod) ? [...new Set([
       ...all('branches').map((branch) => branch.name),
-      ...base.map((record) => serviceBranch(ent, record)),
+      ...base.map((record) => mod === 'service' ? serviceBranch(ent, record) : record.branch),
     ].filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [];
     const itemRows = item.dispatchLevel ? base.flatMap((order) => {
       const orderedLines = parseLines(order.items);
@@ -1606,10 +1635,14 @@
       <div id="rows"></div></div>`;
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      if (mod === 'trading' && selectedGroup) rows.sort((a, b) => {
+        const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : String(r.date || 'No date').slice(0, 10);
+        return key(a).localeCompare(key(b), undefined, { numeric: true }) || String(a.date || '').localeCompare(String(b.date || ''));
+      });
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
       const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
-      $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(String(r.jobNo || '—').split(' — ')[0])}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, item)}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(String(r.jobNo || '—').split(' — ')[0])}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, item, mod === 'trading' ? selectedGroup : '')}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       enableTableDragScroll($('#rows'));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
