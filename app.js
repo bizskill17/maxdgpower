@@ -92,7 +92,7 @@
       cols: ['no', 'customer', 'make', 'kva', 'engineSerial', 'warranty'] },
 
     counterSales: { one: 'Order', prefix: 'CS', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, jobLeadField, { ...F.branch, lockBy: 'leadNo' }, { ...F.customer, lockBy: 'leadNo' }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, { ...st(['Open', 'Dispatched', 'Closed']), hidden: true }],
+      fields: [F.date, jobLeadField, { ...F.branch, lockBy: 'leadNo' }, { ...F.customer, lockBy: 'leadNo' }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, { k: 'dispatchItems', l: 'Dispatch items', t: 'textarea', hidden: true }, { k: 'dispatchHistory', l: 'Dispatch history', t: 'textarea', hidden: true }, { k: 'dispatchQty', l: 'Dispatched quantity', t: 'number', hidden: true }, { k: 'dispatchBy', l: 'Dispatch by', t: 'text', hidden: true }, { k: 'dispatchDate', l: 'Dispatch date', t: 'date', hidden: true }, { k: 'dispatchProof', l: 'Dispatch proof', t: 'text', hidden: true }, { ...st(['Open', 'Dispatched', 'Closed']), hidden: true }],
       cols: ['no', 'date', 'customer', 'amount', 'status'],
       invoiceOn: { status: 'Closed', source: 'Trading', amount: (r) => +r.amount || 0 },
       challanOn: { status: 'Dispatched', type: 'Trading' } },
@@ -230,7 +230,7 @@
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: (lead) => canCancelLead(lead) && !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no)), tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
         { id: 'jobs', label: 'Orders', entity: 'counterSales', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'amount', 'status'] },
         { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty', 'status'] },
-        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, include: (order) => (Array.isArray(order.dispatchItems) && order.dispatchItems.some((line) => Number(line.dispatchQty) > 0)), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
+        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, include: (order) => orderDispatchItems(order).some((line) => Number(line.dispatchQty) > 0), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
       menu: [
@@ -381,7 +381,7 @@
       const list = all(ent); const i = list.findIndex((r) => r.id === rec.id); list[i].invoiceNo = inv.no; persist(ent);
       toast(`Draft invoice ${inv.no} sent to Accounts`);
     }
-    if (cfg.challanOn && rec.status === cfg.challanOn.status && changed('status') && !rec.challanNo && !(ent === 'counterSales' && Array.isArray(rec.dispatchHistory) && rec.dispatchHistory.length)) {
+    if (cfg.challanOn && rec.status === cfg.challanOn.status && changed('status') && !rec.challanNo && !(ent === 'counterSales' && parseLines(rec.dispatchHistory).length)) {
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
@@ -701,17 +701,34 @@
   }
   const subStatus = (t) => (t.completed || t.status === 'Done') ? 'Completed' : 'Pending';
   // generic item table (used by Delivery Challan)
-  const parseLines = (v) => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const parseLines = (v) => { if (Array.isArray(v)) return v; try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  function orderDispatchItems(order) {
+    const saved = parseLines(order?.dispatchItems);
+    if (saved.length) return saved;
+    const ordered = parseLines(order?.items);
+    const recovered = new Map();
+    all('challans').filter((challan) => challan.type === 'Trading' && challan.jobNo === order?.no).forEach((challan) => {
+      const lines = parseLines(challan.lines);
+      (lines.length ? lines : [{ item: challan.items, qty: challan.qty, unit: challan.unit }]).forEach((line) => {
+        const lineIndex = ordered.findIndex((item) => item.item === line.item && (item.unit || '') === (line.unit || ''));
+        if (lineIndex < 0) return;
+        const old = recovered.get(lineIndex) || { ...ordered[lineIndex], lineIndex, dispatchQty: 0, remark: '' };
+        old.dispatchQty += Number(line.qty) || 0;
+        old.remark = old.remark || line.remarks || line.remark || '';
+        recovered.set(lineIndex, old);
+      });
+    });
+    return [...recovered.values()];
+  }
   function orderDispatchQty(order, index, line) {
-    const saved = Array.isArray(order?.dispatchItems) ? order.dispatchItems : [];
+    const saved = orderDispatchItems(order);
     const entry = saved.find((item) => Number.isInteger(item.lineIndex) && item.lineIndex === index)
       || (saved[index]?.item === line.item ? saved[index] : null)
       || saved.find((item) => item.item === line.item && (item.unit || '') === (line.unit || ''));
     return Math.max(0, Number(entry?.dispatchQty) || 0);
   }
   function orderHasPendingDispatch(order) {
-    const dispatchItems = Array.isArray(order?.dispatchItems) ? order.dispatchItems : [];
-    // Older orders can be marked Dispatched without saved item quantities. Treat that status as final so they do not reappear as wholly pending.
+    const dispatchItems = orderDispatchItems(order);
     if (order?.status === 'Dispatched' && dispatchItems.length === 0) return false;
     return parseLines(order?.items).some((line, index) => Math.max(0, (Number(line.qty) || 0) - orderDispatchQty(order, index, line)) > 0);
   }
@@ -1549,12 +1566,13 @@
     ].filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [];
     const itemRows = item.dispatchLevel ? base.flatMap((order) => {
       const orderedLines = parseLines(order.items);
+      const savedDispatchItems = orderDispatchItems(order);
       if (item.dispatchLevel === 'pending') return orderedLines.map((line, index) => {
         const dispatchedQty = orderDispatchQty(order, index, line);
         const remainingQty = Math.max(0, (Number(line.qty) || 0) - dispatchedQty);
-        return remainingQty > 0 ? { ...order, dispatchItem: line.item || '—', orderedQty: Number(line.qty) || 0, dispatchedQty, remainingQty, dispatchRemarks: (Array.isArray(order.dispatchItems) ? order.dispatchItems : []).find((entry) => entry.lineIndex === index)?.remark || '' } : null;
+        return remainingQty > 0 ? { ...order, dispatchItem: line.item || '—', orderedQty: Number(line.qty) || 0, dispatchedQty, remainingQty, dispatchRemarks: savedDispatchItems.find((entry) => entry.lineIndex === index)?.remark || '' } : null;
       }).filter(Boolean);
-      return (Array.isArray(order.dispatchItems) ? order.dispatchItems : []).filter((line) => Number(line.dispatchQty) > 0).map((line, index) => {
+      return savedDispatchItems.filter((line) => Number(line.dispatchQty) > 0).map((line, index) => {
         const source = orderedLines[line.lineIndex] || orderedLines.find((item) => item.item === line.item && (item.unit || '') === (line.unit || '')) || {};
         const orderedQty = Number(source.qty) || 0;
         const dispatchedQty = Number(line.dispatchQty) || 0;
@@ -1600,7 +1618,7 @@
       const value = k === 'dispatchItem' ? r.dispatchItem : k === 'orderedQty' ? r.orderedQty : k === 'dispatchedQty' ? r.dispatchedQty : k === 'remainingQty' ? r.remainingQty : r.dispatchRemarks;
       return `<td data-label="${lab}">${esc(value === '' || value == null ? '—' : value)}</td>`;
     }
-    if (ent === 'counterSales' && k === 'dispatchSummary') { const lines = Array.isArray(r.dispatchItems) ? r.dispatchItems : []; const summary = lines.length ? lines.map((line) => `${line.item || 'Item'} × ${line.dispatchQty || 0}${line.remark ? ` — ${line.remark}` : ''}`).join('<br>') : 'Not dispatched yet'; return `<td data-label="${lab}">${lines.length ? summary.split('<br>').map(esc).join('<br>') : esc(summary)}</td>`; }
+    if (ent === 'counterSales' && k === 'dispatchSummary') { const lines = orderDispatchItems(r); const summary = lines.length ? lines.map((line) => `${line.item || 'Item'} × ${line.dispatchQty || 0}${line.remark ? ` — ${line.remark}` : ''}`).join('<br>') : 'Not dispatched yet'; return `<td data-label="${lab}">${lines.length ? summary.split('<br>').map(esc).join('<br>') : esc(summary)}</td>`; }
     const f = fieldOf(ent, k) || {}; let v = r[k] ?? '';
     if (ent === 'invoices' && (v === '' || v == null) && ['gstAmount', 'roundOff', 'totalAmount'].includes(k)) {
       const amount = Number(r.billAmount) || 0;
@@ -1623,7 +1641,7 @@
     const order = all('counterSales').find((r) => r.id === id);
     if (!order) return;
     const lines = parseLines(order.items);
-    const saved = Array.isArray(order.dispatchItems) ? order.dispatchItems : [];
+    const saved = orderDispatchItems(order);
     const savedFor = (index, line) => saved.find((item) => Number.isInteger(item.lineIndex) && item.lineIndex === index)
       || (saved[index]?.item === line.item ? saved[index] : null)
       || saved.find((item) => item.item === line.item && (item.unit || '') === (line.unit || '')) || {};
@@ -1673,8 +1691,8 @@
       const fullyDispatched = lines.length > 0 && lines.every((line, i) => orderDispatchQty(order, i, line) + (Number(newDispatchItems.find((entry) => entry.lineIndex === i)?.dispatchQty) || 0) >= (Number(line.qty) || 0));
       const totalQty = dispatchItems.reduce((sum, line) => sum + (Number(line.dispatchQty) || 0), 0);
       const file = wrap.querySelector('#dispatch-proof').files[0];
-      const dispatchHistory = [...(Array.isArray(order.dispatchHistory) ? order.dispatchHistory : []), { date: today(), dispatchBy, items: newDispatchItems }];
-      const patch = { dispatchQty: String(totalQty), dispatchItems, dispatchHistory, dispatchBy, status: fullyDispatched ? 'Dispatched' : 'Open', dispatchDate: today() };
+      const dispatchHistory = [...parseLines(order.dispatchHistory), { date: today(), dispatchBy, items: newDispatchItems }];
+      const patch = { dispatchQty: String(totalQty), dispatchItems: JSON.stringify(dispatchItems), dispatchHistory: JSON.stringify(dispatchHistory), dispatchBy, status: fullyDispatched ? 'Dispatched' : 'Open', dispatchDate: today() };
       if (file) patch.dispatchProof = await readFile(file);
       update('counterSales', id, patch);
       const challan = insert('challans', {
