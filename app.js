@@ -3115,6 +3115,24 @@
       if (ent === 'invoices' && wrap.querySelector('.material-invoice-qty')) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: el.closest('tr').querySelector('.material-invoice-rate')?.value || '', amount: el.closest('tr').querySelector('.material-invoice-amount')?.textContent || '0' })).filter((x) => x.qty !== ''));
       if (ent === 'counterSales') {
         const lines = parseLines(vals.items);
+        if (rec) {
+          const currentOrder = all('counterSales').find((order) => order.id === rec.id) || rec;
+          const previousLines = parseLines(currentOrder.items);
+          for (let i = 0; i < previousLines.length; i++) {
+            const previous = previousLines[i], dispatched = orderDispatchQty(currentOrder, i, previous);
+            if (dispatched <= 0) continue;
+            const next = lines[i];
+            if (!next || String(next.item || '') !== String(previous.item || '') || String(next.unit || '') !== String(previous.unit || '')) {
+              toast('Cannot remove, change or move dispatched item ' + (previous.item || '') + '. Correct or delete its dispatch first.');
+              return;
+            }
+            const qty = Number(next.qty);
+            if (!Number.isFinite(qty) || qty < dispatched) {
+              toast('Order quantity for ' + (previous.item || 'item') + ' cannot be less than the dispatched quantity of ' + dispatched + '.');
+              return;
+            }
+          }
+        }
         const calculated = lines.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.rate) || 0), 0);
         vals.amount = calculated || (rec ? Number(rec.amount) || 0 : 0);
       }
