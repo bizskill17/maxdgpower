@@ -189,7 +189,7 @@
   const COL_LABEL = { loginId: 'Login ID', passwordStatus: 'Password', jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status', dispatchSummary: 'Dispatched Items / Remarks', leadRemarks: 'Remarks', dispatchItem: 'Item', orderedQty: 'Order Qty', dispatchedQty: 'Dispatched Qty', remainingQty: 'Pending Qty', pendingDispatchItems: 'Pending Items', pendingDispatchQty: 'Pending Qty', dispatchRemarks: 'Remarks' };
   const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
-  const colLabel = (ent, k) => COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
+  const colLabel = (ent, k) => (ent === 'leads' && k === 'quotePdf' ? 'Quotation Document' : null) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
 
   // ---------- modules & menus ----------
   const M = {
@@ -226,7 +226,7 @@
       menu: [
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Trading' }, cols: ['no', 'date', 'customer', 'requirement', 'branch', 'phone', 'type', 'owner', 'status', 'followUpActionDate', 'leadRemarks', 'cancelBy'] },
         { id: 'followups', label: 'Follow Up Leads', entity: 'leads', filter: { type: 'Trading' }, include: (lead) => canCancelLead(lead) && !['Lost', 'Won', 'Order Received', 'Quotation Approved', ...quoteStages].includes(lead.status), tradeAction: 'Follow Up', noAdd: true, empty: 'No leads awaiting follow-up', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'phone', 'type', 'owner', 'status', 'followUpDate', 'followUpRemarks'] },
-        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Trading', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] })),
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Trading', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: (lead) => canCancelLead(lead) && !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no)), tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
         { id: 'jobs', label: 'Orders', entity: 'counterSales', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'amount', 'status'] },
         { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, noChips: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'pendingDispatchItems', 'pendingDispatchQty'] },
@@ -1870,6 +1870,7 @@
   function cell(ent, k, r) {
     if (k === 'no') return `<td class="no" data-label="No">${esc(r.no)}</td>`;
     const lab = esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k));
+    if (ent === 'leads' && k === 'quotePdf') return `<td data-label="${lab}">${r.quotePdf ? `<a href="${esc(r.quotePdf)}" download="${esc(r.quotePdfName || 'quotation.pdf')}" target="_blank" rel="noopener">View document</a>` : '—'}</td>`;
     if (ent === 'users' && k === 'loginId') return `<td data-label="${lab}">${esc(staffLogins[r.id] || '—')}</td>`;
     if (ent === 'users' && k === 'passwordStatus') return `<td data-label="${lab}">${staffLogins[r.id] ? 'Set' : 'Not set'}</td>`;
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
