@@ -91,7 +91,7 @@
       fields: [F.customer, { k: 'site', l: 'Site', t: 'text' }, { k: 'make', l: 'Make', t: 'select', o: O.make, req: true }, { k: 'model', l: 'Model', t: 'text' }, { k: 'kva', l: 'Rating (kVA)', t: 'number', req: true }, { k: 'engineSerial', l: 'Engine serial no', t: 'text', req: true }, { k: 'altSerial', l: 'Alternator serial no', t: 'text' }, { k: 'installDate', l: 'Installation date', t: 'date' }, { k: 'runningHours', l: 'Running hours', t: 'number' }, { k: 'warranty', l: 'Coverage', t: 'select', o: ['In Warranty', 'Under AMC', 'Out of Warranty'], def: 'Out of Warranty' }],
       cols: ['no', 'customer', 'make', 'kva', 'engineSerial', 'warranty'] },
 
-    counterSales: { one: 'Order', prefix: 'CS', label: (r) => `${r.no} — ${r.customer || ''}`,
+    counterSales: { one: 'Order', prefix: 'ORD', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, jobLeadField, { ...F.branch, lockBy: 'leadNo' }, { ...F.customer, lockBy: 'leadNo' }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, { k: 'dispatchItems', l: 'Dispatch items', t: 'textarea', hidden: true }, { k: 'dispatchHistory', l: 'Dispatch history', t: 'textarea', hidden: true }, { k: 'dispatchQty', l: 'Dispatched quantity', t: 'number', hidden: true }, { k: 'dispatchBy', l: 'Dispatch by', t: 'text', hidden: true }, { k: 'dispatchDate', l: 'Dispatch date', t: 'date', hidden: true }, { k: 'dispatchProof', l: 'Dispatch proof', t: 'text', hidden: true }, { ...st(['Open', 'Dispatched', 'Closed']), hidden: true }],
       cols: ['no', 'date', 'customer', 'amount', 'status'],
       invoiceOn: null,
@@ -352,7 +352,8 @@
     const cfg = E[ent]; const p = cfg.prefix; if (!p) return '';
     const f = fy(rec.date || rec.startDate);
     const br = rec.branch ? ((all('branches').find((b) => b.name === rec.branch) || {}).code || '') : '';
-    const base = cfg.fmt ? cfg.fmt(f) : `${br ? br.toUpperCase() + '/' : ''}${p}/${f}/`;
+    const isTradingNumber = ent === 'counterSales' || (ent === 'challans' && rec.type === 'Trading') || (ent === 'invoices' && rec.source === 'Trading');
+    const base = cfg.fmt ? cfg.fmt(f) : `${br && !isTradingNumber ? br.toUpperCase() + '/' : ''}${p}/${f}/`;
     const max = all(ent).reduce((m, r) => { const n = r.no || ''; return n.startsWith(base) ? Math.max(m, parseInt(n.slice(base.length), 10) || 0) : m; }, 0);
     return base + String(max + 1).padStart(4, '0');
   }
