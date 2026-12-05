@@ -580,3 +580,5 @@ tbody tr{cursor:default}
 table th,table td,.card table.cards th,.card table.cards td,.order-items-detail table.cards th,.order-items-detail table.cards td,#edit-trading-invoice-form th,#edit-trading-invoice-form td{color:#000!important;border:1px solid #000!important}
 table td::before,table th::before{color:#000!important}
 table td .badge,table th .badge{color:#000!important}
+
+.task-update-button{display:block;margin-top:6px}.task-update-button[hidden]{display:none!important}
