@@ -588,3 +588,21 @@ table td .badge,table th .badge{color:#000!important}
 #overlay .invoice-cancel-dialog .drawer-b{display:flex;flex-direction:column;gap:14px;flex:initial;overflow:visible;padding:18px 20px}
 #overlay .invoice-cancel-dialog .cancel-invoice-prompt{margin:0;color:#334155}
 #overlay .invoice-cancel-dialog .cancel-invoice-error{margin:0;color:#B91C1C;font-size:12px}
+
+/* Searchable dropdowns */
+.searchable-select{position:relative;display:flex;flex:1 1 auto;width:100%;min-width:0}
+.searchable-select.search{flex:1 1 220px;max-width:340px;min-height:40px;width:auto}
+.searchable-select-input{width:100%;min-width:0;min-height:38px;border:1px solid #CBD5E1;border-radius:9px;padding:6px 34px 6px 10px;background:#fff;font:inherit;color:#0F172A}
+.searchable-select.search .searchable-select-input{min-height:40px;border-radius:10px;padding:0 36px 0 12px}
+.searchable-select-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#64748B;cursor:pointer;padding:4px}
+.searchable-select-toggle:disabled{cursor:not-allowed}
+.searchable-select-source{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;border:0!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important}
+.searchable-select-options{position:fixed;z-index:3000;overflow:auto;background:#fff;border:1px solid #CBD5E1;border-radius:8px;box-shadow:0 12px 28px rgba(15,23,42,.18);padding:4px}
+.searchable-select-option{display:block;width:100%;text-align:left;border:0;background:#fff;padding:8px 10px;border-radius:5px;cursor:pointer}
+.searchable-select-option:hover,.searchable-select-option.active{background:#DBEAFE}
+.searchable-select-option[aria-selected=true]{font-weight:600}
+.searchable-select-option:disabled{opacity:.5;cursor:not-allowed}
+.searchable-select-empty{padding:10px;color:#64748B}
+.searchable-select.is-disabled .searchable-select-input{background:#F8FAFC;cursor:not-allowed}
+.searchable-select.is-locked .searchable-select-input{background:#F1F5F9;cursor:not-allowed}
+.searchable-select.is-error .searchable-select-input{border-color:#DC2626}
