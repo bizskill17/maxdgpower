@@ -2108,8 +2108,8 @@
     const leadForOrder = (order) => all('leads').find((lead) => lead.type === 'Trading' && matchesNo(order?.leadNo, lead.no));
     const ordersForLead = (lead) => all('counterSales').filter((order) => matchesNo(order.leadNo, lead.no));
     const invoicesForOrders = (orders) => all('invoices').filter((invoice) => invoice.source === 'Trading' && orders.some((order) => matchesNo(invoice.jobNo, order.no)));
-    const dispatchRowsForOrders = (orders) => orders.flatMap((order) => orderDispatchHistory(order).flatMap((entry) =>
-      parseLines(entry.items).map((line) => [order.no, displayDate(entry.date), line.item || '—', line.dispatchQty ?? line.qty ?? '—', entry.dispatchBy || order.dispatchBy || '—', (entry.document || order.dispatchProof) ? { label: entry.documentName || 'View document', href: entry.document || order.dispatchProof } : '—', line.remark || line.remarks || '—'])));
+    const dispatchRowsForOrders = (orders) => orders.flatMap((order) => tradingDispatchEntries(order).flatMap((entry) =>
+      parseLines(entry.items).map((line) => [entry.challanNo || '—', order.no, displayDate(entry.date), line.item || '—', line.dispatchQty ?? line.qty ?? '—', entry.dispatchBy || order.dispatchBy || '—', (entry.document || order.dispatchProof) ? { label: entry.documentName || 'View document', href: entry.document || order.dispatchProof } : '—', line.remark || line.remarks || '—'])));
     const sections = [];
     if (kind === 'lead') {
       const lead = all('leads').find((entry) => entry.id === id && entry.type === 'Trading');
@@ -2127,11 +2127,11 @@
         quotationRows.unshift([lead.quoteNo || '—', displayDate(lead.quoteDate), lead.quoteAmount ? inr(lead.quoteAmount) : '—', lead.quotePdf ? 'PDF attached' : lead.status || '—']);
       }
       sections.push(relatedTableSection('Quotation', ['Quotation No.', 'Date', 'Amount', 'Status / File'], quotationRows));
-      sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Branch', 'Amount'], orders.map((order) =>
+      sections.push(relatedTableSection('Orders', ['Order No.', 'Order Date', 'Branch', 'Amount'], orders.map((order) =>
         [order.no, displayDate(order.date), order.branch || '—', order.amount ? inr(order.amount) : '—'])));
       sections.push(relatedTableSection('Order Items', ['Order No.', 'Item', 'Qty', 'Unit', 'Rate', 'Amount'], orders.flatMap((order) => parseLines(order.items).map((line) => [order.no, line.item || '—', line.qty ?? '—', line.unit || '—', line.rate == null ? '—' : inr(line.rate), line.amount == null ? '—' : inr(line.amount)]))));
-      sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders(orders)));
-      sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount'], invoicesForOrders(orders).map((invoice) =>
+      sections.push(relatedTableSection('Dispatch', ['Dispatch No.', 'Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders(orders)));
+      sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Invoice Date', 'Order No.', 'Customer', 'Amount'], invoicesForOrders(orders).map((invoice) =>
         [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount)])));
     } else {
       const order = all('counterSales').find((entry) => entry.id === id);
@@ -2146,11 +2146,11 @@
         sections.push(relatedTableSection('Lead', ['Lead No.', 'Date', 'Customer', 'Branch', 'Lead Owner', 'Status'], [[lead.no, displayDate(lead.date), lead.customer || '—', lead.branch || '—', lead.owner || '—', lead.status || '—']]));
       }
       if (kind === 'dispatch') {
-        sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Lead No.', 'Customer', 'Branch', 'Amount'], [[order.no, displayDate(order.date), String(order.leadNo || '—').split(' — ')[0], order.customer || '—', order.branch || '—', inr(order.amount)]]));
+        sections.push(relatedTableSection('Orders', ['Order No.', 'Order Date', 'Lead No.', 'Customer', 'Branch', 'Amount'], [[order.no, displayDate(order.date), String(order.leadNo || '—').split(' — ')[0], order.customer || '—', order.branch || '—', inr(order.amount)]]));
       }
-      if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Order Items', ['Item', 'Qty', 'Unit', 'Rate', 'Amount'], parseLines(order.items).map((line) => [line.item || '—', line.qty ?? '—', line.unit || '—', line.rate == null ? '—' : inr(line.rate), line.amount == null ? '—' : inr(line.amount)])));
-      if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders([order])));
-      sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount'], invoicesForOrders([order]).map((invoice) =>
+      if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Order Items', ['Order No.', 'Item', 'Qty', 'Unit', 'Rate', 'Amount'], parseLines(order.items).map((line) => [order.no, line.item || '—', line.qty ?? '—', line.unit || '—', line.rate == null ? '—' : inr(line.rate), line.amount == null ? '—' : inr(line.amount)])));
+      if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Dispatch', ['Dispatch No.', 'Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders([order])));
+      sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Invoice Date', 'Order No.', 'Customer', 'Amount'], invoicesForOrders([order]).map((invoice) =>
         [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount)])));
     }
     return sections.filter(Boolean);
