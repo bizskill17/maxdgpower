@@ -230,7 +230,7 @@
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: (lead) => canCancelLead(lead) && !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no)), tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
         { id: 'jobs', label: 'Orders', entity: 'counterSales', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'amount', 'status'] },
         { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, noChips: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty'] },
-        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, include: (order) => orderDispatchItems(order).some((line) => Number(line.dispatchQty) > 0), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
+        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Open', 'Dispatched', 'Closed'] }, include: (order) => orderDispatchHistory(order).length > 0 || orderDispatchItems(order).some((line) => Number(line.dispatchQty) > 0), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
       menu: [
@@ -719,6 +719,18 @@
       });
     });
     return [...recovered.values()];
+  }
+  function orderDispatchHistory(order) {
+    const saved = parseLines(order?.dispatchHistory);
+    if (saved.length) return saved;
+    const ordered = parseLines(order?.items);
+    return all('challans').filter((challan) => challan.type === 'Trading' && challan.jobNo === order?.no).map((challan) => ({
+      date: challan.date, dispatchBy: challan.dispatchBy || '',
+      items: parseLines(challan.lines).map((line) => {
+        const lineIndex = ordered.findIndex((item) => item.item === line.item && (item.unit || '') === (line.unit || ''));
+        return { ...line, lineIndex, dispatchQty: Number(line.qty) || 0, remark: line.remarks || line.remark || '' };
+      }).filter((line) => line.dispatchQty > 0 && line.lineIndex >= 0),
+    })).filter((entry) => entry.items.length);
   }
   function orderDispatchQty(order, index, line) {
     const saved = orderDispatchItems(order);
@@ -1572,7 +1584,14 @@
         const remainingQty = Math.max(0, (Number(line.qty) || 0) - dispatchedQty);
         return remainingQty > 0 ? { ...order, dispatchItem: line.item || '—', orderedQty: Number(line.qty) || 0, dispatchedQty, remainingQty, dispatchRemarks: savedDispatchItems.find((entry) => entry.lineIndex === index)?.remark || '' } : null;
       }).filter(Boolean);
-      return savedDispatchItems.filter((line) => Number(line.dispatchQty) > 0).map((line, index) => {
+      const historyRows = orderDispatchHistory(order).flatMap((entry, batchIndex) => parseLines(entry.items).map((line) => {
+        const source = orderedLines[line.lineIndex] || orderedLines.find((item) => item.item === line.item && (item.unit || '') === (line.unit || '')) || {};
+        const orderedQty = Number(source.qty) || 0;
+        const dispatchedQty = Number(line.dispatchQty ?? line.qty) || 0;
+        return { ...order, date: entry.date || order.dispatchDate || order.date, dispatchBy: entry.dispatchBy || order.dispatchBy || '', dispatchBatch: batchIndex + 1, dispatchItem: line.item || source.item || '—', orderedQty, dispatchedQty, remainingQty: Math.max(0, orderedQty - dispatchedQty), dispatchRemarks: line.remark || line.remarks || '', status: 'Dispatched' };
+      }));
+      if (historyRows.length) return historyRows;
+      return savedDispatchItems.filter((line) => Number(line.dispatchQty) > 0).map((line) => {
         const source = orderedLines[line.lineIndex] || orderedLines.find((item) => item.item === line.item && (item.unit || '') === (line.unit || '')) || {};
         const orderedQty = Number(source.qty) || 0;
         const dispatchedQty = Number(line.dispatchQty) || 0;
