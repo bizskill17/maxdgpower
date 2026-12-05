@@ -3451,7 +3451,140 @@
     localStorage.setItem(KEY + 'imported', '1');
     if (n) toast(`Moved ${n} records from this browser into the database`);
   }
-  async function loadAll() {
+  let searchableSelectSequence = 0;
+  let openSearchableSelect = null;
+  function enhanceSearchableSelect(select) {
+    if (!select || select.tagName !== 'SELECT' || select.multiple || select.size > 1 || select.dataset.searchEnhanced === '1' || select.hidden) return;
+    select.dataset.searchEnhanced = '1';
+    searchableSelectSequence += 1;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'searchable-select' + (select.classList.contains('search') ? ' search' : '');
+    if (select.style.flex) wrapper.style.flex = select.style.flex;
+    if (select.style.width) wrapper.style.width = select.style.width;
+    if (select.style.minWidth) wrapper.style.minWidth = select.style.minWidth;
+    if (select.style.maxWidth) wrapper.style.maxWidth = select.style.maxWidth;
+    if (select.classList.contains('locked')) wrapper.classList.add('locked');
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'searchable-select-input' + (select.classList.contains('locked') ? ' locked' : '');
+    input.id = select.id ? select.id + '-search' : 'searchable-select-input-' + searchableSelectSequence;
+    input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-haspopup', 'listbox'); input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-controls', 'searchable-select-list-' + searchableSelectSequence);
+    input.placeholder = select.dataset.searchPlaceholder || 'Type to search…';
+    if (select.getAttribute('aria-label')) input.setAttribute('aria-label', select.getAttribute('aria-label'));
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'searchable-select-toggle'; toggle.tabIndex = -1; toggle.setAttribute('aria-hidden', 'true'); toggle.textContent = '▾';
+    const list = document.createElement('div');
+    list.id = 'searchable-select-list-' + searchableSelectSequence; list.className = 'searchable-select-options'; list.setAttribute('role', 'listbox'); list.hidden = true;
+    document.body.appendChild(list);
+    wrapper.append(input, toggle);
+    select.before(wrapper); wrapper.appendChild(select); select.classList.add('searchable-select-source'); select.tabIndex = -1;
+    const relatedLabel = select.id ? [...document.querySelectorAll('label[for]')].find((label) => label.htmlFor === select.id) : null;
+    if (relatedLabel) relatedLabel.htmlFor = input.id;
+    const state = { wrapper, input, toggle, list, select, choices: [], active: 0, close: null, render: null, position: null };
+    const selectedText = () => select.selectedIndex >= 0 ? String(select.options[select.selectedIndex].textContent || '').trim() : '';
+    const sync = () => {
+      if (!state.input.matches(':focus') || !state.list.hidden) input.value = selectedText();
+      input.disabled = select.disabled;
+      toggle.disabled = select.disabled;
+      wrapper.classList.toggle('is-disabled', select.disabled);
+      wrapper.classList.toggle('is-error', !!select.closest('.fld.err'));
+      wrapper.classList.toggle('is-locked', select.classList.contains('locked'));
+      input.classList.toggle('locked', select.classList.contains('locked'));
+    };
+    const position = () => {
+      if (list.hidden) return;
+      const rect = input.getBoundingClientRect();
+      const height = Math.min(260, Math.max(90, list.scrollHeight || 180));
+      const below = window.innerHeight - rect.bottom;
+      const top = below >= Math.min(height, 180) || rect.top < height ? rect.bottom + 2 : Math.max(4, rect.top - height - 2);
+      list.style.left = Math.max(4, rect.left) + 'px';
+      list.style.top = top + 'px';
+      list.style.width = Math.max(120, rect.width) + 'px';
+      list.style.maxHeight = Math.max(90, Math.min(260, top < rect.top ? rect.top - top - 4 : window.innerHeight - top - 8)) + 'px';
+    };
+    const render = (query) => {
+      const needle = String(query || '').trim().toLocaleLowerCase();
+      list.replaceChildren();
+      state.choices = [...select.options].filter((option) => !needle || String(option.textContent || '').toLocaleLowerCase().includes(needle));
+      state.active = 0;
+      if (!state.choices.length) {
+        const empty = document.createElement('div'); empty.className = 'searchable-select-empty'; empty.textContent = 'No matching options'; list.appendChild(empty);
+      } else {
+        state.choices.forEach((option, index) => {
+          const item = document.createElement('button');
+          item.type = 'button'; item.className = 'searchable-select-option'; item.setAttribute('role', 'option');
+          item.setAttribute('aria-selected', String(option.value === select.value)); item.disabled = option.disabled;
+          item.textContent = String(option.textContent || '').trim();
+          item.addEventListener('mousedown', (event) => event.preventDefault());
+          item.addEventListener('click', () => {
+            select.value = option.value;
+            select.dispatchEvent(new Event('input', { bubbles: true }));
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            input.value = item.textContent; close();
+            input.dispatchEvent(new Event('searchable-select-change', { bubbles: true }));
+          });
+          if (index === state.active) item.classList.add('active');
+          list.appendChild(item);
+        });
+      }
+      list.hidden = false; input.setAttribute('aria-expanded', 'true'); position();
+    };
+    const close = (restore = false) => {
+      list.hidden = true; input.setAttribute('aria-expanded', 'false');
+      if (openSearchableSelect === state) openSearchableSelect = null;
+      if (restore) input.value = selectedText();
+    };
+    state.render = render; state.position = position; state.close = close;
+    const open = (query) => {
+      if (select.disabled) return;
+      if (openSearchableSelect && openSearchableSelect !== state) openSearchableSelect.close(true);
+      openSearchableSelect = state;
+      render(query == null ? '' : query);
+    };
+    input.addEventListener('focus', () => { sync(); if (!select.disabled && list.hidden) { input.select(); open(''); } });
+    input.addEventListener('click', () => { if (list.hidden) open(''); });
+    input.addEventListener('input', () => { if (list.hidden) open(input.value); else render(input.value); });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault(); if (list.hidden) open(input.value);
+        const available = [...list.querySelectorAll('.searchable-select-option:not(:disabled)')];
+        if (!available.length) return;
+        state.active = (state.active + (event.key === 'ArrowDown' ? 1 : -1) + available.length) % available.length;
+        available.forEach((option, index) => option.classList.toggle('active', index === state.active));
+        available[state.active].scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'Enter' && !list.hidden) {
+        event.preventDefault();
+        const available = [...list.querySelectorAll('.searchable-select-option:not(:disabled)')];
+        if (available[state.active]) available[state.active].click();
+      } else if (event.key === 'Tab') close(true);
+    });
+    toggle.addEventListener('click', () => { if (list.hidden) { input.focus(); open(''); } else { close(true); input.focus(); } });
+    select.addEventListener('change', sync);
+    select.addEventListener('input', sync);
+    select.focus = () => input.focus();
+    select.click = () => { input.focus(); open(''); };
+    new MutationObserver(() => { sync(); if (!list.hidden) render(input.value); }).observe(select, { childList: true, subtree: true, characterData: true, attributes: true });
+    sync();
+  }
+  function installSearchableSelects() {
+    const scan = (node) => {
+      if (!node || node.nodeType !== 1) return;
+      if (node.matches('select')) enhanceSearchableSelect(node);
+      node.querySelectorAll?.('select').forEach(enhanceSearchableSelect);
+    };
+    scan(document.body);
+    new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('mousedown', (event) => {
+      if (openSearchableSelect && !openSearchableSelect.wrapper.contains(event.target) && !openSearchableSelect.list.contains(event.target)) openSearchableSelect.close(true);
+    });
+    window.addEventListener('resize', () => openSearchableSelect?.position());
+    window.addEventListener('scroll', () => openSearchableSelect?.position(), true);
+  }
+  installSearchableSelects();
+
+    async function loadAll() {
     app().innerHTML = '<main class="auth"><p class="muted">Loading…</p></main>';
     const d = await api('all'); const data = d.data || {};
     staffLogins = d.staffLogins || {};
