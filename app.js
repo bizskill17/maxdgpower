@@ -1823,7 +1823,7 @@
       if (kind === 'dispatch') {
         sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Lead No.', 'Customer', 'Branch', 'Amount', 'Status'], [[order.no, displayDate(order.date), String(order.leadNo || '—').split(' — ')[0], order.customer || '—', order.branch || '—', inr(order.amount), order.status || '—']]));
       }
-      sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Remarks'], dispatchRowsForOrders([order])));
+      if (kind === 'order') sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Remarks'], dispatchRowsForOrders([order])));
       sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount', 'Status'], invoicesForOrders([order]).map((invoice) =>
         [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount), invoice.status || '—'])));
     }
