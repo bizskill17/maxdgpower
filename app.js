@@ -370,7 +370,17 @@
     const before = { ...list[i] }; list[i] = { ...list[i], ...patch }; persist(ent);
     afterSave(ent, list[i], before); return list[i];
   }
-  function remove(ent, id) { cache[ent] = all(ent).filter((r) => r.id !== id); persist(ent); }
+  function remove(ent, id) {
+    const removed = all(ent).find((record) => record.id === id);
+    cache[ent] = all(ent).filter((record) => record.id !== id); persist(ent);
+    if (ent === 'counterSales' && removed) {
+      const lead = all('leads').find((entry) => entry.type === 'Trading' && matchesNo(entry.no, removed.leadNo) && matchesNo(entry.jobNo, removed.no));
+      if (lead) {
+        const other = all('counterSales').find((order) => matchesNo(order.leadNo, lead.no));
+        update('leads', lead.id, { jobNo: other?.no || '' });
+      }
+    }
+  }
   const byNoPrefix = (ent, val) => all(ent).find((r) => val && (val === r.no || val.startsWith(r.no + ' ')));
   const byLabel = (ent, val) => all(ent).find((r) => val && E[ent].label(r) === val);
 
@@ -419,7 +429,7 @@
       if (unit && unit.status !== 'On Rent') setField('fleet', unit.id, 'status', rec.status === 'Done' ? 'Available' : 'Under Maintenance');
     }
     if (!before && rec.leadNo && ['serviceJobs', 'counterSales', 'rentalJobs', 'amcContracts'].includes(ent)) {
-      const lead = byNoPrefix('leads', rec.leadNo); if (lead && !lead.jobNo) setField('leads', lead.id, 'jobNo', rec.no);
+      const lead = byNoPrefix('leads', rec.leadNo); if (lead && (!lead.jobNo || (ent === 'counterSales' && lead.type === 'Trading' && !leadJobs(lead).some(({ job }) => matchesNo(lead.jobNo, job.no))))) setField('leads', lead.id, 'jobNo', rec.no);
     }
     if (ent === 'fsr' && !before) {
       const job = byNoPrefix('serviceJobs', rec.jobNo);
@@ -2527,7 +2537,7 @@
   }
 
   function canCancelLead(lead) {
-    return Boolean(lead && lead.status !== 'Cancelled' && !lead.jobNo && !leadJobs(lead).length);
+    return Boolean(lead && lead.status !== 'Cancelled' && !leadJobs(lead).length && (lead.type === 'Trading' || !lead.jobNo));
   }
 
   function cancelLead(id) {
@@ -3049,7 +3059,14 @@
         return;
       }
       if (a.dataset.act === 'cancel-lead') cancelLead(rec?.id);
-      if (a.dataset.act === 'del' && !cfg.noDelete && confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
+      if (a.dataset.act === 'del' && !cfg.noDelete) {
+        if (ent === 'counterSales' && rec) {
+          const invoice = all('invoices').find((entry) => entry.source === 'Trading' && entry.status !== 'Cancelled' && matchesNo(entry.jobNo, rec.no));
+          if (invoice) return toast('Cancel invoice ' + invoice.no + ' before deleting this order');
+          if (tradingDispatchEntries(rec).length) return toast('Delete all dispatches before deleting this order');
+        }
+        if (confirmDel(cfg.one)) { remove(ent, rec.id); closeDrawer(); toast(`${cfg.one} deleted`); route(); }
+      }
       if (a.dataset.act === 'convert') convertLead(rec);
       if (a.dataset.act === 'toedit') openForm(ent, rec.id);
     });
