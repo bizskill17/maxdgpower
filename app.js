@@ -374,7 +374,7 @@
     const removed = all(ent).find((record) => record.id === id);
     cache[ent] = all(ent).filter((record) => record.id !== id); persist(ent);
     if (ent === 'counterSales' && removed) {
-      const lead = all('leads').find((entry) => entry.type === 'Trading' && matchesNo(entry.no, removed.leadNo) && matchesNo(entry.jobNo, removed.no));
+      const lead = all('leads').find((entry) => entry.type === 'Trading' && matchesNo(removed.leadNo, entry.no) && matchesNo(entry.jobNo, removed.no));
       if (lead) {
         const other = all('counterSales').find((order) => matchesNo(order.leadNo, lead.no));
         update('leads', lead.id, { jobNo: other?.no || '' });
