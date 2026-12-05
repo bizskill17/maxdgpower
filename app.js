@@ -229,7 +229,7 @@
         ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Trading', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] })),
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: (lead) => canCancelLead(lead) && !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no)), tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
         { id: 'jobs', label: 'Orders', entity: 'counterSales', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'amount', 'status'] },
-        { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty', 'status'] },
+        { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, noChips: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty'] },
         { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, include: (order) => orderDispatchItems(order).some((line) => Number(line.dispatchQty) > 0), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
@@ -1550,7 +1550,7 @@
     const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
     let base = listRecords(item);
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
-    const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
+    const opts = sf && !cfg.noChips && !item.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let page = 1; const pageSize = 20;
     const listTitle = item.title || item.label;
     let cols = (ent === 'users' && ME?.role === 'admin'
