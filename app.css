@@ -606,3 +606,6 @@ table td .badge,table th .badge{color:#000!important}
 .searchable-select.is-disabled .searchable-select-input{background:#F8FAFC;cursor:not-allowed}
 .searchable-select.is-locked .searchable-select-input{background:#F1F5F9;cursor:not-allowed}
 .searchable-select.is-error .searchable-select-input{border-color:#DC2626}
+
+/* The toolbar search class styles the wrapper; keep the dropdown to one border. */
+.searchable-select.search{border:0;padding:0;background:transparent}
