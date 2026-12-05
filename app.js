@@ -230,7 +230,7 @@
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: (lead) => canCancelLead(lead) && !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no)), tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
         { id: 'jobs', label: 'Orders', entity: 'counterSales', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'amount', 'status'] },
         { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, noChips: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'pendingDispatchQty'] },
-        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Open', 'Dispatched', 'Closed'] }, include: (order) => orderDispatchHistory(order).length > 0 || orderDispatchItems(order).some((line) => Number(line.dispatchQty) > 0), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'status'] },
+        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Open', 'Dispatched', 'Closed'] }, include: (order) => orderDispatchHistory(order).length > 0 || orderDispatchItems(order).some((line) => Number(line.dispatchQty) > 0), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['dispatchNo', 'date', 'no', 'leadNo', 'customer', 'branch', 'status'] },
         { id: 'pending-invoice', label: 'Pending Invoice', view: 'tradingInvoices', invoiceMode: 'pending' },
         { id: 'invoice-master', label: 'Invoice Master', view: 'tradingInvoices', invoiceMode: 'master' },
       ] },
@@ -604,7 +604,19 @@
 
   function tradingDispatchEntries(order) {
     const history = orderDispatchHistory(order);
-    if (history.length) return history;
+    if (history.length) {
+      const challans = all('challans').filter((c) => c.type === 'Trading' && c.jobNo === order.no);
+      const sameLines = (entry, challan) => {
+        const left = parseLines(entry.items), right = parseLines(challan.lines);
+        return left.length === right.length && left.every((line) => right.some((item) => item.item === line.item && (item.unit || '') === (line.unit || '') && Number(item.qty) === Number(line.dispatchQty ?? line.qty)));
+      };
+      return history.map((entry) => {
+        if (entry.challanNo) return entry;
+        const candidates = challans.filter((challan) => sameLines(entry, challan));
+        const matches = history.filter((record) => candidates.length === 1 && sameLines(record, candidates[0]));
+        return candidates.length === 1 && matches.length === 1 ? { ...entry, challanNo: candidates[0].no } : entry;
+      });
+    }
     const lines = orderDispatchItems(order).filter((line) => Number(line.dispatchQty) > 0);
     return lines.length ? [{ date: order.dispatchDate || order.date, dispatchBy: order.dispatchBy || '', items: lines }] : [];
   }
@@ -759,7 +771,7 @@
     if (saved.length) return saved;
     const ordered = parseLines(order?.items);
     return all('challans').filter((challan) => challan.type === 'Trading' && challan.jobNo === order?.no).map((challan) => ({
-      date: challan.date, dispatchBy: challan.dispatchBy || '',
+      date: challan.date, dispatchBy: challan.dispatchBy || '', challanNo: challan.no || '',
       items: parseLines(challan.lines).map((line) => {
         const lineIndex = ordered.findIndex((item) => item.item === line.item && (item.unit || '') === (line.unit || ''));
         return { ...line, lineIndex, dispatchQty: Number(line.qty) || 0, remark: line.remarks || line.remark || '' };
@@ -1049,7 +1061,7 @@
         const itemSummary = items.map((row) => row.item + ' × ' + row.pendingQty + (row.unit ? ' ' + row.unit : '')).join(' · ');
         return '<tr data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"><td>' + esc(order.no) + '</td><td>' + esc(fmtDate(order.date)) + '</td><td>' + esc(String(order.leadNo || '—').split(' — ')[0]) + '</td><td>' + esc(order.customer || '—') + '</td><td>' + esc(order.branch || '—') + '</td><td>' + pendingQty + '</td><td>' + inr(pendingAmount) + '</td><td class="acts"><span class="actbtns"><button type="button" class="ib" data-create-trading-invoice="' + esc(order.id) + '" title="Create Invoice" aria-label="Create Invoice for ' + esc(order.no) + '">' + invoiceIcon + '</button></span></td></tr>' + tradingItemDetail(['Item', 'Unit', 'Dispatched Qty', 'Invoiced Qty', 'Pending Qty', 'Rate (₹)'], items.map((row) => [row.item, row.unit, row.dispatchQty, row.invoicedQty, row.pendingQty, inr(row.rate)]), 8);
       }).join('');
-      rowsEl.innerHTML = '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Dispatch Order</th><th>Date</th><th>Lead No.</th><th>Customer</th><th>Branch</th><th>Pending Qty</th><th>Pending Amount (₹)</th><th class="acts">Actions</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>';
+      rowsEl.innerHTML = '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Order No.</th><th>Order Date</th><th>Lead No.</th><th>Customer</th><th>Branch</th><th>Pending Qty</th><th>Pending Amount (₹)</th><th class="acts">Actions</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>';
       rowsEl.querySelectorAll('[data-create-trading-invoice]').forEach((button) => button.addEventListener('click', () => {
         const order = all('counterSales').find((entry) => entry.id === button.dataset.createTradingInvoice);
         if (order) openInvoiceComposer(order);
@@ -1069,7 +1081,7 @@
       const term = ($('#trading-invoice-search')?.value || '').trim().toLowerCase(); const status = $('#trading-invoice-status')?.value || '';
       const invoices = all('invoices').filter((invoice) => invoice.source === 'Trading' && (!status || invoice.status === status) && [invoice.no, invoice.jobNo, invoice.customer, invoice.branch, invoice.status, ...parseLines(invoice.materialInvoiceLines).map((line) => line.item)].join(' ').toLowerCase().includes(term));
       const invoicePdfIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-      rowsEl.innerHTML = invoices.length ? '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Invoice No.</th><th>Date</th><th>Order No.</th><th>Customer</th><th>Branch</th><th>Items</th><th>Amount (₹)</th><th>GST %</th><th>Total (₹)</th><th>Actions</th></tr></thead><tbody>' + invoices.map((invoice) => {
+      rowsEl.innerHTML = invoices.length ? '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Invoice No.</th><th>Invoice Date</th><th>Order No.</th><th>Customer</th><th>Branch</th><th>Items</th><th>Amount (₹)</th><th>GST %</th><th>Total (₹)</th><th>Actions</th></tr></thead><tbody>' + invoices.map((invoice) => {
         const lines = parseLines(invoice.materialInvoiceLines); const summary = lines.length ? lines.length + ' item' + (lines.length === 1 ? '' : 's') : '—';
         return '<tr data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"><td>' + esc(invoice.no) + '</td><td>' + esc(fmtDate(invoice.date)) + '</td><td>' + esc(invoice.jobNo || '—') + '</td><td>' + esc(invoice.customer || '—') + '</td><td>' + esc(invoice.branch || '—') + '</td><td>' + summary + '</td><td>' + inr(invoice.billAmount || invoice.taxable) + '</td><td>' + esc(invoice.gstRate || '0') + '</td><td>' + inr(invoice.totalAmount || invoice.billAmount) + '</td><td class="acts"><span class="actbtns"><button type="button" class="ib" data-edit-trading-invoice="' + esc(invoice.id) + '" title="Edit invoice" aria-label="Edit invoice">' + IC.edit + '</button><button type="button" class="ib ib-del" data-cancel-trading-invoice="' + esc(invoice.id) + '" title="Cancel invoice" aria-label="Cancel invoice">×</button><button type="button" class="ib" data-download-trading-invoice="' + esc(invoice.id) + '" title="Download invoice PDF" aria-label="Download invoice PDF">' + invoicePdfIcon + '</button></span></td></tr>' + tradingItemDetail(['Item', 'Unit', 'Qty', 'Rate (₹)', 'Amount (₹)'], lines.map((line) => [line.item, line.unit, line.qty, inr(line.rate), inr(line.amount)]), 10);
       }).join('') + '</tbody></table></div>' : '<div class="empty"><h3>No Trading invoices' + (status || term ? ' match' : ' yet') + '</h3></div>';
@@ -1879,6 +1891,7 @@
   const badge = (v) => { const c = Object.keys(BADGE).find((k) => BADGE[k].includes(v)) || 'gray'; return v ? `<span class="badge b-${c}">${esc(v)}</span>` : ''; };
 
   function cell(ent, k, r) {
+    if (ent === 'counterSales' && k === 'dispatchNo') return `<td data-label="Dispatch No">${esc(r.dispatchEntry?.challanNo || '—')}</td>`;
     if (k === 'no') return `<td class="no" data-label="No">${esc(r.no)}</td>`;
     const lab = esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k));
     if (ent === 'leads' && k === 'quotePdf') return `<td data-label="${lab}">${r.quotePdf ? `<a href="${esc(r.quotePdf)}" download="${esc(r.quotePdfName || 'quotation.pdf')}" target="_blank" rel="noopener">View document</a>` : '—'}</td>`;
@@ -2055,7 +2068,8 @@
         lines: JSON.stringify(newDispatchItems.map((line) => ({ item: line.item || '', qty: line.dispatchQty, unit: line.unit || '', remarks: line.remark || '' }))),
         status: 'Dispatched',
       }, true);
-      setField('counterSales', id, 'challanNo', challan.no);
+      dispatchHistory[dispatchHistory.length - 1].challanNo = challan.no;
+      update('counterSales', id, { challanNo: challan.no, dispatchHistory: JSON.stringify(dispatchHistory) });
       closeDrawer(); route();
       toast(fullyDispatched ? `Order fully dispatched · Challan ${challan.no} created` : `Partial dispatch saved · Remaining items stay pending · Challan ${challan.no} created`);
     };
@@ -2210,7 +2224,7 @@
       const detail = item.id === 'pending-dispatch' && expandable ? tradingItemDetail(['Item', 'Unit', 'Order Qty', 'Dispatched Qty', 'Pending Qty'], pendingDispatchLines(r).map((line) => [line.item, line.unit, line.orderedQty, line.dispatchedQty, line.remainingQty]), cols.length + 1) : item.id === 'dispatch' && expandable ? tradingItemDetail(['Dispatch Date', 'Item', 'Unit', 'Dispatch Qty', 'Dispatch By', 'Remarks'], (r.dispatchEntry ? [r.dispatchEntry] : tradingDispatchEntries(r)).flatMap((entry) => parseLines(entry.items).map((line) => [fmtDate(entry.date), line.item, line.unit, line.dispatchQty ?? line.qty, entry.dispatchBy || '', line.remark || line.remarks || ''])), cols.length + 1) : expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
       return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, dispatchBatch: item.id === 'dispatch' && item.hideView ? r.dispatchBatch : 0, noDel: item.id === 'dispatch' && item.hideView, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>${detail}`;
     }).join('');
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.hideView && ent === 'leads' && k === 'no' ? 'Lead No' : item.hideView && ent === 'leads' && k === 'date' ? 'Lead Date' : item.hideView && ent === 'counterSales' && k === 'no' ? 'Order No' : item.hideView && ent === 'counterSales' && k === 'date' ? (item.id === 'dispatch' ? 'Dispatch Date' : 'Order Date') : k === 'dispatchNo' ? 'Dispatch No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
