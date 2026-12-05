@@ -3542,7 +3542,7 @@
       openSearchableSelect = state;
       render(query == null ? '' : query);
     };
-    input.addEventListener('focus', () => { sync(); if (!select.disabled && list.hidden) { input.select(); open(''); } });
+    input.addEventListener('focus', () => { sync(); });
     input.addEventListener('click', () => { if (list.hidden) open(''); });
     input.addEventListener('input', () => { if (list.hidden) open(input.value); else render(input.value); });
     input.addEventListener('keydown', (event) => {
