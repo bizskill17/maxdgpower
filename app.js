@@ -1788,6 +1788,10 @@
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips && !item.noChips ? (sf.o || []).filter((s) => !(mod === 'trading' && item.id === 'jobs' && s === 'Closed') && (!item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s))) : [];
     let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let selectedCustomer = ''; let selectedSource = ''; let selectedGroup = ''; let dateFrom = ''; let dateTo = ''; let page = 1; const pageSize = 20;
+    const tradingOrderInvoiceFilters = mod === 'trading' && item.id === 'jobs' && ent === 'counterSales';
+    const pendingInvoiceOrders = tradingOrderInvoiceFilters ? new Set(tradingPendingInvoiceItems().map((row) => row.order.id)) : new Set();
+    const invoicedOrderIds = tradingOrderInvoiceFilters ? new Set(base.filter((order) => all('invoices').some((invoice) => invoice.source === 'Trading' && invoice.status !== 'Cancelled' && matchesNo(invoice.jobNo, order.no))).map((order) => order.id)) : new Set();
+    const matchesOrderChip = (record, value) => !value || (tradingOrderInvoiceFilters && value === '__pending_invoice' ? pendingInvoiceOrders.has(record.id) : tradingOrderInvoiceFilters && value === '__invoiced' ? invoicedOrderIds.has(record.id) : record[statusKey] === value);
     const listTitle = item.title || item.label;
     let cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
@@ -1830,7 +1834,7 @@
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">${(item.newLabel || cfg.one).startsWith("New ") ? esc(item.newLabel || cfg.one) : "New " + esc(item.newLabel || cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
       ${mod === 'service' ? `<select class="search" id="branch-filter" aria-label="Filter by branch"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select>` : ''}
-      ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
+      ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}${tradingOrderInvoiceFilters ? `<button type="button" class="chip" data-s="__pending_invoice">Pending Invoice<b>${pendingInvoiceOrders.size}</b></button><button type="button" class="chip" data-s="__invoiced">Invoiced<b>${invoicedOrderIds.size}</b></button>` : ''}</div>` : ''}</div>
       <div id="rows"></div></div>`;
     if (mod === 'trading') {
       const search = $('#q', main);
@@ -1867,7 +1871,7 @@
     }
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = (item.dispatchLevel ? base : item.itemLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedSource || tradingSource(r) === selectedSource) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      const rows = (item.dispatchLevel ? base : item.itemLevel ? itemRows : base).filter((r) => matchesOrderChip(r, active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedSource || tradingSource(r) === selectedSource) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
       if (mod === 'trading' && selectedGroup) rows.sort((a, b) => {
         const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : selectedGroup === 'customer' ? String(r.customer || 'No customer') : selectedGroup === 'status' ? String(r[statusKey] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
         return key(a).localeCompare(key(b), undefined, { numeric: true }) || String(a.date || '').localeCompare(String(b.date || ''));
