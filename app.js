@@ -1105,35 +1105,6 @@
     main.innerHTML = `<div class="page-head"><div><h1>Job Items</h1></div></div>
       <div class="card"><div class="toolbar"><input class="search" type="search" id="q" placeholder="Search job items…" aria-label="Search job items"></div>
       <div id="rows"></div></div>`;
-    if (mod === 'trading') {
-      const search = $('#q', main);
-      const button = document.createElement('button'); button.type = 'button'; button.id = 'trading-filter-toggle'; button.className = 'task-filter-toggle';
-      button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false'); button.textContent = '⚙'; search.after(button);
-      const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
-      const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Trading filters');
-      panel.innerHTML = `<div class="task-filter-head"><h2>Filters</h2><button type="button" id="trading-filter-close" aria-label="Close filters">×</button></div>
-        <div class="task-filter-body"><label>Branch<select id="trading-branch-filter"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select></label>
-        <label>Group by<select id="trading-group-by"><option value="">None</option><option value="date">Date</option><option value="branch">Branch</option></select></label>
-        <h3>Date range</h3><div class="task-filter-dates"><label>From<input type="date" id="trading-date-from"></label><label>To<input type="date" id="trading-date-to"></label></div></div>
-        <div class="task-filter-foot"><button type="button" class="btn" id="trading-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="trading-filter-done">Done</button></div>`;
-      main.append(backdrop, panel);
-      const setFilterOpen = (open) => { panel.hidden = !open; backdrop.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) $('#trading-branch-filter', panel).focus(); else button.focus(); };
-      button.addEventListener('click', () => setFilterOpen(true));
-      $('#trading-filter-close', panel).addEventListener('click', () => setFilterOpen(false));
-      $('#trading-filter-done', panel).addEventListener('click', () => setFilterOpen(false));
-      backdrop.addEventListener('click', () => setFilterOpen(false));
-      panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') setFilterOpen(false); });
-      $('#trading-branch-filter', panel).addEventListener('change', (event) => { selectedBranch = event.target.value; page = 1; draw(); });
-      $('#trading-group-by', panel).addEventListener('change', (event) => { selectedGroup = event.target.value; page = 1; draw(); });
-      $('#trading-date-from', panel).addEventListener('change', (event) => { dateFrom = event.target.value; page = 1; draw(); });
-      $('#trading-date-to', panel).addEventListener('change', (event) => { dateTo = event.target.value; page = 1; draw(); });
-      $('#trading-filter-clear', panel).addEventListener('click', () => {
-        selectedBranch = ''; selectedGroup = ''; dateFrom = ''; dateTo = ''; active = '';
-        $('#trading-branch-filter', panel).value = ''; $('#trading-group-by', panel).value = '';
-        $('#trading-date-from', panel).value = ''; $('#trading-date-to', panel).value = '';
-        page = 1; draw();
-      });
-    }
     const draw = () => {
       const term = $('#q').value.trim().toLowerCase();
       const found = rows.filter(({ job, part }) => [job.no, job.customer, part, job.status].join(' ').toLowerCase().includes(term));
@@ -1633,6 +1604,35 @@
       ${mod === 'service' ? `<select class="search" id="branch-filter" aria-label="Filter by branch"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select>` : ''}
       ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
       <div id="rows"></div></div>`;
+    if (mod === 'trading') {
+      const search = $('#q', main);
+      const button = document.createElement('button'); button.type = 'button'; button.id = 'trading-filter-toggle'; button.className = 'task-filter-toggle';
+      button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false'); button.textContent = '⚙'; search.after(button);
+      const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
+      const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Trading filters');
+      panel.innerHTML = `<div class="task-filter-head"><h2>Filters</h2><button type="button" id="trading-filter-close" aria-label="Close filters">×</button></div>
+        <div class="task-filter-body"><label>Branch<select id="trading-branch-filter"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select></label>
+        <label>Group by<select id="trading-group-by"><option value="">None</option><option value="date">Date</option><option value="branch">Branch</option></select></label>
+        <h3>Date range</h3><div class="task-filter-dates"><label>From<input type="date" id="trading-date-from"></label><label>To<input type="date" id="trading-date-to"></label></div></div>
+        <div class="task-filter-foot"><button type="button" class="btn" id="trading-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="trading-filter-done">Done</button></div>`;
+      main.append(backdrop, panel);
+      const setFilterOpen = (open) => { panel.hidden = !open; backdrop.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) $('#trading-branch-filter', panel).focus(); else button.focus(); };
+      button.addEventListener('click', () => setFilterOpen(true));
+      $('#trading-filter-close', panel).addEventListener('click', () => setFilterOpen(false));
+      $('#trading-filter-done', panel).addEventListener('click', () => setFilterOpen(false));
+      backdrop.addEventListener('click', () => setFilterOpen(false));
+      panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') setFilterOpen(false); });
+      $('#trading-branch-filter', panel).addEventListener('change', (event) => { selectedBranch = event.target.value; page = 1; draw(); });
+      $('#trading-group-by', panel).addEventListener('change', (event) => { selectedGroup = event.target.value; page = 1; draw(); });
+      $('#trading-date-from', panel).addEventListener('change', (event) => { dateFrom = event.target.value; page = 1; draw(); });
+      $('#trading-date-to', panel).addEventListener('change', (event) => { dateTo = event.target.value; page = 1; draw(); });
+      $('#trading-filter-clear', panel).addEventListener('click', () => {
+        selectedBranch = ''; selectedGroup = ''; dateFrom = ''; dateTo = ''; active = '';
+        $('#trading-branch-filter', panel).value = ''; $('#trading-group-by', panel).value = '';
+        $('#trading-date-from', panel).value = ''; $('#trading-date-to', panel).value = '';
+        page = 1; draw();
+      });
+    }
     const draw = () => {
       const t = term.toLowerCase();
       const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
@@ -1804,7 +1804,7 @@
       }
       return `${heading}<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r) })}</tr>`;
     }).join('');
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\\s*\\(₹\\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
