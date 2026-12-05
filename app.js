@@ -1807,8 +1807,8 @@
       const lead = all('leads').find((entry) => entry.id === id && entry.type === 'Trading');
       if (!lead) return sections;
       const orders = ordersForLead(lead);
-      if (lead.followUpDate || lead.followUpRemarks) {
-        sections.push(relatedTableSection('Follow Up', ['Next Follow Up Date', 'Remarks'], [[displayDate(lead.followUpDate), lead.followUpRemarks || '—']]));
+      if (lead.followUpDate || lead.followUpRemarks || lead.followUpBy || ['Follow Up Again', 'Order Received', 'Cancelled', 'Quotation Required'].includes(lead.status)) {
+        sections.push(relatedTableSection('Follow Up', ['Status', 'Follow Up By', 'Next Follow Up Date', 'Remarks'], [[lead.status || '—', lead.followUpBy || '—', displayDate(lead.followUpDate), lead.followUpRemarks || '—']]));
       }
       const quotationRows = all('quotations').filter((quote) => matchesNo(quote.leadNo, lead.no)).map((quote) =>
         [quote.no || quote.quoteNo || '—', displayDate(quote.date || quote.quoteDate), quote.amount || quote.quoteAmount ? inr(quote.amount || quote.quoteAmount) : '—', quote.status || '—']);
@@ -1959,6 +1959,7 @@
       if (stage === 'Check Quotation') patch.checkedBy = ME?.name || ME?.username || '';
       if (stage === 'Pending Approval' && ['Revise','Cancel'].includes(patch.approvalDecision) && !window.confirm(`Are you sure you want to ${patch.approvalDecision.toLowerCase()} this quotation?`)) return;
       if (follow) {
+        patch.followUpBy = ME?.name || ME?.username || '';
         patch.status = patch.outcome === 'Cancel Lead' ? 'Cancelled' : patch.outcome;
         delete patch.outcome;
         if (patch.status !== 'Follow Up Again') patch.followUpDate = '';
