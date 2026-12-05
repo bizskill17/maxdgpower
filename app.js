@@ -1785,6 +1785,50 @@
       ));
     });
   }
+
+  const relatedTableSection = (title, headers, rows) => rows.length ? { title, headers, rows } : null;
+  function tradingRelatedSections(kind, id) {
+    const displayDate = (value) => value ? fmtDate(String(value).slice(0, 10)) : '—';
+    const leadForOrder = (order) => all('leads').find((lead) => lead.type === 'Trading' && matchesNo(order?.leadNo, lead.no));
+    const ordersForLead = (lead) => all('counterSales').filter((order) => matchesNo(order.leadNo, lead.no));
+    const invoicesForOrders = (orders) => all('invoices').filter((invoice) => invoice.source === 'Trading' && orders.some((order) => matchesNo(invoice.jobNo, order.no)));
+    const dispatchRowsForOrders = (orders) => orders.flatMap((order) => orderDispatchHistory(order).flatMap((entry) =>
+      parseLines(entry.items).map((line) => [order.no, displayDate(entry.date), line.item || '—', line.dispatchQty ?? line.qty ?? '—', line.remark || line.remarks || '—'])));
+    const sections = [];
+    if (kind === 'lead') {
+      const lead = all('leads').find((entry) => entry.id === id && entry.type === 'Trading');
+      if (!lead) return sections;
+      const orders = ordersForLead(lead);
+      if (lead.followUpDate || lead.followUpRemarks) {
+        sections.push(relatedTableSection('Follow Up', ['Next Follow Up Date', 'Remarks'], [[displayDate(lead.followUpDate), lead.followUpRemarks || '—']]));
+      }
+      const quotationRows = all('quotations').filter((quote) => matchesNo(quote.leadNo, lead.no)).map((quote) =>
+        [quote.no || quote.quoteNo || '—', displayDate(quote.date || quote.quoteDate), quote.amount || quote.quoteAmount ? inr(quote.amount || quote.quoteAmount) : '—', quote.status || '—']);
+      if (lead.quoteNo || lead.quoteDate || lead.quoteAmount || lead.quotePdf) {
+        quotationRows.unshift([lead.quoteNo || '—', displayDate(lead.quoteDate), lead.quoteAmount ? inr(lead.quoteAmount) : '—', lead.quotePdf ? 'PDF attached' : lead.status || '—']);
+      }
+      sections.push(relatedTableSection('Quotation', ['Quotation No.', 'Date', 'Amount', 'Status / File'], quotationRows));
+      sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Branch', 'Amount', 'Status'], orders.map((order) =>
+        [order.no, displayDate(order.date), order.branch || '—', order.amount ? inr(order.amount) : '—', order.status || '—'])));
+      sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Remarks'], dispatchRowsForOrders(orders)));
+      sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount', 'Status'], invoicesForOrders(orders).map((invoice) =>
+        [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount), invoice.status || '—'])));
+    } else {
+      const order = all('counterSales').find((entry) => entry.id === id);
+      if (!order) return sections;
+      const lead = leadForOrder(order);
+      if (kind === 'order' && lead) {
+        sections.push(relatedTableSection('Lead', ['Lead No.', 'Date', 'Customer', 'Branch', 'Lead Owner', 'Status'], [[lead.no, displayDate(lead.date), lead.customer || '—', lead.branch || '—', lead.owner || '—', lead.status || '—']]));
+      }
+      if (kind === 'dispatch') {
+        sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Lead No.', 'Customer', 'Branch', 'Amount', 'Status'], [[order.no, displayDate(order.date), String(order.leadNo || '—').split(' — ')[0], order.customer || '—', order.branch || '—', inr(order.amount), order.status || '—']]));
+      }
+      sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Remarks'], dispatchRowsForOrders([order])));
+      sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount', 'Status'], invoicesForOrders([order]).map((invoice) =>
+        [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount), invoice.status || '—'])));
+    }
+    return sections.filter(Boolean);
+  }
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
     const tradeLabel = opts.tradeAction === 'Follow Up' ? 'Follow Up' : opts.tradeAction === 'Create Order' ? 'Create Order' : 'Update';
