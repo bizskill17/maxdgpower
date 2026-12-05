@@ -210,7 +210,6 @@
       ] },
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
       menu: [
-        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: canCancelLead, noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
@@ -661,6 +660,7 @@
       viewId = 'contracts';
       q.set('status', 'Inactive');
     }
+    if (mod === 'service' && viewId === 'dashboard') viewId = 'leads';
     if (mod === 'trading' && viewId === 'sales') viewId = 'jobs';
     const m = M[mod]; const item = m.menu.find((x) => x.id === viewId) || m.menu[0];
     document.title = `${item.label} · ${m.name} — DG Set ERP`;
