@@ -219,7 +219,7 @@
         { id: 'material-return', label: 'Material Return', newLabel: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, filterDefaults: { type: 'Service', materialType: 'Return' }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', empty: 'No material pending return', itemLevel: true },
         { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] }, itemLevel: true },
         { id: 'pending-invoice', label: 'Pending Invoice', view: 'subtasks', taskStatus: 'Completed', empty: 'No completed tasks pending invoice' },
-        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] }, cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstRate', 'gstAmount', 'roundOff', 'totalAmount', 'status', 'cancelDate', 'cancelBy', 'cancelReason'], cancelInvoiceAction: true },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] }, cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstRate', 'gstAmount', 'roundOff', 'totalAmount', 'cancelDate', 'cancelBy', 'cancelReason'], cancelInvoiceAction: true },
       ] },
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
       menu: [
@@ -1847,6 +1847,8 @@
     const opts = sf && !cfg.noChips && !item.noChips ? (sf.o || []).filter((s) => !(mod === 'trading' && item.id === 'jobs' && s === 'Closed') && (!item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s))) : [];
     let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let selectedCustomer = ''; let selectedSource = ''; let selectedGroup = ''; let dateFrom = ''; let dateTo = ''; let page = 1; const pageSize = 20;
     const tradingOrderInvoiceFilters = mod === 'trading' && item.id === 'jobs' && ent === 'counterSales';
+    const serviceInvoiceFilters = mod === 'service' && item.id === 'invoices' && ent === 'invoices';
+    let invoiceStatusFilter = 'All';
     const pendingInvoiceOrders = tradingOrderInvoiceFilters ? new Set(tradingPendingInvoiceItems().map((row) => row.order.id)) : new Set();
     const invoicedOrderIds = tradingOrderInvoiceFilters ? new Set(base.filter((order) => !pendingInvoiceOrders.has(order.id) && !orderHasPendingDispatch(order) && all('invoices').some((invoice) => invoice.source === 'Trading' && invoice.status !== 'Cancelled' && matchesNo(invoice.jobNo, order.no))).map((order) => order.id)) : new Set();
     const matchesOrderChip = (record, value) => !value || (tradingOrderInvoiceFilters && value === '__pending_invoice' ? pendingInvoiceOrders.has(record.id) : tradingOrderInvoiceFilters && value === '__invoiced' ? invoicedOrderIds.has(record.id) : record[statusKey] === value && !(tradingOrderInvoiceFilters && value === 'Dispatched' && invoicedOrderIds.has(record.id)));
@@ -1892,7 +1894,7 @@
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">${(item.newLabel || cfg.one).startsWith("New ") ? esc(item.newLabel || cfg.one) : "New " + esc(item.newLabel || cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
       ${mod === 'service' ? `<select class="search" id="branch-filter" aria-label="Filter by branch"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select>` : ''}
-      ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(tradingOrderInvoiceFilters && s === 'Open' ? 'Pending Dispatch' : s)}<b>${base.filter((r) => matchesOrderChip(r, s)).length}</b></button>`).join('')}${tradingOrderInvoiceFilters ? `<button type="button" class="chip" data-s="__pending_invoice">Pending Invoice<b>${pendingInvoiceOrders.size}</b></button><button type="button" class="chip" data-s="__invoiced">Invoiced<b>${invoicedOrderIds.size}</b></button>` : ''}</div>` : ''}</div>
+      ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(tradingOrderInvoiceFilters && s === 'Open' ? 'Pending Dispatch' : s)}<b>${base.filter((r) => matchesOrderChip(r, s)).length}</b></button>`).join('')}${tradingOrderInvoiceFilters ? `<button type="button" class="chip" data-s="__pending_invoice">Pending Invoice<b>${pendingInvoiceOrders.size}</b></button><button type="button" class="chip" data-s="__invoiced">Invoiced<b>${invoicedOrderIds.size}</b></button>` : ''}</div>` : ''}${serviceInvoiceFilters ? '<button type="button" id="service-invoice-filter-toggle" class="task-filter-toggle" style="margin-left:auto" aria-label="Open filters" aria-expanded="false">⚙</button>' : ''}</div>
       <div id="rows"></div></div>`;
     if (mod === 'trading') {
       const search = $('#q', main);
@@ -1927,16 +1929,51 @@
         page = 1; draw();
       });
     }
-    const draw = () => {
+    if (serviceInvoiceFilters) {
+      const button = $('#service-invoice-filter-toggle', main);
+      const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
+      const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Service invoice filters');
+      panel.innerHTML = '<div class="task-filter-head"><h2>Filters</h2><button type="button" id="service-invoice-filter-close" aria-label="Close filters">×</button></div>' +
+        '<div class="task-filter-body"><label>Group by<select id="service-invoice-group-by"><option value="">None</option><option value="branch">Branch</option><option value="job">Job</option><option value="customer">Customer</option></select></label>' +
+        '<h3>Invoice Date</h3><div class="task-filter-dates"><label>From<input type="date" id="service-invoice-date-from"></label><label>To<input type="date" id="service-invoice-date-to"></label></div>' +
+        '<label>Status<select id="service-invoice-status"><option value="All">All</option><option value="Invoiced">Invoiced</option><option value="Completed">Completed</option><option value="Cancel">Cancel</option></select></label></div>' +
+        '<div class="task-filter-foot"><button type="button" class="btn" id="service-invoice-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="service-invoice-filter-done">Done</button></div>';
+      main.append(backdrop, panel);
+      const setFilterOpen = (open) => { panel.hidden = !open; backdrop.hidden = !open; button.setAttribute('aria-expanded', String(open)); if (open) $('#service-invoice-group-by', panel).focus(); else button.focus(); };
+      button.addEventListener('click', () => setFilterOpen(true));
+      $('#service-invoice-filter-close', panel).addEventListener('click', () => setFilterOpen(false));
+      $('#service-invoice-filter-done', panel).addEventListener('click', () => setFilterOpen(false));
+      backdrop.addEventListener('click', () => setFilterOpen(false));
+      panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') setFilterOpen(false); });
+      $('#service-invoice-group-by', panel).addEventListener('change', (event) => { selectedGroup = event.target.value; page = 1; draw(); });
+      $('#service-invoice-date-from', panel).addEventListener('change', (event) => { dateFrom = event.target.value; page = 1; draw(); });
+      $('#service-invoice-date-to', panel).addEventListener('change', (event) => { dateTo = event.target.value; page = 1; draw(); });
+      $('#service-invoice-status', panel).addEventListener('change', (event) => { invoiceStatusFilter = event.target.value; page = 1; draw(); });
+      $('#service-invoice-filter-clear', panel).addEventListener('click', () => {
+        selectedGroup = ''; dateFrom = ''; dateTo = ''; invoiceStatusFilter = 'All';
+        $('#service-invoice-group-by', panel).value = '';
+        $('#service-invoice-date-from', panel).value = ''; $('#service-invoice-date-to', panel).value = '';
+        $('#service-invoice-status', panel).value = 'All';
+        page = 1; draw();
+      });
+    }
+    const matchesServiceInvoiceStatus = (record) => {
+      if (!serviceInvoiceFilters || invoiceStatusFilter === 'All') return true;
+      if (invoiceStatusFilter === 'Invoiced') return ['Draft', 'Final'].includes(record.status);
+      if (invoiceStatusFilter === 'Completed') return record.status === 'Paid';
+      return record.status === 'Cancelled';
+    };
+    
+      const draw = () => {
       const t = term.toLowerCase();
-      const rows = (item.dispatchLevel ? base : item.itemLevel ? itemRows : base).filter((r) => matchesOrderChip(r, active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedSource || tradingSource(r) === selectedSource) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
-      if (mod === 'trading' && selectedGroup) rows.sort((a, b) => {
-        const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : selectedGroup === 'customer' ? String(r.customer || 'No customer') : selectedGroup === 'status' ? String(r[statusKey] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
+      const rows = (item.dispatchLevel ? base : item.itemLevel ? itemRows : base).filter((r) => matchesOrderChip(r, active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedSource || tradingSource(r) === selectedSource) && ((mod !== 'trading' && !serviceInvoiceFilters) || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && ((mod !== 'trading' && !serviceInvoiceFilters) || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && matchesServiceInvoiceStatus(r) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      if ((mod === 'trading' || serviceInvoiceFilters) && selectedGroup) rows.sort((a, b) => {
+        const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : selectedGroup === 'job' ? String(r.jobNo || 'No job') : selectedGroup === 'customer' ? String(r.customer || 'No customer') : selectedGroup === 'status' ? String(r[statusKey] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
         return key(a).localeCompare(key(b), undefined, { numeric: true }) || String(a.date || '').localeCompare(String(b.date || ''));
       });
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
       const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
-      $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(String(r.jobNo || '—').split(' — ')[0])}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, { ...item, invoicedOrderIds, hideView: mod === 'trading', dispatchItemsAction: false, dispatchItemsMode: 'pending', related: mod === 'trading' ? ({ leads: 'lead', jobs: 'order', dispatch: 'dispatch' }[item.id] || '') : '' }, mod === 'trading' ? selectedGroup : '')}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
+      $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(String(r.jobNo || '—').split(' — ')[0])}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, { ...item, invoicedOrderIds, hideView: mod === 'trading', dispatchItemsAction: false, dispatchItemsMode: 'pending', related: mod === 'trading' ? ({ leads: 'lead', jobs: 'order', dispatch: 'dispatch' }[item.id] || '') : '' }, (mod === 'trading' || serviceInvoiceFilters) ? selectedGroup : '')}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
       enableTableDragScroll($('#rows'));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
@@ -2315,10 +2352,10 @@
     const body = rows.map((r) => {
       let heading = '';
       if (groupBy) {
-        const key = groupBy === 'branch' ? String(r.branch || 'No branch') : groupBy === 'customer' ? String(r.customer || 'No customer') : groupBy === 'status' ? String(r[E[ent].statusKey || 'status'] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
+        const key = groupBy === 'branch' ? String(r.branch || 'No branch') : groupBy === 'job' ? String(r.jobNo || 'No job') : groupBy === 'customer' ? String(r.customer || 'No customer') : groupBy === 'status' ? String(r[E[ent].statusKey || 'status'] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
         if (key !== lastGroup) {
           const label = groupBy === 'date' && key !== 'No date' ? fmtDate(key) : key;
-          const groupLabel = ({ date: 'Date', branch: 'Branch', customer: 'Customer', status: 'Status' })[groupBy] || 'Group';
+          const groupLabel = ({ date: 'Date', branch: 'Branch', job: 'Job', customer: 'Customer', status: 'Status' })[groupBy] || 'Group';
           heading = `<tr class="group-row"><th colspan="${cols.length + 1}" style="text-align:left;background:#f1f5f9">${groupLabel}: ${esc(label)}</th></tr>`;
           lastGroup = key;
         }
