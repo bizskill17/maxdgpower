@@ -233,13 +233,14 @@
         { id: 'pending-invoice', label: 'Pending Invoice', view: 'tradingInvoices', invoiceMode: 'pending' },
         { id: 'invoice-master', label: 'Invoice Master', view: 'tradingInvoices', invoiceMode: 'master' },
       ] },
-    rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
+    rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs',
       menu: [
-        { id: 'dashboard', label: 'Dashboard', view: 'dashboard' },
-        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' } },
-        { id: 'jobs', label: 'Jobs', entity: 'rentalJobs' },
-        { id: 'subtasks', label: 'Job Items', view: 'rentalItems' },
-        { id: 'challans', label: 'Material', entity: 'challans', filter: { type: 'Rental' } },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' }, title: 'Rental Leads' },
+        { id: 'pending-assign', label: 'Pending Assign Leads', entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, noChips: true, title: 'Pending Assign Leads', cols: ['no', 'date', 'customer', 'branch', 'requirement', 'owner', 'visitTo'] },
+        { id: 'pending-material-issue', label: 'Pending Material Issue', rentalView: 'pendingIssue' },
+        { id: 'pending-material-returns', label: 'Pending Material Returns', rentalView: 'pendingReturns' },
+        { id: 'materials', label: 'Materials', entity: 'items', title: 'Materials', cols: ['name', 'code', 'category', 'branch', 'uom', 'stock', 'reorder'] },
+        { id: 'pending-invoice', label: 'Pending Invoice', rentalView: 'pendingInvoice' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Rental' } },
       ] },
     amc: { name: 'AMC', color: '#7C3AED', ink: '#6D28D9', tint: '#EDE9FE', main: 'amcContracts',
@@ -632,9 +633,122 @@
     return lines.length ? [{ date: order.dispatchDate || order.date, dispatchBy: order.dispatchBy || '', items: lines }] : [];
   }
 
+
+  function rentalLeadForNo(value) {
+    const raw = String(value || '').trim();
+    return all('leads').find((lead) => lead.type === 'Rental' && (raw === lead.no || raw === E.leads.label(lead) || raw.startsWith(String(lead.no || '') + ' '))) || null;
+  }
+  function rentalIssueRecords() {
+    return all('challans').filter((row) => row.type === 'Rental' && row.materialType !== 'Return' && rentalLeadForNo(row.jobNo));
+  }
+  function rentalMaterialBalances() {
+    const map = new Map();
+    const get = (lead, line) => {
+      const key = lead.no + '\u001f' + String(line.item || '') + '\u001f' + String(line.unit || '');
+      if (!map.has(key)) map.set(key, { lead, item: line.item || '—', unit: line.unit || '', issued: 0, returned: 0, invoiced: 0, returnableIssued: 0, rate: 0 });
+      return map.get(key);
+    };
+    all('challans').filter((row) => row.type === 'Rental').forEach((row) => {
+      const lead = rentalLeadForNo(row.jobNo); if (!lead) return;
+      const lines = parseLines(row.lines);
+      (lines.length ? lines : [{ item: row.items || '', qty: 0, unit: '' }]).forEach((line) => {
+        const bal = get(lead, line); const qty = Number(line.qty) || 0;
+        if (row.materialType === 'Return') bal.returned += qty;
+        else {
+          bal.issued += qty;
+          if (row.returnable === 'Yes') bal.returnableIssued += qty;
+          const item = all('items').find((record) => E.items.label(record) === line.item || record.name === line.item);
+          bal.rate = Number(line.rate) || bal.rate || Number(item && item.price) || 0;
+        }
+      });
+    });
+    all('invoices').filter((invoice) => invoice.source === 'Rental' && invoice.status !== 'Cancelled').forEach((invoice) => {
+      const lead = rentalLeadForNo(invoice.jobNo); if (!lead) return;
+      let lines = [];
+      try { lines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) {}
+      if (!Array.isArray(lines)) return;
+      lines.forEach((line) => { const bal = get(lead, line); bal.invoiced += Number(line.qty) || 0; });
+    });
+    return [...map.values()].map((row) => Object.assign(row, { returnBalance: Math.max(0, row.returnableIssued - row.returned), invoiceBalance: Math.max(0, row.issued - row.returned - row.invoiced) }));
+  }
+  function rentalPendingIssueLeads() {
+    const issued = new Set(rentalIssueRecords().map((row) => rentalLeadForNo(row.jobNo)).filter(Boolean).map((lead) => lead.id));
+    return all('leads').filter((lead) => lead.type === 'Rental' && !!String(lead.visitTo || '').trim() && lead.status !== 'Cancelled' && !issued.has(lead.id));
+  }
+  function rentalPendingReturnRows() {
+    return rentalMaterialBalances().filter((row) => row.returnBalance > 0);
+  }
+  function rentalPendingInvoiceRows() {
+    const grouped = new Map();
+    rentalMaterialBalances().filter((row) => row.invoiceBalance > 0).forEach((row) => {
+      const current = grouped.get(row.lead.id) || { lead: row.lead, lines: [], amount: 0 };
+      const material = all('items').find((it) => E.items.label(it) === row.item || it.name === row.item);
+      const rate = row.rate || Number(material && material.price) || 0;
+      current.lines.push({ item: row.item, unit: row.unit, qty: row.invoiceBalance, rate, amount: Math.round(row.invoiceBalance * rate * 100) / 100 });
+      current.amount += row.invoiceBalance * rate;
+      grouped.set(row.lead.id, current);
+    });
+    return [...grouped.values()].map((row) => Object.assign(row, { amount: Math.round(row.amount * 100) / 100 }));
+  }
+  function rentalCount(view) {
+    if (view === 'pendingIssue') return rentalPendingIssueLeads().length;
+    if (view === 'pendingReturns') return rentalPendingReturnRows().length;
+    if (view === 'pendingInvoice') return rentalPendingInvoiceRows().length;
+    return 0;
+  }
+  function rentalInvoiceLineEditor(data, readOnly) {
+    let lines = [];
+    try { lines = JSON.parse(data.materialInvoiceLines || '[]'); } catch (e) {}
+    if (!Array.isArray(lines)) lines = [];
+    const body = lines.map((line) => {
+      const qty = Number(line.qty) || 0, rate = Number(line.rate) || 0;
+      return '<tr><td>' + esc(line.item || '') + '</td><td>' + esc(line.unit || '—') + '</td><td><input class="material-invoice-qty" type="number" value="' + qty + '" data-item="' + esc(line.item || '') + '" data-unit="' + esc(line.unit || '') + '" readonly></td><td><input class="material-invoice-rate" type="number" step="any" value="' + rate + '"' + (readOnly ? ' readonly' : '') + '></td><td class="material-invoice-amount">' + (Math.round(qty * rate * 100) / 100).toFixed(2) + '</td></tr>';
+    }).join('');
+    return '<section class="fld wide"><label>Issued materials</label><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Unit</th><th>Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>' + body + '</tbody></table></div></section>';
+  }
+  function viewRentalCustom(main, item) {
+    const view = item.rentalView;
+    const title = view === 'pendingIssue' ? 'Pending Material Issue' : view === 'pendingReturns' ? 'Pending Material Returns' : 'Pending Invoice';
+    const draw = () => {
+      let headers = [], rows = [];
+      if (view === 'pendingIssue') {
+        headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
+        rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
+      } else if (view === 'pendingReturns') {
+        headers = ['Lead No.', 'Customer', 'Branch', 'Material', 'Unit', 'Issued Qty', 'Returned Qty', 'Balance Qty', 'Actions'];
+        rows = rentalPendingReturnRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + esc(row.item) + '</td><td>' + esc(row.unit || '—') + '</td><td>' + row.returnableIssued + '</td><td>' + row.returned + '</td><td><strong>' + row.returnBalance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return" data-id="' + esc(row.lead.id) + '" data-item="' + esc(row.item) + '" data-unit="' + esc(row.unit) + '" data-qty="' + row.returnBalance + '">Return Material</button></td></tr>');
+      } else {
+        headers = ['Lead No.', 'Customer', 'Branch', 'Materials', 'Taxable Amount (₹)', 'Actions'];
+        rows = rentalPendingInvoiceRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.lines.map((line) => esc(line.item) + ' × ' + line.qty).join('<br>') + '</td><td>' + row.amount.toFixed(2) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="invoice" data-id="' + esc(row.lead.id) + '">Create Invoice</button></td></tr>');
+      }
+      const term = (main.querySelector('#rental-custom-search').value || '').trim().toLowerCase();
+      const filtered = rows.filter((html) => !term || html.replace(/<[^>]*>/g, ' ').toLowerCase().includes(term));
+      main.querySelector('#rental-custom-rows').innerHTML = filtered.length
+        ? '<div class="tbl-wrap"><table class="cards"><thead><tr>' + headers.map((head) => '<th>' + esc(head) + '</th>').join('') + '</tr></thead><tbody>' + filtered.join('') + '</tbody></table></div>'
+        : '<div class="empty"><h3>' + (rows.length ? 'No matches' : 'Nothing pending') + '</h3><p>' + (rows.length ? 'Try another search.' : 'New records will appear here when they reach this step.') + '</p></div>';
+    };
+    main.innerHTML = '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div><div class="card"><div class="toolbar"><input class="search" id="rental-custom-search" type="search" placeholder="Search ' + esc(title.toLowerCase()) + '…" aria-label="Search ' + esc(title) + '"></div><div id="rental-custom-rows"></div></div>';
+    main.querySelector('#rental-custom-search').addEventListener('input', draw);
+    main.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-rental-act]'); if (!button) return;
+      const lead = all('leads').find((row) => row.id === button.dataset.id); if (!lead) return;
+      if (button.dataset.rentalAct === 'issue') return openForm('challans', null, { date: today(), jobNo: lead.no, customer: lead.customer, type: 'Rental', materialType: 'Issue', returnable: 'No', status: 'Dispatched', lines: '[]' }, '', false, null, 'Rental Material Issue');
+      if (button.dataset.rentalAct === 'return') {
+        const line = { item: button.dataset.item, unit: button.dataset.unit || '', qty: button.dataset.qty, remarks: '' };
+        return openForm('challans', null, { date: today(), jobNo: lead.no, customer: lead.customer, type: 'Rental', materialType: 'Return', returnable: 'No', status: 'Returned', lines: JSON.stringify([line]) }, '', false, null, 'Rental Material Return');
+      }
+      if (button.dataset.rentalAct === 'invoice') {
+        const row = rentalPendingInvoiceRows().find((entry) => entry.lead.id === lead.id); if (!row) return;
+        return openForm('invoices', null, { date: today(), source: 'Rental', jobNo: lead.no, customer: lead.customer, branch: lead.branch, materialInvoiceLines: JSON.stringify(row.lines), billAmount: row.amount.toFixed(2), gstRate: '18', status: 'Draft' }, '', false, null, 'Rental Material Invoice');
+      }
+    });
+    draw();
+  }
+
   function menuCount(item) {
     let count;
-    if (item.entity && !item.view && !item.autoNew) count = item.id === 'dispatch' && item.entity === 'counterSales' ? listRecords(item).reduce((n, order) => n + tradingDispatchEntries(order).length, 0) : listRecords(item).length;
+    if (item.rentalView) count = rentalCount(item.rentalView);
+    else if (item.entity && !item.view && !item.autoNew) count = item.id === 'dispatch' && item.entity === 'counterSales' ? listRecords(item).reduce((n, order) => n + tradingDispatchEntries(order).length, 0) : listRecords(item).length;
     else if (item.view === 'commonJobs' && item.id !== 'dashboard') count = commonJobRows(item.id).length;
     else if (item.view === 'tradingInvoices') {
       count = item.invoiceMode === 'pending'
@@ -675,6 +789,7 @@
       <main class="main" id="main"></main></div>`;
     syncSidebarButton();
     const main = $('#main');
+    if (item.rentalView) return viewRentalCustom(main, item);
     if (item.view === 'commonJobs') return viewCommonJobs(main, item);
     if (item.view === 'dashboard') main.innerHTML = viewDashboard(mod);
     else if (item.view === 'reports') main.innerHTML = viewReports(mod, item);
