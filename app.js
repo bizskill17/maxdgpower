@@ -1752,9 +1752,10 @@
       const fullyDispatched = lines.length > 0 && lines.every((line, i) => orderDispatchQty(order, i, line) + (Number(newDispatchItems.find((entry) => entry.lineIndex === i)?.dispatchQty) || 0) >= (Number(line.qty) || 0));
       const totalQty = dispatchItems.reduce((sum, line) => sum + (Number(line.dispatchQty) || 0), 0);
       const file = wrap.querySelector('#dispatch-proof').files[0];
-      const dispatchHistory = [...parseLines(order.dispatchHistory), { date: today(), dispatchBy, items: newDispatchItems }];
+      const documentData = file ? await readFile(file) : '';
+      const dispatchHistory = [...parseLines(order.dispatchHistory), { date: today(), dispatchBy, document: documentData, documentName: file?.name || '', items: newDispatchItems }];
       const patch = { dispatchQty: String(totalQty), dispatchItems: JSON.stringify(dispatchItems), dispatchHistory: JSON.stringify(dispatchHistory), dispatchBy, status: fullyDispatched ? 'Dispatched' : 'Open', dispatchDate: today() };
-      if (file) patch.dispatchProof = await readFile(file);
+      if (documentData) patch.dispatchProof = documentData;
       update('counterSales', id, patch);
       const challan = insert('challans', {
         date: today(), type: 'Trading', jobNo: order.no, customer: order.customer,
@@ -1801,12 +1802,15 @@
     const ordersForLead = (lead) => all('counterSales').filter((order) => matchesNo(order.leadNo, lead.no));
     const invoicesForOrders = (orders) => all('invoices').filter((invoice) => invoice.source === 'Trading' && orders.some((order) => matchesNo(invoice.jobNo, order.no)));
     const dispatchRowsForOrders = (orders) => orders.flatMap((order) => orderDispatchHistory(order).flatMap((entry) =>
-      parseLines(entry.items).map((line) => [order.no, displayDate(entry.date), line.item || '—', line.dispatchQty ?? line.qty ?? '—', line.remark || line.remarks || '—'])));
+      parseLines(entry.items).map((line) => [order.no, displayDate(entry.date), line.item || '—', line.dispatchQty ?? line.qty ?? '—', entry.dispatchBy || order.dispatchBy || '—', (entry.document || order.dispatchProof) ? { label: entry.documentName || 'View document', href: entry.document || order.dispatchProof } : '—', line.remark || line.remarks || '—'])));
     const sections = [];
     if (kind === 'lead') {
       const lead = all('leads').find((entry) => entry.id === id && entry.type === 'Trading');
       if (!lead) return sections;
       const orders = ordersForLead(lead);
+      sections.push(relatedTableSection('Lead Details', ['Field', 'Value'], [
+        ['Lead No.', lead.no], ['Date', displayDate(lead.date)], ['Customer', lead.customer], ['Address', lead.address], ['Contact Person', lead.contact], ['Mobile', lead.phone], ['Branch', lead.branch], ['Lead Description', lead.requirement], ['Lead Type', lead.type], ['Source', lead.source], ['Lead Owner', lead.owner], ['Quotation Required', lead.quoteRequired], ['Status', lead.status], ['Remarks', lead.cancelRemarks || lead.followUpRemarks], ['Cancel By', lead.cancelBy],
+      ].filter(([, value]) => value != null && value !== '').map(([label, value]) => [label, value])));
       if (lead.followUpDate || lead.followUpRemarks || lead.followUpBy || ['Follow Up Again', 'Order Received', 'Cancelled', 'Quotation Required'].includes(lead.status)) {
         sections.push(relatedTableSection('Follow Up', ['Status', 'Follow Up By', 'Follow Up Date', 'Next Follow Up Date', 'Remarks'], [[lead.status || '—', lead.followUpBy || '—', displayDate(lead.followUpActionDate), displayDate(lead.followUpDate), lead.followUpRemarks || '—']]));
       }
@@ -1818,20 +1822,27 @@
       sections.push(relatedTableSection('Quotation', ['Quotation No.', 'Date', 'Amount', 'Status / File'], quotationRows));
       sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Branch', 'Amount', 'Status'], orders.map((order) =>
         [order.no, displayDate(order.date), order.branch || '—', order.amount ? inr(order.amount) : '—', order.status || '—'])));
-      sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Remarks'], dispatchRowsForOrders(orders)));
+      sections.push(relatedTableSection('Order Items', ['Order No.', 'Item', 'Qty', 'Unit', 'Rate', 'Amount'], orders.flatMap((order) => parseLines(order.items).map((line) => [order.no, line.item || '—', line.qty ?? '—', line.unit || '—', line.rate == null ? '—' : inr(line.rate), line.amount == null ? '—' : inr(line.amount)]))));
+      sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders(orders)));
       sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount', 'Status'], invoicesForOrders(orders).map((invoice) =>
         [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount), invoice.status || '—'])));
     } else {
       const order = all('counterSales').find((entry) => entry.id === id);
       if (!order) return sections;
       const lead = leadForOrder(order);
+      if (kind === 'order' || kind === 'dispatch') {
+        sections.push(relatedTableSection('Order Details', ['Field', 'Value'], [
+          ['Order No.', order.no], ['Date', displayDate(order.date)], ['Lead No.', String(order.leadNo || '').split(' — ')[0] || '—'], ['Customer', order.customer], ['Branch', order.branch], ['Status', order.status], ['Taxable Amount', inr(order.amount)], ['Dispatch By', order.dispatchBy], ['Dispatch Date', displayDate(order.dispatchDate)], ['Dispatch Document', order.dispatchProof ? 'Attached' : '—'],
+        ].filter(([, value]) => value != null && value !== '').map(([label, value]) => [label, value])));
+      }
       if (kind === 'order' && lead) {
         sections.push(relatedTableSection('Lead', ['Lead No.', 'Date', 'Customer', 'Branch', 'Lead Owner', 'Status'], [[lead.no, displayDate(lead.date), lead.customer || '—', lead.branch || '—', lead.owner || '—', lead.status || '—']]));
       }
       if (kind === 'dispatch') {
         sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Lead No.', 'Customer', 'Branch', 'Amount', 'Status'], [[order.no, displayDate(order.date), String(order.leadNo || '—').split(' — ')[0], order.customer || '—', order.branch || '—', inr(order.amount), order.status || '—']]));
       }
-      if (kind === 'order') sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Remarks'], dispatchRowsForOrders([order])));
+      if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Order Items', ['Item', 'Qty', 'Unit', 'Rate', 'Amount'], parseLines(order.items).map((line) => [line.item || '—', line.qty ?? '—', line.unit || '—', line.rate == null ? '—' : inr(line.rate), line.amount == null ? '—' : inr(line.amount)])));
+      if (kind === 'order') sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders([order])));
       sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount', 'Status'], invoicesForOrders([order]).map((invoice) =>
         [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount), invoice.status || '—'])));
     }
@@ -1863,7 +1874,7 @@
       section.headers.forEach((label) => { const th = document.createElement('th'); th.textContent = label; headRow.appendChild(th); });
       thead.appendChild(headRow); tableEl.appendChild(thead);
       const tbody = document.createElement('tbody');
-      section.rows.forEach((row) => { const tr = document.createElement('tr'); row.forEach((value) => { const td = document.createElement('td'); td.textContent = String(value ?? '—'); tr.appendChild(td); }); tbody.appendChild(tr); });
+      section.rows.forEach((row) => { const tr = document.createElement('tr'); row.forEach((value) => { const td = document.createElement('td'); if (value && typeof value === 'object' && value.href) { const link = document.createElement('a'); link.href = value.href; link.textContent = value.label || 'Open document'; link.target = '_blank'; link.rel = 'noopener noreferrer'; td.appendChild(link); } else td.textContent = String(value ?? '—'); tr.appendChild(td); }); tbody.appendChild(tr); });
       tableEl.appendChild(tbody); wrap.appendChild(tableEl); sectionEl.append(sectionTitle, wrap); body.appendChild(sectionEl);
     });
     const footer = document.createElement('div'); footer.className = 'drawer-f';
