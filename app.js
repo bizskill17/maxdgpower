@@ -1563,7 +1563,7 @@
     let base = listRecords(item);
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips && !item.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
-    let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let selectedGroup = ''; let dateFrom = ''; let dateTo = ''; let page = 1; const pageSize = 20;
+    let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let selectedCustomer = ''; let selectedSource = ''; let selectedGroup = ''; let dateFrom = ''; let dateTo = ''; let page = 1; const pageSize = 20;
     const listTitle = item.title || item.label;
     let cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
@@ -1576,6 +1576,10 @@
       ...all('branches').map((branch) => branch.name),
       ...base.map((record) => mod === 'service' ? serviceBranch(ent, record) : record.branch),
     ].filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [];
+    const tradingLeadFor = (record) => all('leads').find((lead) => lead.type === 'Trading' && (record?.leadNo === lead.no || String(record?.leadNo || '').startsWith(String(lead.no || '') + ' '))) || null;
+    const tradingSource = (record) => String(record?.source || tradingLeadFor(record)?.source || '');
+    const tradingCustomers = [...new Set([...base.map((record) => record.customer), ...(mod === 'trading' ? all('leads').filter((lead) => lead.type === 'Trading').map((lead) => lead.customer) : [])].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const tradingSources = [...new Set([...base.map(tradingSource), ...(mod === 'trading' ? all('leads').filter((lead) => lead.type === 'Trading').map((lead) => lead.source) : [])].filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const itemRows = item.dispatchLevel ? base.flatMap((order) => {
       const orderedLines = parseLines(order.items);
       const savedDispatchItems = orderDispatchItems(order);
@@ -1611,8 +1615,10 @@
       const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
       const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Trading filters');
       panel.innerHTML = `<div class="task-filter-head"><h2>Filters</h2><button type="button" id="trading-filter-close" aria-label="Close filters">×</button></div>
-        <div class="task-filter-body"><label>Branch<select id="trading-branch-filter"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select></label>
-        <label>Group by<select id="trading-group-by"><option value="">None</option><option value="date">Date</option><option value="branch">Branch</option></select></label>
+        <div class="task-filter-body"><label>Customer<select id="trading-customer-filter"><option value="">All customers</option>${tradingCustomers.map((customer) => `<option>${esc(customer)}</option>`).join('')}</select></label>
+        <label>Source<select id="trading-source-filter"><option value="">All sources</option>${tradingSources.map((source) => `<option>${esc(source)}</option>`).join('')}</select></label>
+        <label>Branch<select id="trading-branch-filter"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select></label>
+        <label>Group by<select id="trading-group-by"><option value="">None</option><option value="date">Date</option><option value="branch">Branch</option><option value="customer">Customer</option><option value="status">Status</option></select></label>
         <h3>Date range</h3><div class="task-filter-dates"><label>From<input type="date" id="trading-date-from"></label><label>To<input type="date" id="trading-date-to"></label></div></div>
         <div class="task-filter-foot"><button type="button" class="btn" id="trading-filter-clear">Clear filters</button><button type="button" class="btn btn-primary" id="trading-filter-done">Done</button></div>`;
       main.append(backdrop, panel);
@@ -1623,21 +1629,23 @@
       backdrop.addEventListener('click', () => setFilterOpen(false));
       panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') setFilterOpen(false); });
       $('#trading-branch-filter', panel).addEventListener('change', (event) => { selectedBranch = event.target.value; page = 1; draw(); });
+      $('#trading-customer-filter', panel).addEventListener('change', (event) => { selectedCustomer = event.target.value; page = 1; draw(); });
+      $('#trading-source-filter', panel).addEventListener('change', (event) => { selectedSource = event.target.value; page = 1; draw(); });
       $('#trading-group-by', panel).addEventListener('change', (event) => { selectedGroup = event.target.value; page = 1; draw(); });
       $('#trading-date-from', panel).addEventListener('change', (event) => { dateFrom = event.target.value; page = 1; draw(); });
       $('#trading-date-to', panel).addEventListener('change', (event) => { dateTo = event.target.value; page = 1; draw(); });
       $('#trading-filter-clear', panel).addEventListener('click', () => {
-        selectedBranch = ''; selectedGroup = ''; dateFrom = ''; dateTo = ''; active = '';
-        $('#trading-branch-filter', panel).value = ''; $('#trading-group-by', panel).value = '';
+        selectedBranch = ''; selectedCustomer = ''; selectedSource = ''; selectedGroup = ''; dateFrom = ''; dateTo = ''; active = '';
+        $('#trading-branch-filter', panel).value = ''; $('#trading-customer-filter', panel).value = ''; $('#trading-source-filter', panel).value = ''; $('#trading-group-by', panel).value = '';
         $('#trading-date-from', panel).value = ''; $('#trading-date-to', panel).value = '';
         page = 1; draw();
       });
     }
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedSource || tradingSource(r) === selectedSource) && (mod !== 'trading' || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && (mod !== 'trading' || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
       if (mod === 'trading' && selectedGroup) rows.sort((a, b) => {
-        const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : String(r.date || 'No date').slice(0, 10);
+        const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : selectedGroup === 'customer' ? String(r.customer || 'No customer') : selectedGroup === 'status' ? String(r[statusKey] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
         return key(a).localeCompare(key(b), undefined, { numeric: true }) || String(a.date || '').localeCompare(String(b.date || ''));
       });
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
@@ -1876,10 +1884,11 @@
     const body = rows.map((r) => {
       let heading = '';
       if (groupBy) {
-        const key = groupBy === 'branch' ? String(r.branch || 'No branch') : String(r.date || 'No date').slice(0, 10);
+        const key = groupBy === 'branch' ? String(r.branch || 'No branch') : groupBy === 'customer' ? String(r.customer || 'No customer') : groupBy === 'status' ? String(r[E[ent].statusKey || 'status'] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
         if (key !== lastGroup) {
           const label = groupBy === 'date' && key !== 'No date' ? fmtDate(key) : key;
-          heading = `<tr class="group-row"><th colspan="${cols.length + 1}" style="text-align:left;background:#f1f5f9">${groupBy === 'date' ? 'Date' : 'Branch'}: ${esc(label)}</th></tr>`;
+          const groupLabel = ({ date: 'Date', branch: 'Branch', customer: 'Customer', status: 'Status' })[groupBy] || 'Group';
+          heading = `<tr class="group-row"><th colspan="${cols.length + 1}" style="text-align:left;background:#f1f5f9">${groupLabel}: ${esc(label)}</th></tr>`;
           lastGroup = key;
         }
       }
