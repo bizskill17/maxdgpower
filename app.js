@@ -459,10 +459,16 @@
 
   // ---------- rendering ----------
   function enableTableDragScroll(root = document) {
-    root.querySelectorAll('.tbl-wrap:not([data-drag-scroll])').forEach((el) => {
+    const wrappers = [];
+    if (root?.matches?.('.tbl-wrap:not([data-drag-scroll])')) wrappers.push(root);
+    wrappers.push(...(root?.querySelectorAll?.('.tbl-wrap:not([data-drag-scroll])') || []));
+    wrappers.forEach((el) => {
       el.dataset.dragScroll = '1';
       let dragging = false; let pressed = false; let startX = 0; let startScroll = 0;
-      const ignore = (target) => target.closest('input,button,select,textarea,a');
+      const ignore = (target) => {
+        const element = target?.nodeType === 1 ? target : target?.parentElement;
+        return !!element?.closest('input,button,select,textarea,a');
+      };
       const moveDrag = (event) => {
         if (!pressed) return;
         const distance = event.clientX - startX;
@@ -472,22 +478,35 @@
         event.preventDefault();
       };
       const stopDrag = () => {
+        if (!pressed) return;
         pressed = false; dragging = false; el.classList.remove('dragging');
+        document.removeEventListener('mousemove', moveDrag);
+        document.removeEventListener('mouseup', stopDrag);
+        window.removeEventListener('blur', stopDrag);
       };
       el.addEventListener('mousedown', (event) => {
         if (event.button !== 0 || ignore(event.target)) return;
         pressed = true; startX = event.clientX; startScroll = el.scrollLeft;
+        document.addEventListener('mousemove', moveDrag);
+        document.addEventListener('mouseup', stopDrag);
+        window.addEventListener('blur', stopDrag);
       });
-      el.addEventListener('mousemove', moveDrag);
-      document.addEventListener('mousemove', moveDrag);
-      el.addEventListener('mouseup', stopDrag);
-      document.addEventListener('mouseup', stopDrag);
       el.addEventListener('wheel', (event) => {
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && el.scrollWidth > el.clientWidth) {
           el.scrollLeft += event.deltaY; event.preventDefault();
         }
       }, { passive: false });
     });
+  }
+
+  if (document.body) {
+    enableTableDragScroll(document.body);
+    const tableDragObserver = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => mutation.addedNodes.forEach((node) => {
+        if (node.nodeType === 1) enableTableDragScroll(node);
+      }));
+    });
+    tableDragObserver.observe(document.body, { childList: true, subtree: true });
   }
 
   const app = () => $('#app');
