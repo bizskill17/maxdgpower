@@ -1319,21 +1319,6 @@
           <td data-label="Job Status">${badge(job.status)}</td>${actionsCell(ent, job.id, job.no, { noDel: true })}</tr>`).join('')}</tbody>
         </table></div>${paginationHtml(found.length, page, pageSize)}` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Add items to a job to see them here.'}</p></div>`;
     };
-    let orderPointerX = null;
-    $('#rows').addEventListener('mousedown', (event) => { orderPointerX = event.clientX; });
-    $('#rows').addEventListener('click', (event) => {
-      const row = event.target.closest('tr[data-expand-order]');
-      if (!row || event.target.closest('button,a,input,select,textarea') || (orderPointerX !== null && Math.abs(event.clientX - orderPointerX) >= 6)) return;
-      const detail = row.nextElementSibling;
-      if (!detail || !detail.classList.contains('order-items-detail')) return;
-      detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden));
-    });
-    $('#rows').addEventListener('keydown', (event) => {
-      const row = event.target.closest('tr[data-expand-order]');
-      if (!row || event.target !== row || !['Enter', ' '].includes(event.key)) return;
-      event.preventDefault(); const detail = row.nextElementSibling;
-      if (detail?.classList.contains('order-items-detail')) { detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden)); }
-    });
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     $('#q').addEventListener('input', () => { page = 1; draw(); });
     draw();
@@ -1871,6 +1856,21 @@
       enableTableDragScroll($('#rows'));
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
+    let orderPointerX = null;
+    $('#rows').addEventListener('mousedown', (event) => { orderPointerX = event.clientX; });
+    $('#rows').addEventListener('click', (event) => {
+      const row = event.target.closest('tr[data-expand-order]');
+      if (!row || event.target.closest('button,a,input,select,textarea') || (orderPointerX !== null && Math.abs(event.clientX - orderPointerX) >= 6)) return;
+      const detail = row.nextElementSibling;
+      if (!detail || !detail.classList.contains('order-items-detail')) return;
+      detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden));
+    });
+    $('#rows').addEventListener('keydown', (event) => {
+      const row = event.target.closest('tr[data-expand-order]');
+      if (!row || event.target !== row || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault(); const detail = row.nextElementSibling;
+      if (detail?.classList.contains('order-items-detail')) { detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden)); }
+    });
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     $('#q').addEventListener('input', (e) => { term = e.target.value; page = 1; draw(); });
     $('#branch-filter')?.addEventListener('change', (e) => { selectedBranch = e.target.value; page = 1; draw(); });
