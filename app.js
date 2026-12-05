@@ -1790,8 +1790,21 @@
     const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : ''; const dispatchOrder = all('counterSales').find((r) => r.id === id); const dispatch = opts.dispatchAction && dispatchOrder && ['Open', 'Dispatched'].includes(dispatchOrder.status) && orderHasPendingDispatch(dispatchOrder) ? `<button class="ib" type="button" data-dispatch="${esc(id)}" title="Update Dispatch" aria-label="Update Dispatch">✓</button>` : '';
     return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatch}<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">${IC.view}</button><button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="${opts.deleteLocked ? 'Cannot delete invoiced material' : 'Delete ' + n}" title="${opts.deleteLocked ? 'Material is invoiced and cannot be deleted' : 'Delete'}"${opts.deleteLocked ? ' disabled' : ''}>${IC.del}</button>`}</span></td>`;
   }
-  function table(ent, cols, rows, item = {}) {
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${rows.map((r) => `<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r) })}</tr>`).join('')}</tbody></table></div>`;
+  function table(ent, cols, rows, item = {}, groupBy = '') {
+    let lastGroup = null;
+    const body = rows.map((r) => {
+      let heading = '';
+      if (groupBy) {
+        const key = groupBy === 'branch' ? String(r.branch || 'No branch') : String(r.date || 'No date').slice(0, 10);
+        if (key !== lastGroup) {
+          const label = groupBy === 'date' && key !== 'No date' ? fmtDate(key) : key;
+          heading = `<tr class="group-row"><th colspan="${cols.length + 1}" style="text-align:left;background:#f1f5f9">${groupBy === 'date' ? 'Date' : 'Branch'}: ${esc(label)}</th></tr>`;
+          lastGroup = key;
+        }
+      }
+      return `${heading}<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r) })}</tr>`;
+    }).join('');
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\\s*\\(₹\\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
