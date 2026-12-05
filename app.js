@@ -84,7 +84,7 @@
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
         { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
         { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'roundOff', l: 'Round Off', t: 'money' }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
-        { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelReason', l: 'Cancel Reason', t: 'textarea', hidden: true }, { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid']), hidden: true }],
+        { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelReason', l: 'Cancel Reason', t: 'textarea', hidden: true }, { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstRate', 'gstAmount', 'roundOff', 'totalAmount'], noChips: true },
 
     customerDG: { one: 'Customer DG Set', prefix: 'EQ', label: (r) => `${r.customer || ''} · ${r.kva || ''} kVA · ${r.engineSerial || ''}`, statusKey: 'warranty',
@@ -219,7 +219,7 @@
         { id: 'material-return', label: 'Material Return', newLabel: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, filterDefaults: { type: 'Service', materialType: 'Return' }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', empty: 'No material pending return', itemLevel: true },
         { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] }, itemLevel: true },
         { id: 'pending-invoice', label: 'Pending Invoice', view: 'subtasks', taskStatus: 'Completed', empty: 'No completed tasks pending invoice' },
-        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] } },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] }, cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstRate', 'gstAmount', 'roundOff', 'totalAmount', 'status', 'cancelDate', 'cancelBy', 'cancelReason'], cancelInvoiceAction: true },
       ] },
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
       menu: [
@@ -599,6 +599,7 @@
         materialByJob.set(job.no, items);
       });
       all('invoices').forEach((invoice) => {
+        if (invoice.status === 'Cancelled') return;
         const items = materialByJob.get(invoice.jobNo);
         if (!items) return;
         let lines = [];
@@ -643,6 +644,7 @@
     else if (item.id === 'pending-invoice') {
       const billed = new Set();
       all('invoices').forEach((invoice) => {
+        if (invoice.status === 'Cancelled') return;
         let selected = [];
         try { selected = JSON.parse(invoice.selectedItems || '[]'); } catch (e) { /* older invoice */ }
         if (Array.isArray(selected)) selected.forEach((task) => billed.add((task.job?.no || invoice.jobNo || '') + '|' + task.task + '|' + (task.assigned || '')));
@@ -751,6 +753,7 @@
   function billedTask(jobNo, task) {
     if (!jobNo || !task || subStatus(task) !== 'Completed') return false;
     return all('invoices').some((invoice) => {
+      if (invoice.status === 'Cancelled') return false;
       if (invoice.jobNo !== jobNo && !String(invoice.jobNo || '').startsWith(jobNo + ' ')) return false;
       let selected = []; try { selected = JSON.parse(invoice.selectedItems || '[]'); } catch (e) { return false; }
       return Array.isArray(selected) && selected.some((line) => line.task === task.task && (line.assigned || '') === (task.assigned || '') && (line.assignee || '') === (task.assignee || ''));
@@ -1003,6 +1006,23 @@
     form.addEventListener('submit', (event) => { event.preventDefault(); const lines = []; for (const row of form.querySelectorAll('tbody tr[data-index]')) { const qty = Number(row.querySelector('.edit-inv-qty').value) || 0; if (qty < 0 || qty > (Number(row.dataset.max) || 0)) { toast('Invoice quantity cannot exceed the available dispatched quantity'); return; } if (!qty) continue; const line = rows.find((entry) => entry.index === Number(row.dataset.index)); const rate = Number(row.querySelector('.edit-inv-rate').value) || 0; lines.push({ item: line.item, unit: line.unit, qty, rate, amount: qty * rate, lineIndex: line.index }); } if (!lines.length) { toast('Enter at least one invoice quantity'); return; } const amount = lines.reduce((sum, line) => sum + line.amount, 0); const gstRate = Number($('#edit-invoice-gst').value) || 0; const gstAmount = amount * gstRate / 100; const roundOff = Number($('#edit-invoice-round').value) || 0; update('invoices', invoice.id, { date: $('#edit-trading-invoice-date').value || today(), materialInvoiceLines: JSON.stringify(lines), billAmount: amount, taxable: amount, gstRate, gstAmount, roundOff, totalAmount: amount + gstAmount + roundOff }); close(); toast('Invoice updated'); route(); });
   }
 
+  function openInvoiceCancelDialog(invoice, onCancelled) {
+    if (!invoice || invoice.status === 'Cancelled') return;
+    const overlay = document.createElement('div'); overlay.id = 'overlay'; overlay.className = 'overlay invoice-cancel-overlay';
+    overlay.innerHTML = '<div class="drawer invoice-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-invoice-title"><div class="drawer-h"><div><h2 id="cancel-invoice-title">Cancel Invoice</h2><span class="docno">' + esc(invoice.no) + (invoice.customer ? ' · ' + esc(invoice.customer) : '') + '</span></div><button class="x" type="button" aria-label="Close" data-cancel-close>×</button></div><div class="drawer-b"><p class="cancel-invoice-prompt">Are you sure you want to cancel this invoice?</p><div class="fld wide"><label for="cancel-invoice-reason">Cancellation Reason <span class="req" aria-hidden="true">*</span></label><textarea id="cancel-invoice-reason" maxlength="500" placeholder="Enter the reason for cancellation"></textarea></div><p class="cancel-invoice-error" role="alert" hidden>Please enter a cancellation reason.</p></div><div class="drawer-f"><button type="button" class="btn" data-cancel-close>Keep Invoice</button><span class="sp"></span><button type="button" class="btn btn-danger" data-cancel-confirm>Cancel Invoice</button></div></div>';
+    document.body.appendChild(overlay); document.body.style.overflow = 'hidden';
+    const reason = overlay.querySelector('#cancel-invoice-reason'); reason.focus();
+    const close = () => closeDrawer();
+    overlay.querySelectorAll('[data-cancel-close]').forEach((control) => control.addEventListener('click', close));
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+    overlay.querySelector('[data-cancel-confirm]').addEventListener('click', () => {
+      const value = reason.value.trim();
+      if (!value) { overlay.querySelector('.cancel-invoice-error').hidden = false; reason.focus(); return; }
+      update('invoices', invoice.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || '', cancelReason: value });
+      close(); toast('Invoice cancelled'); if (onCancelled) onCancelled();
+    });
+  }
+
   function viewTradingInvoices(main, mode = 'pending') {
     const pendingMode = mode === 'pending';
     main.innerHTML = pendingMode
@@ -1098,22 +1118,7 @@
       }).join('') + '</tbody></table></div>' : '<div class="empty"><h3>No Trading invoices' + (status || term ? ' match' : ' yet') + '</h3></div>';
       rowsEl.querySelectorAll('[data-view-trading-invoice-items]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.viewTradingInvoiceItems); if (invoice) openInvoiceItems(invoice); }));
       rowsEl.querySelectorAll('[data-edit-trading-invoice]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.editTradingInvoice); if (invoice) openTradingInvoiceEditor(invoice); }));
-      rowsEl.querySelectorAll('[data-cancel-trading-invoice]').forEach((button) => button.addEventListener('click', () => {
-        const invoice = invoices.find((entry) => entry.id === button.dataset.cancelTradingInvoice); if (!invoice) return;
-        const overlay = document.createElement('div'); overlay.id = 'overlay'; overlay.className = 'overlay invoice-cancel-overlay';
-        overlay.innerHTML = '<div class="drawer invoice-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-invoice-title"><div class="drawer-h"><div><h2 id="cancel-invoice-title">Cancel Invoice</h2><span class="docno">' + esc(invoice.no) + (invoice.customer ? ' · ' + esc(invoice.customer) : '') + '</span></div><button class="x" type="button" aria-label="Close" data-cancel-close>×</button></div><div class="drawer-b"><p class="cancel-invoice-prompt">Are you sure you want to cancel this invoice?</p><div class="fld wide"><label for="cancel-invoice-reason">Cancellation Reason <span class="req" aria-hidden="true">*</span></label><textarea id="cancel-invoice-reason" maxlength="500" placeholder="Enter the reason for cancellation"></textarea></div><p class="cancel-invoice-error" role="alert" hidden>Please enter a cancellation reason.</p></div><div class="drawer-f"><button type="button" class="btn" data-cancel-close>Keep Invoice</button><span class="sp"></span><button type="button" class="btn btn-danger" data-cancel-confirm>Cancel Invoice</button></div></div>';
-        document.body.appendChild(overlay); document.body.style.overflow = 'hidden';
-        const reason = overlay.querySelector('#cancel-invoice-reason'); reason.focus();
-        const close = () => closeDrawer();
-        overlay.querySelectorAll('[data-cancel-close]').forEach((control) => control.addEventListener('click', close));
-        overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
-        overlay.querySelector('[data-cancel-confirm]').addEventListener('click', () => {
-          const value = reason.value.trim();
-          if (!value) { overlay.querySelector('.cancel-invoice-error').hidden = false; reason.focus(); return; }
-          update('invoices', invoice.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || '', cancelReason: value });
-          close(); toast('Invoice cancelled'); drawMaster();
-        });
-      }));
+      rowsEl.querySelectorAll('[data-cancel-trading-invoice]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.cancelTradingInvoice); if (invoice) openInvoiceCancelDialog(invoice, drawMaster); }));
       rowsEl.querySelectorAll('[data-download-trading-invoice]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.downloadTradingInvoice); if (invoice) downloadInvoicePdf(invoice); }));
     };
     bindTradingItemRows(rowsEl);
@@ -2170,6 +2175,7 @@
     if (!challanLines.length && !challan.items) return false;
     const invoices = all('invoices').filter((invoice) => invoice.jobNo === job.no || String(invoice.jobNo || '').startsWith(job.no));
     return invoices.some((invoice) => {
+      if (invoice.status === 'Cancelled') return false;
       let billedLines = [];
       try { billedLines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { billedLines = []; }
       let selectedLines = [];
@@ -2281,8 +2287,17 @@
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
     const tradeLabel = opts.tradeAction === 'Follow Up' ? 'Follow Up' : opts.tradeAction === 'Create Order' ? 'Create Order' : 'Update';
-    const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : ''; const dispatchOrder = all('counterSales').find((r) => r.id === id); const dispatchItems = opts.dispatchItemsAction ? `<button class="ib" type="button" data-dispatch-items="${esc(id)}" data-dispatch-items-mode="${esc(opts.dispatchItemsMode || 'pending')}" title="View dispatch items" aria-label="View dispatch items">${IC.related}</button>` : ''; const dispatch = opts.dispatchAction && dispatchOrder && ['Open', 'Dispatched'].includes(dispatchOrder.status) && orderHasPendingDispatch(dispatchOrder) ? `<button class="ib" type="button" data-dispatch="${esc(id)}" title="Update Dispatch" aria-label="Update Dispatch">✓</button>` : ''; const related = opts.related && tradingRelatedSections(opts.related, id).length ? `<button class="ib" type="button" data-related="${esc(opts.related)}" data-id="${esc(id)}" title="Related records" aria-label="Related records">${IC.related}</button>` : '';
-    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatchItems}${dispatch}${related}${opts.hideView ? '' : '<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">' + IC.view + '</button>'}<button type="button" class="ib" ${opts.dispatchBatch ? `data-edit-dispatch="${esc(id)}" data-dispatch-batch="${opts.dispatchBatch - 1}"` : `data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}"`} data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${opts.dispatchBatch ? `<button type="button" class="ib ib-del" data-delete-dispatch="${esc(id)}" data-dispatch-batch="${opts.dispatchBatch - 1}" title="Delete dispatch" aria-label="Delete dispatch">${IC.del}</button>` : ''}${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="${opts.deleteLocked ? 'Cannot delete invoiced material' : 'Delete ' + n}" title="${opts.deleteLocked ? 'Material is invoiced and cannot be deleted' : 'Delete'}"${opts.deleteLocked ? ' disabled' : ''}>${IC.del}</button>`}</span></td>`;
+    const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : '';
+    const dispatchOrder = all('counterSales').find((r) => r.id === id);
+    const dispatchItems = opts.dispatchItemsAction ? `<button class="ib" type="button" data-dispatch-items="${esc(id)}" data-dispatch-items-mode="${esc(opts.dispatchItemsMode || 'pending')}" title="View dispatch items" aria-label="View dispatch items">${IC.related}</button>` : '';
+    const dispatch = opts.dispatchAction && dispatchOrder && ['Open', 'Dispatched'].includes(dispatchOrder.status) && orderHasPendingDispatch(dispatchOrder) ? `<button class="ib" type="button" data-dispatch="${esc(id)}" title="Update Dispatch" aria-label="Update Dispatch">✓</button>` : '';
+    const related = opts.related && tradingRelatedSections(opts.related, id).length ? `<button class="ib" type="button" data-related="${esc(opts.related)}" data-id="${esc(id)}" title="Related records" aria-label="Related records">${IC.related}</button>` : '';
+    const view = opts.hideView ? '' : `<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${esc(id)}" aria-label="View ${n}" title="View">${IC.view}</button>`;
+    const edit = opts.cancelled ? '' : `<button type="button" class="ib" ${opts.dispatchBatch ? `data-edit-dispatch="${esc(id)}" data-dispatch-batch="${opts.dispatchBatch - 1}"` : `data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}"`} data-ent="${ent}" data-id="${esc(id)}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>`;
+    const dispatchDelete = opts.dispatchBatch ? `<button type="button" class="ib ib-del" data-delete-dispatch="${esc(id)}" data-dispatch-batch="${opts.dispatchBatch - 1}" title="Delete dispatch" aria-label="Delete dispatch">${IC.del}</button>` : '';
+    const invoiceCancel = opts.cancelInvoice && !opts.cancelled ? `<button type="button" class="ib ib-del" data-cancel-service-invoice="${esc(id)}" title="Cancel invoice" aria-label="Cancel invoice ${n}">×</button>` : '';
+    const deleteButton = E[ent].noDelete || opts.noDel || opts.cancelInvoice ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${esc(id)}" aria-label="${opts.deleteLocked ? 'Cannot delete invoiced material' : 'Delete ' + n}" title="${opts.deleteLocked ? 'Material is invoiced and cannot be deleted' : 'Delete'}"${opts.deleteLocked ? ' disabled' : ''}>${IC.del}</button>`;
+    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatchItems}${dispatch}${related}${view}${edit}${dispatchDelete}${invoiceCancel}${deleteButton}</span></td>`;
   }
   function tradingItemDetail(headers, rows, span) {
     return `<tr class="order-items-detail" hidden><td colspan="${span}"><div class="tbl-wrap"><table class="cards"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((v) => `<td>${esc(v ?? '')}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${headers.length}">No items</td></tr>`}</tbody></table></div></td></tr>`;
@@ -2309,7 +2324,7 @@
       }
       const expandable = ent === 'counterSales' && (['jobs', 'pending-dispatch', 'dispatch'].includes(item.id)) && item.hideView;
       const detail = item.id === 'pending-dispatch' && expandable ? tradingItemDetail(['Item', 'Unit', 'Order Qty', 'Dispatched Qty', 'Pending Qty'], pendingDispatchLines(r).map((line) => [line.item, line.unit, line.orderedQty, line.dispatchedQty, line.remainingQty]), cols.length + 1) : item.id === 'dispatch' && expandable ? tradingItemDetail(['Dispatch Date', 'Item', 'Unit', 'Dispatch Qty', 'Dispatch By', 'Remarks'], (r.dispatchEntry ? [r.dispatchEntry] : tradingDispatchEntries(r)).flatMap((entry) => parseLines(entry.items).map((line) => [fmtDate(entry.date), line.item, line.unit, line.dispatchQty ?? line.qty, entry.dispatchBy || '', line.remark || line.remarks || ''])), cols.length + 1) : expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
-      return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => item.id === 'jobs' && item.hideView && k === 'status' && item.invoicedOrderIds?.has(r.id) ? `<td data-label="Status">${badge('Invoiced')}</td>` : item.id === 'jobs' && item.hideView && k === 'status' && r.status === 'Open' ? `<td data-label="Status">${badge('Pending Dispatch')}</td>` : cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'pending-dispatch', dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, dispatchBatch: item.id === 'dispatch' && item.hideView ? r.dispatchBatch : 0, noDel: item.id === 'dispatch' && item.hideView, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>${detail}`;
+      return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => item.id === 'jobs' && item.hideView && k === 'status' && item.invoicedOrderIds?.has(r.id) ? `<td data-label="Status">${badge('Invoiced')}</td>` : item.id === 'jobs' && item.hideView && k === 'status' && r.status === 'Open' ? `<td data-label="Status">${badge('Pending Dispatch')}</td>` : cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'pending-dispatch', dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, dispatchBatch: item.id === 'dispatch' && item.hideView ? r.dispatchBatch : 0, noDel: item.id === 'dispatch' && item.hideView, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView, cancelInvoice: item.cancelInvoiceAction, cancelled: item.cancelInvoiceAction && r.status === 'Cancelled', noDel: (item.id === 'dispatch' && item.hideView) || item.cancelInvoiceAction })}</tr>${detail}`;
     }).join('');
     return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.hideView && ent === 'leads' && k === 'no' ? 'Lead No' : item.hideView && ent === 'leads' && k === 'date' ? 'Lead Date' : item.hideView && ent === 'counterSales' && k === 'no' ? 'Order No' : item.hideView && ent === 'counterSales' && k === 'date' ? (item.id === 'dispatch' ? 'Dispatch Date' : 'Order Date') : k === 'orderDispatchQtySummary' ? 'Qty' : k === 'dispatchNo' ? 'Dispatch No' : k === 'orderGstAmount' ? 'GST Amount (₹)' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
@@ -2776,7 +2791,7 @@
         totals.set(key, row);
       });
     });
-    const invoices = all('invoices').filter((row) => row.jobNo === job.no || String(row.jobNo || '').startsWith(job.no + ' '));
+    const invoices = all('invoices').filter((row) => row.status !== 'Cancelled' && (row.jobNo === job.no || String(row.jobNo || '').startsWith(job.no + ' ')));
     invoices.forEach((invoice) => {
       let lines = []; try { lines = JSON.parse(invoice.materialInvoiceLines || '[]'); } catch (e) { /* older record */ }
       if (Array.isArray(lines)) lines.forEach((item) => {
@@ -2982,7 +2997,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button><button class="btn btn-primary" type="button" data-act="toedit">Edit</button>` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     let manualRoundOff = !!(rec && rec.roundOff !== '' && rec.roundOff != null);
@@ -3266,6 +3281,12 @@
     if (related) return openTradingRelated(related.dataset.related, related.dataset.id);
     const trade = e.target.closest('[data-trade-action]');
     if (trade) return tradingAction(trade.dataset.id, trade.dataset.tradeAction);
+    const serviceInvoiceCancel = e.target.closest('[data-cancel-service-invoice]');
+    if (serviceInvoiceCancel) {
+      const invoice = all('invoices').find((record) => String(record.id) === String(serviceInvoiceCancel.dataset.cancelServiceInvoice));
+      if (invoice) return openInvoiceCancelDialog(invoice, route);
+      return;
+    }
     const ra = e.target.closest('[data-rowact]');
     if (ra) {
       const { ent, id } = ra.dataset;
