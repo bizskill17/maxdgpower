@@ -1098,7 +1098,22 @@
       }).join('') + '</tbody></table></div>' : '<div class="empty"><h3>No Trading invoices' + (status || term ? ' match' : ' yet') + '</h3></div>';
       rowsEl.querySelectorAll('[data-view-trading-invoice-items]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.viewTradingInvoiceItems); if (invoice) openInvoiceItems(invoice); }));
       rowsEl.querySelectorAll('[data-edit-trading-invoice]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.editTradingInvoice); if (invoice) openTradingInvoiceEditor(invoice); }));
-      rowsEl.querySelectorAll('[data-cancel-trading-invoice]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.cancelTradingInvoice); if (!invoice || !window.confirm('Cancel invoice ' + invoice.no + '?')) return; const cancelReason = window.prompt('Enter cancellation reason:'); if (cancelReason == null || !cancelReason.trim()) { toast('Cancellation reason is required'); return; } update('invoices', invoice.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || '', cancelReason: cancelReason.trim() }); toast('Invoice cancelled'); drawMaster(); }));
+      rowsEl.querySelectorAll('[data-cancel-trading-invoice]').forEach((button) => button.addEventListener('click', () => {
+        const invoice = invoices.find((entry) => entry.id === button.dataset.cancelTradingInvoice); if (!invoice) return;
+        const overlay = document.createElement('div'); overlay.id = 'overlay'; overlay.className = 'overlay invoice-cancel-overlay';
+        overlay.innerHTML = '<div class="drawer invoice-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-invoice-title"><div class="drawer-h"><div><h2 id="cancel-invoice-title">Cancel Invoice</h2><span class="docno">' + esc(invoice.no) + (invoice.customer ? ' · ' + esc(invoice.customer) : '') + '</span></div><button class="x" type="button" aria-label="Close" data-cancel-close>×</button></div><div class="drawer-b"><p class="cancel-invoice-prompt">Are you sure you want to cancel this invoice?</p><div class="fld wide"><label for="cancel-invoice-reason">Cancellation Reason <span class="req" aria-hidden="true">*</span></label><textarea id="cancel-invoice-reason" maxlength="500" placeholder="Enter the reason for cancellation"></textarea></div><p class="cancel-invoice-error" role="alert" hidden>Please enter a cancellation reason.</p></div><div class="drawer-f"><button type="button" class="btn" data-cancel-close>Keep Invoice</button><span class="sp"></span><button type="button" class="btn btn-danger" data-cancel-confirm>Cancel Invoice</button></div></div>';
+        document.body.appendChild(overlay); document.body.style.overflow = 'hidden';
+        const reason = overlay.querySelector('#cancel-invoice-reason'); reason.focus();
+        const close = () => closeDrawer();
+        overlay.querySelectorAll('[data-cancel-close]').forEach((control) => control.addEventListener('click', close));
+        overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+        overlay.querySelector('[data-cancel-confirm]').addEventListener('click', () => {
+          const value = reason.value.trim();
+          if (!value) { overlay.querySelector('.cancel-invoice-error').hidden = false; reason.focus(); return; }
+          update('invoices', invoice.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || '', cancelReason: value });
+          close(); toast('Invoice cancelled'); drawMaster();
+        });
+      }));
       rowsEl.querySelectorAll('[data-download-trading-invoice]').forEach((button) => button.addEventListener('click', () => { const invoice = invoices.find((entry) => entry.id === button.dataset.downloadTradingInvoice); if (invoice) downloadInvoicePdf(invoice); }));
     };
     bindTradingItemRows(rowsEl);
