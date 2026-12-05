@@ -2352,7 +2352,7 @@
     };
   }
 
-  function emptyState(ent, item) {
+  function emptyState(ent, item = {}) {
     if (item.empty) return `<div class="empty"><h3>${esc(item.empty)}</h3></div>`;
     if (item.noAdd) return '<div class="empty"><h3>No inactive AMCs</h3></div>';
     if (ent === 'challans') return '';
