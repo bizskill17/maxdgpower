@@ -228,9 +228,9 @@
         { id: 'followups', label: 'Follow Up Leads', entity: 'leads', filter: { type: 'Trading' }, include: (lead) => canCancelLead(lead) && !['Lost', 'Won', 'Order Received', 'Quotation Approved', ...quoteStages].includes(lead.status), tradeAction: 'Follow Up', noAdd: true, empty: 'No leads awaiting follow-up', cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'status', 'followUpDate', 'followUpRemarks'] },
         ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Trading', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] })),
         { id: 'pending-create-order', label: 'Pending Create Order', entity: 'leads', filter: { type: 'Trading', status: ['Quotation Approved', 'Order Received'] }, include: (lead) => canCancelLead(lead) && !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no)), tradeAction: 'Create Order', noAdd: true, empty: 'No approved quotations awaiting order creation', cols: ['no', 'date', 'customer', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount'] },
-        { id: 'jobs', label: 'Orders', entity: 'counterSales' },
-        { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'customer', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty', 'status'] },
-        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, include: (order) => (Array.isArray(order.dispatchItems) && order.dispatchItems.some((line) => Number(line.dispatchQty) > 0)), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'customer', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
+        { id: 'jobs', label: 'Orders', entity: 'counterSales', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'amount', 'status'] },
+        { id: 'pending-dispatch', label: 'Pending Dispatch', entity: 'counterSales', filter: { status: ['Open', 'Dispatched'] }, include: (order) => orderHasPendingDispatch(order), dispatchLevel: 'pending', noAdd: true, empty: 'No items awaiting dispatch', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty', 'status'] },
+        { id: 'dispatch', label: 'Dispatch Order', entity: 'counterSales', filter: { status: ['Dispatched', 'Closed'] }, include: (order) => (Array.isArray(order.dispatchItems) && order.dispatchItems.some((line) => Number(line.dispatchQty) > 0)), dispatchLevel: 'completed', noAdd: true, empty: 'No dispatched items yet', cols: ['no', 'date', 'leadNo', 'customer', 'branch', 'dispatchItem', 'orderedQty', 'dispatchedQty', 'dispatchRemarks', 'status'] },
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs', flow: ['Lead', 'Rental Job Card', 'Fill DG & Rent', 'Challan (auto)', 'On Rent (job stays open)', 'Monthly Billing', 'Return', 'Close'],
       menu: [
@@ -1513,17 +1513,32 @@
     };
   }
 
+  function serviceBranch(ent, record) {
+    if (record?.branch) return String(record.branch).split(' — ')[0].trim();
+    if (record?.job?.branch) return String(record.job.branch).split(' — ')[0].trim();
+    if (['challans', 'invoices', 'fsr'].includes(ent) && record?.jobNo) return byNoPrefix('serviceJobs', record.jobNo)?.branch || '';
+    return '';
+  }
+
   function viewList(main, mod, item, q) {
     const ent = item.entity; const cfg = E[ent];
     const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
     let base = listRecords(item);
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
-    let active = q.get('status') || ''; let term = ''; let page = 1; const pageSize = 20;
+    let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let page = 1; const pageSize = 20;
     const listTitle = item.title || item.label;
-    const cols = (ent === 'users' && ME?.role === 'admin'
+    let cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
       .filter((k) => (mod !== 'trading' || ent !== 'leads' || k !== 'jobNo') && (mod !== 'service' || ent !== 'leads' || !['leads', 'pending-visit'].includes(item.id) || k !== 'status'));
+    if (mod === 'service' && !cols.includes('branch')) {
+      const insertAt = cols.indexOf('customer');
+      cols.splice(insertAt >= 0 ? insertAt + 1 : 1, 0, 'branch');
+    }
+    const branchOptions = mod === 'service' ? [...new Set([
+      ...all('branches').map((branch) => branch.name),
+      ...base.map((record) => serviceBranch(ent, record)),
+    ].filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [];
     const itemRows = item.dispatchLevel ? base.flatMap((order) => {
       const orderedLines = parseLines(order.items);
       if (item.dispatchLevel === 'pending') return orderedLines.map((line, index) => {
@@ -1541,11 +1556,12 @@
     main.innerHTML = `<div class="page-head"><div><h1>${esc(listTitle)}</h1></div>
       ${item.noAdd ? '' : `<button class="btn btn-dark" type="button" data-act="new" data-ent="${ent}" data-title="${esc(item.newLabel || cfg.one)}">${(item.newLabel || cfg.one).startsWith("New ") ? esc(item.newLabel || cfg.one) : "New " + esc(item.newLabel || cfg.one)}</button>`}</div>
       <div class="card"><div class="toolbar"><label style="display:contents"><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Search</span><input class="search" type="search" placeholder="Search ${esc(item.label.toLowerCase())}…" id="q"></label>
+      ${mod === 'service' ? `<select class="search" id="branch-filter" aria-label="Filter by branch"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select>` : ''}
       ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(s)}<b>${base.filter((r) => r[statusKey] === s).length}</b></button>`).join('')}</div>` : ''}</div>
       <div id="rows"></div></div>`;
     const draw = () => {
       const t = term.toLowerCase();
-      const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      const rows = (item.itemLevel || item.dispatchLevel ? itemRows : base).filter((r) => (!active || r[statusKey] === active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
       page = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
       const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
       $('#rows').innerHTML = rows.length ? `${item.itemLevel ? `<div class="tbl-wrap"><table class="cards"><thead><tr><th>Date</th><th>Job No.</th><th>Client Name</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remarks</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r) => `<tr><td>${esc(fmtDate(r.date))}</td><td>${esc(String(r.jobNo || '—').split(' — ')[0])}</td><td>${esc(r.customer || '—')}</td><td>${esc(r.itemName)}</td><td>${esc(r.itemQty || '—')}</td><td>${esc(r.itemUnit || '—')}</td><td>${esc(r.itemRemarks || '—')}</td>${actionsCell(ent, r.id, r.no, {})}</tr>`).join('')}</tbody></table></div>` : table(ent, cols, pageRows, item)}${paginationHtml(rows.length, page, pageSize)}` : (base.length ? `<div class="empty"><h3>No matches</h3><p>Try another search or filter.</p></div>` : emptyState(ent, item));
@@ -1554,6 +1570,7 @@
     };
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     $('#q').addEventListener('input', (e) => { term = e.target.value; page = 1; draw(); });
+    $('#branch-filter')?.addEventListener('change', (e) => { selectedBranch = e.target.value; page = 1; draw(); });
     main.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', (e) => { active = c.dataset.s; page = 1; draw(); }));
     main.dataset.filter = JSON.stringify(item.filterDefaults || defaultsFrom(item.filter));
     draw();
@@ -1569,6 +1586,7 @@
     if (ent === 'users' && k === 'passwordStatus') return `<td data-label="${lab}">${staffLogins[r.id] ? 'Set' : 'Not set'}</td>`;
     if (k === 'total') { const t = (+r.taxable || 0) * (1 + (+r.gstRate || 0) / 100); return `<td data-label="${lab}">${inr(t)}</td>`; }
     if (k === 'stockFlag') return `<td data-label="${lab}">${badge(+r.stock <= +r.reorder ? 'Low' : 'OK')}</td>`;
+    if (k === 'branch' && !r.branch && ['challans', 'invoices', 'fsr'].includes(ent)) return `<td data-label="${lab}">${esc(serviceBranch(ent, r) || '—')}</td>`;
     if (ent === 'leads' && k === 'leadRemarks') return `<td data-label="${lab}">${esc(r.cancelRemarks || r.followUpRemarks || r.approvalRemarks || '—')}</td>`;
     if (ent === 'counterSales' && ['dispatchItem', 'orderedQty', 'dispatchedQty', 'remainingQty', 'dispatchRemarks'].includes(k)) {
       const value = k === 'dispatchItem' ? r.dispatchItem : k === 'orderedQty' ? r.orderedQty : k === 'dispatchedQty' ? r.dispatchedQty : k === 'remainingQty' ? r.remainingQty : r.dispatchRemarks;
