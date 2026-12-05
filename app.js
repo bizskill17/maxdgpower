@@ -1829,6 +1829,42 @@
     }
     return sections.filter(Boolean);
   }
+
+  function openTradingRelated(kind, id) {
+    const sections = tradingRelatedSections(kind, id);
+    if (!sections.length) return;
+    const lead = kind === 'lead' ? all('leads').find((entry) => entry.id === id) : null;
+    const order = kind !== 'lead' ? all('counterSales').find((entry) => entry.id === id) : null;
+    const subtitle = lead ? lead.no + ' — ' + (lead.customer || '') : order ? order.no + ' — ' + (order.customer || '') : '';
+    const overlay = document.createElement('div'); overlay.id = 'overlay'; overlay.className = 'overlay';
+    const drawer = document.createElement('div'); drawer.className = 'drawer lg'; drawer.setAttribute('role', 'dialog'); drawer.setAttribute('aria-modal', 'true');
+    const heading = document.createElement('div'); heading.className = 'drawer-h';
+    const headingText = document.createElement('div');
+    const title = document.createElement('h2'); title.textContent = 'Related Records'; title.id = 'trading-related-title';
+    const sub = document.createElement('span'); sub.className = 'docno'; sub.textContent = subtitle;
+    headingText.append(title, sub);
+    const close = document.createElement('button'); close.className = 'x'; close.type = 'button'; close.setAttribute('aria-label', 'Close'); close.textContent = '×';
+    heading.append(headingText, close); drawer.appendChild(heading);
+    const body = document.createElement('div'); body.className = 'drawer-b'; body.style.display = 'block';
+    sections.forEach((section) => {
+      const sectionEl = document.createElement('section');
+      const sectionTitle = document.createElement('h3'); sectionTitle.className = 'infoh'; sectionTitle.textContent = section.title;
+      const wrap = document.createElement('div'); wrap.className = 'tbl-wrap';
+      const tableEl = document.createElement('table'); tableEl.className = 'infotbl';
+      const thead = document.createElement('thead'); const headRow = document.createElement('tr');
+      section.headers.forEach((label) => { const th = document.createElement('th'); th.textContent = label; headRow.appendChild(th); });
+      thead.appendChild(headRow); tableEl.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      section.rows.forEach((row) => { const tr = document.createElement('tr'); row.forEach((value) => { const td = document.createElement('td'); td.textContent = String(value ?? '—'); tr.appendChild(td); }); tbody.appendChild(tr); });
+      tableEl.appendChild(tbody); wrap.appendChild(tableEl); sectionEl.append(sectionTitle, wrap); body.appendChild(sectionEl);
+    });
+    const footer = document.createElement('div'); footer.className = 'drawer-f';
+    const closeButton = document.createElement('button'); closeButton.type = 'button'; closeButton.className = 'btn'; closeButton.textContent = 'Close';
+    closeButton.addEventListener('click', closeDrawer); close.addEventListener('click', closeDrawer);
+    footer.appendChild(closeButton); drawer.append(body, footer); overlay.appendChild(drawer);
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) closeDrawer(); });
+    document.body.appendChild(overlay); document.body.style.overflow = 'hidden'; close.focus();
+  }
   function actionsCell(ent, id, what, opts = {}) {
     const n = esc(what || E[ent].one);
     const tradeLabel = opts.tradeAction === 'Follow Up' ? 'Follow Up' : opts.tradeAction === 'Create Order' ? 'Create Order' : 'Update';
