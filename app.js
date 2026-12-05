@@ -2646,7 +2646,7 @@
   }
 
   function openLeadDetails(id, onClose) {
-    const lead = all('leads').find((rec) => rec.id === id);
+    const lead = all('leads').find((rec) => String(rec.id) === String(id));
     if (!lead) return;
     const jobs = leadJobs(lead);
     const quotations = all('quotations').filter((rec) => matchesNo(rec.leadNo, lead.no));
@@ -2915,7 +2915,7 @@
   }
 
   function openForm(ent, id, seed, note, readOnly, onClose, titleOverride) {
-    let cfg = E[ent]; const rec = id ? all(ent).find((r) => r.id === id) : null;
+    let cfg = E[ent]; const rec = id != null && id !== '' ? all(ent).find((r) => String(r.id) === String(id)) : null;
     const showLoginFields = ent === 'users' && !readOnly && ME?.role === 'admin';
     const amcAction = ent === 'amcContracts' && rec
       ? `<button type="button" class="btn ${rec.status === 'Inactive' ? '' : 'btn-danger'}" data-act="toggle-amc">${rec.status === 'Inactive' ? 'Reactivate AMC' : 'Mark Inactive'}</button>` : '';
