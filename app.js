@@ -1866,6 +1866,7 @@
       main.querySelectorAll('.chip').forEach((c) => { const on = c.dataset.s === active; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     };
     bindTradingItemRows($('#rows'));
+    $('#rows').addEventListener('click', (event) => { const button = event.target.closest('[data-edit-dispatch]'); if (button) editTradingDispatch(button.dataset.editDispatch, Number(button.dataset.dispatchBatch)); });
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     $('#q').addEventListener('input', (e) => { term = e.target.value; page = 1; draw(); });
     $('#branch-filter')?.addEventListener('change', (e) => { selectedBranch = e.target.value; page = 1; draw(); });
@@ -1941,6 +1942,53 @@
     overlay.addEventListener('click', (event) => { if (event.target === overlay) closeDrawer(); });
     const updateButton = overlay.querySelector('[data-dispatch]');
     if (updateButton) updateButton.addEventListener('click', (event) => { event.stopPropagation(); closeDrawer(); openDispatchForm(order.id); });
+  }
+
+  function editTradingDispatch(id, batchIndex) {
+    const order = all('counterSales').find((r) => r.id === id);
+    if (!order) return;
+    const history = tradingDispatchEntries(order);
+    const entry = history[batchIndex];
+    if (!entry) return toast('Dispatch entry not found');
+    const ordered = parseLines(order.items), oldLines = parseLines(entry.items);
+    const indexFor = (line) => line.lineIndex != null && line.lineIndex !== '' && Number.isInteger(Number(line.lineIndex)) ? Number(line.lineIndex) : ordered.findIndex((item) => item.item === line.item && (item.unit || '') === (line.unit || ''));
+    const rowHtml = oldLines.map((line, i) => {
+      const index = indexFor(line), item = ordered[index] || {};
+      const available = Math.max(0, (Number(item.qty) || 0) - orderDispatchQty(order, index, item) + (Number(line.dispatchQty ?? line.qty) || 0));
+      return `<tr><td>${esc(line.item || '')}</td><td>${esc(line.unit || '')}</td><td>${esc(item.qty || 0)}</td><td><input class="edit-dispatch-qty" data-line="${i}" type="number" min="0" max="${available}" step="any" value="${esc(line.dispatchQty ?? line.qty ?? 0)}" required></td><td><input class="edit-dispatch-remark" data-line="${i}" value="${esc(line.remark || line.remarks || '')}"></td></tr>`;
+    }).join('');
+    const overlay = document.createElement('div'); overlay.id = 'overlay'; overlay.className = 'overlay';
+    overlay.innerHTML = `<div class="drawer lg"><div class="drawer-h"><h2>Edit Dispatch · ${esc(order.no)}</h2><button type="button" class="x" aria-label="Close">×</button></div><form class="drawer-b dispatch-form" id="edit-dispatch-form"><div class="fld"><label>Dispatch Date</label><input type="date" id="edit-dispatch-date" required value="${esc(entry.date || order.date || today())}"></div><div class="fld"><label>Dispatch By</label><input id="edit-dispatch-by" required value="${esc(entry.dispatchBy || order.dispatchBy || '')}"></div><div class="fld wide"><label>Dispatch Items</label><div class="dispatch-table-wrap"><table class="dispatch-items"><thead><tr><th>Item</th><th>Unit</th><th>Order Qty</th><th>Dispatch Qty</th><th>Remarks</th></tr></thead><tbody>${rowHtml}</tbody></table></div></div><div class="fld"><label>Dispatch Proof</label><input type="file" id="edit-dispatch-proof" accept="image/*,.pdf">${entry.document ? `<a href="${esc(entry.document)}" download="${esc(entry.documentName || 'document')}" target="_blank" rel="noopener">View attached file</a>` : ''}</div></form><div class="drawer-f"><button type="button" class="btn" data-edit-dispatch-close>Cancel</button><button type="submit" form="edit-dispatch-form" class="btn btn-primary">Save Dispatch</button></div></div>`;
+    document.body.appendChild(overlay); overlay.querySelector('.x').onclick = closeDrawer; overlay.querySelector('[data-edit-dispatch-close]').onclick = closeDrawer;
+    overlay.querySelector('#edit-dispatch-form').onsubmit = async (event) => {
+      event.preventDefault();
+      const user = overlay.querySelector('#edit-dispatch-by').value.trim(); if (!user) return toast('Enter Dispatch By');
+      const changed = oldLines.map((line, i) => ({ ...line, lineIndex: indexFor(line), dispatchQty: Number(overlay.querySelector(`.edit-dispatch-qty[data-line="${i}"]`).value) || 0, remark: overlay.querySelector(`.edit-dispatch-remark[data-line="${i}"]`).value.trim() }));
+      if (!changed.some((line) => line.dispatchQty > 0)) return toast('Enter at least one dispatch quantity');
+      if (changed.some((line) => line.lineIndex < 0 || line.dispatchQty < 0)) return toast('Unable to match dispatch items to the order');
+      const totals = ordered.map((line, i) => orderDispatchQty(order, i, line) - oldLines.filter((l) => indexFor(l) === i).reduce((n, l) => n + (Number(l.dispatchQty ?? l.qty) || 0), 0) + changed.filter((l) => l.lineIndex === i).reduce((n, l) => n + l.dispatchQty, 0));
+      if (totals.some((qty, i) => qty < 0 || qty > (Number(ordered[i].qty) || 0))) return toast('Dispatch quantity cannot exceed the order quantity');
+      for (const inv of all('invoices').filter((x) => x.source === 'Trading' && x.status !== 'Cancelled' && (x.jobNo === order.no || String(x.jobNo || '').startsWith(order.no + ' ')))) {
+        const invoiced = parseLines(inv.materialInvoiceLines); if (!invoiced.length) return toast('Cannot change dispatch with an invoice without item details');
+      }
+      for (let i = 0; i < ordered.length; i++) {
+        const invoices = all('invoices').filter((x) => x.source === 'Trading' && x.status !== 'Cancelled' && (x.jobNo === order.no || String(x.jobNo || '').startsWith(order.no + ' ')));
+        const invoicedQty = invoices.reduce((n, inv) => n + parseLines(inv.materialInvoiceLines).filter((line) => indexFor(line) === i).reduce((sum, line) => sum + (Number(line.qty) || 0), 0), 0);
+        if (totals[i] < invoicedQty) return toast('Dispatch quantity cannot be less than the invoiced quantity');
+      }
+      const file = overlay.querySelector('#edit-dispatch-proof').files[0]; if (file && file.size > MAX_FILE) return toast('File is larger than 1.5 MB');
+      const documentData = file ? await readFile(file) : entry.document || '';
+      const nextEntry = { ...entry, date: overlay.querySelector('#edit-dispatch-date').value, dispatchBy: user, document: documentData, documentName: file?.name || entry.documentName || '', items: changed.filter((line) => line.dispatchQty > 0) };
+      const nextHistory = history.map((record, i) => i === batchIndex ? nextEntry : record);
+      const dispatchItems = ordered.map((line, i) => ({ ...line, lineIndex: i, dispatchQty: totals[i] })).filter((line) => line.dispatchQty > 0);
+      const challans = all('challans').filter((c) => c.type === 'Trading' && c.jobNo === order.no);
+      const matchesChallan = (challan) => { const lines = parseLines(challan.lines); return lines.length === oldLines.length && oldLines.every((line) => lines.some((saved) => saved.item === line.item && (saved.unit || '') === (line.unit || '') && Number(saved.qty) === Number(line.dispatchQty ?? line.qty))); };
+      const candidates = challans.filter(matchesChallan);
+      if (challans.length && candidates.length !== 1) return toast('Cannot uniquely match this dispatch to its challan');
+      if (candidates.length === 1) update('challans', candidates[0].id, { date: nextEntry.date, dispatchBy: user, lines: JSON.stringify(nextEntry.items.map((line) => ({ item: line.item, unit: line.unit || '', qty: line.dispatchQty, remarks: line.remark || '' }))) });
+      update('counterSales', id, { dispatchHistory: JSON.stringify(nextHistory), dispatchItems: JSON.stringify(dispatchItems), dispatchQty: String(totals.reduce((n, q) => n + q, 0)), status: ordered.length && ordered.every((line, i) => totals[i] >= (Number(line.qty) || 0)) ? 'Dispatched' : 'Open' });
+      closeDrawer(); route(); toast('Dispatch updated');
+    };
   }
 
   function openDispatchForm(id) {
@@ -2133,7 +2181,7 @@
     const n = esc(what || E[ent].one);
     const tradeLabel = opts.tradeAction === 'Follow Up' ? 'Follow Up' : opts.tradeAction === 'Create Order' ? 'Create Order' : 'Update';
     const extra = opts.tradeAction ? `<button class="ib" type="button" data-trade-action="${esc(opts.tradeAction)}" data-id="${esc(id)}" title="${tradeLabel}" aria-label="${tradeLabel}">${opts.tradeAction === 'Follow Up' ? '☎' : opts.tradeAction === 'Create Order' ? '+' : '✓'}</button>` : ''; const dispatchOrder = all('counterSales').find((r) => r.id === id); const dispatchItems = opts.dispatchItemsAction ? `<button class="ib" type="button" data-dispatch-items="${esc(id)}" data-dispatch-items-mode="${esc(opts.dispatchItemsMode || 'pending')}" title="View dispatch items" aria-label="View dispatch items">${IC.related}</button>` : ''; const dispatch = opts.dispatchAction && dispatchOrder && ['Open', 'Dispatched'].includes(dispatchOrder.status) && orderHasPendingDispatch(dispatchOrder) ? `<button class="ib" type="button" data-dispatch="${esc(id)}" title="Update Dispatch" aria-label="Update Dispatch">✓</button>` : ''; const related = opts.related && tradingRelatedSections(opts.related, id).length ? `<button class="ib" type="button" data-related="${esc(opts.related)}" data-id="${esc(id)}" title="Related records" aria-label="Related records">${IC.related}</button>` : '';
-    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatchItems}${dispatch}${related}${opts.hideView ? '' : '<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">' + IC.view + '</button>'}<button type="button" class="ib" data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}" data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="${opts.deleteLocked ? 'Cannot delete invoiced material' : 'Delete ' + n}" title="${opts.deleteLocked ? 'Material is invoiced and cannot be deleted' : 'Delete'}"${opts.deleteLocked ? ' disabled' : ''}>${IC.del}</button>`}</span></td>`;
+    return `<td class="acts" data-label="Actions"><span class="actbtns">${extra}${dispatchItems}${dispatch}${related}${opts.hideView ? '' : '<button type="button" class="ib" data-rowact="view" data-ent="${ent}" data-id="${id}" aria-label="View ${n}" title="View">' + IC.view + '</button>'}<button type="button" class="ib" ${opts.dispatchBatch ? `data-edit-dispatch="${esc(id)}" data-dispatch-batch="${opts.dispatchBatch - 1}"` : `data-rowact="${opts.assignVisit ? 'assign-visit' : 'edit'}"`} data-ent="${ent}" data-id="${id}" aria-label="${opts.assignVisit ? 'Update Assignee' : 'Edit'} ${n}" title="${opts.assignVisit ? 'Update Assignee' : 'Edit'}">${opts.assignVisit ? svg('leads', 17, 'currentColor') : IC.edit}</button>${E[ent].noDelete || opts.noDel ? '' : `<button type="button" class="ib ib-del" data-rowact="del" data-ent="${ent}" data-id="${id}" aria-label="${opts.deleteLocked ? 'Cannot delete invoiced material' : 'Delete ' + n}" title="${opts.deleteLocked ? 'Material is invoiced and cannot be deleted' : 'Delete'}"${opts.deleteLocked ? ' disabled' : ''}>${IC.del}</button>`}</span></td>`;
   }
   function tradingItemDetail(headers, rows, span) {
     return `<tr class="order-items-detail" hidden><td colspan="${span}"><div class="tbl-wrap"><table class="cards"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((v) => `<td>${esc(v ?? '')}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${headers.length}">No items</td></tr>`}</tbody></table></div></td></tr>`;
@@ -2160,7 +2208,7 @@
       }
       const expandable = ent === 'counterSales' && (['jobs', 'pending-dispatch', 'dispatch'].includes(item.id)) && item.hideView;
       const detail = item.id === 'pending-dispatch' && expandable ? tradingItemDetail(['Item', 'Unit', 'Order Qty', 'Dispatched Qty', 'Pending Qty'], pendingDispatchLines(r).map((line) => [line.item, line.unit, line.orderedQty, line.dispatchedQty, line.remainingQty]), cols.length + 1) : item.id === 'dispatch' && expandable ? tradingItemDetail(['Dispatch Date', 'Item', 'Unit', 'Dispatch Qty', 'Dispatch By', 'Remarks'], (r.dispatchEntry ? [r.dispatchEntry] : tradingDispatchEntries(r)).flatMap((entry) => parseLines(entry.items).map((line) => [fmtDate(entry.date), line.item, line.unit, line.dispatchQty ?? line.qty, entry.dispatchBy || '', line.remark || line.remarks || ''])), cols.length + 1) : expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
-      return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, noDel: item.id === 'dispatch' && item.hideView, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>${detail}`;
+      return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, dispatchBatch: item.id === 'dispatch' && item.hideView ? r.dispatchBatch : 0, noDel: item.id === 'dispatch' && item.hideView, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>${detail}`;
     }).join('');
     return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
