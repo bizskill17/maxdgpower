@@ -710,6 +710,9 @@
     return Math.max(0, Number(entry?.dispatchQty) || 0);
   }
   function orderHasPendingDispatch(order) {
+    const dispatchItems = Array.isArray(order?.dispatchItems) ? order.dispatchItems : [];
+    // Older orders can be marked Dispatched without saved item quantities. Treat that status as final so they do not reappear as wholly pending.
+    if (order?.status === 'Dispatched' && dispatchItems.length === 0) return false;
     return parseLines(order?.items).some((line, index) => Math.max(0, (Number(line.qty) || 0) - orderDispatchQty(order, index, line)) > 0);
   }
   const gridCols = (f) => f.cols.map((c) => `minmax(0,${c.w || 1}fr)`).join(' ') + (f.orderItems ? ' 72px' : ' 46px');
