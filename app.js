@@ -2537,7 +2537,9 @@
   }
 
   function canCancelLead(lead) {
-    return Boolean(lead && lead.status !== 'Cancelled' && !leadJobs(lead).length && (lead.type === 'Trading' || !lead.jobNo));
+    if (!lead || lead.status === 'Cancelled') return false;
+    if (lead.type === 'Trading') return !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no));
+    return !lead.jobNo && !leadJobs(lead).length;
   }
 
   function cancelLead(id) {
