@@ -2318,6 +2318,7 @@
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
+    if (ent === 'leads' && data.type === 'Trading') cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'followUpRemarks') };
     if (ent === 'leads' && !rec && !data.type) {
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'type' ? { ...f, placeholder: 'Select lead type' } : f) };
     }
