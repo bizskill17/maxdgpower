@@ -1287,7 +1287,7 @@
       const groupLabel = (r) => groupBy === 'assignee' ? 'Assignee: ' + groupKey(r) : groupBy === 'client' ? 'Client: ' + groupKey(r) : groupBy === 'date' ? 'Assign Date: ' + (r.assigned ? fmtDate(r.assigned) : 'No date') : 'Job No: ' + groupKey(r);
       page = Math.min(page, Math.max(1, Math.ceil(list.length / pageSize)));
       const pageRows = list.slice((page - 1) * pageSize, page * pageSize);
-      table.innerHTML = list.length ? `<div class="tbl-wrap"><table class="cards job-items-table${invoiceMode ? " invoice-mode" : ""}"><thead><tr><th>Job No</th><th>Branch</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th class="col-complete">Complete Date</th><th class="col-rate">Rate</th><th class="col-qty">Qty</th><th class="col-amount">Amount</th><th class="col-remarks">Remarks</th><th class="col-photos">Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r, i) => (i === 0 || groupKey(pageRows[i - 1]) !== groupKey(r) ? `<tr class="group-row"><th colspan="15" style="text-align:left;background:#f1f5f9">${invoiceMode ? `<button type="button" data-toggle-job="${esc(r.job.no)}" aria-expanded="${openGroups.has(r.job.no)}" style="border:0;background:none;color:#B91C1C;font:inherit;font-weight:600;cursor:pointer;text-align:left;padding:3px 0">${openGroups.has(r.job.no) ? '▾' : '▸'} Job No: ${esc(r.job.no)} · Dt. ${esc(fmtDate(r.job.date).replaceAll('-', '/'))} | Lead No: ${esc(r.job.leadNo || '—')}</button>` : `<span class="task-group-value">${esc(groupLabel(r))}</span>`}</th></tr>` : '') + `<tr class="${subStatus(r) === 'Completed' ? 'task-completed' : 'task-pending'}" data-job-item-row="${r.inlineIndex}"${invoiceMode && !openGroups.has(r.job.no) ? ' style="display:none"' : ''}><td class="no" data-label="Job No">${esc(r.job.no)}</td><td data-label="Branch">${esc(r.job.branch || '—')}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td class="col-complete" data-label="Complete Date">${commonJobCell(r, 'completed')}${item.id === 'pending-tasks' && !billedTask(r.job.no, r) ? '<button type="button" class="btn btn-sm task-update-button" data-update-pending-task hidden>Update</button>' : ''}</td><td class="col-rate" data-label="Rate">${invoiceMode ? esc(r.rate ?? '—') : commonJobCell(r, 'rate')}</td><td class="col-qty" data-label="Qty">${invoiceMode ? esc(taskQty(r)) : commonJobCell(r, 'qty')}</td><td class="col-amount" data-label="Amount">${esc(taskAmount(r).toFixed(2))}</td><td class="col-remarks" data-label="Remarks">${invoiceMode ? esc(r.remarks || '—') : commonJobCell(r, 'remarks')}</td><td class="col-photos" data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns">${invoiceMode ? '<input type="checkbox" class="invoice-select" data-invoice-key="' + r.job.id + ':' + r.itemIndex + '" aria-label="Select task">' : ''}<button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}"${billedTask(r.job.no, r) ? ' disabled title="Already invoiced"' : ''} aria-label="Delete task ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>` + (invoiceMode && (i === pageRows.length - 1 || pageRows[i + 1].job.no !== r.job.no) ? materialSection(r.job.no) : '')).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
+      table.innerHTML = list.length ? `${item.id === 'pending-tasks' ? '<div class="invoice-actions" data-pending-actions hidden><button type="button" class="btn btn-primary" data-update-pending-task>Update</button></div>' : ''}<div class="tbl-wrap"><table class="cards job-items-table${invoiceMode ? " invoice-mode" : ""}"><thead><tr><th>Job No</th><th>Branch</th><th>Customer</th><th>Location</th><th>Particular</th><th>Assigned Date</th><th>Assignee</th><th class="col-complete">Complete Date</th><th class="col-rate">Rate</th><th class="col-qty">Qty</th><th class="col-amount">Amount</th><th class="col-remarks">Remarks</th><th class="col-photos">Photos (max 5)</th><th>Status</th><th class="acts">Actions</th></tr></thead><tbody>${pageRows.map((r, i) => (i === 0 || groupKey(pageRows[i - 1]) !== groupKey(r) ? `<tr class="group-row"><th colspan="15" style="text-align:left;background:#f1f5f9">${invoiceMode ? `<button type="button" data-toggle-job="${esc(r.job.no)}" aria-expanded="${openGroups.has(r.job.no)}" style="border:0;background:none;color:#B91C1C;font:inherit;font-weight:600;cursor:pointer;text-align:left;padding:3px 0">${openGroups.has(r.job.no) ? '▾' : '▸'} Job No: ${esc(r.job.no)} · Dt. ${esc(fmtDate(r.job.date).replaceAll('-', '/'))} | Lead No: ${esc(r.job.leadNo || '—')}</button>` : `<span class="task-group-value">${esc(groupLabel(r))}</span>`}</th></tr>` : '') + `<tr class="${subStatus(r) === 'Completed' ? 'task-completed' : 'task-pending'}" data-job-item-row="${r.inlineIndex}"${invoiceMode && !openGroups.has(r.job.no) ? ' style="display:none"' : ''}><td class="no" data-label="Job No">${esc(r.job.no)}</td><td data-label="Branch">${esc(r.job.branch || '—')}</td><td data-label="Customer">${esc(r.job.customer)}</td><td data-label="Location">${esc(r.job.site || '')}</td><td data-label="Particular">${esc(r.task)}</td><td data-label="Assigned Date">${esc(fmtDate(r.assigned))}</td><td data-label="Assignee">${esc(r.assignee || '—')}</td><td class="col-complete" data-label="Complete Date">${commonJobCell(r, 'completed')}</td><td class="col-rate" data-label="Rate">${invoiceMode ? esc(r.rate ?? '—') : commonJobCell(r, 'rate')}</td><td class="col-qty" data-label="Qty">${invoiceMode ? esc(taskQty(r)) : commonJobCell(r, 'qty')}</td><td class="col-amount" data-label="Amount">${esc(taskAmount(r).toFixed(2))}</td><td class="col-remarks" data-label="Remarks">${invoiceMode ? esc(r.remarks || '—') : commonJobCell(r, 'remarks')}</td><td class="col-photos" data-label="Photos">${commonJobCell(r, 'photos')}</td><td data-label="Status">${badge(subStatus(r))}</td><td class="acts" data-label="Actions"><span class="actbtns">${invoiceMode ? '<input type="checkbox" class="invoice-select" data-invoice-key="' + r.job.id + ':' + r.itemIndex + '" aria-label="Select task">' : ''}<button type="button" class="ib" data-rowact="view" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="View job ${esc(r.job.no)}" title="View job">${IC.view}</button><button type="button" class="ib" data-rowact="edit" data-ent="serviceJobs" data-id="${r.job.id}" aria-label="Edit job ${esc(r.job.no)}" title="Edit job">${IC.edit}</button><button type="button" class="ib ib-del" data-delitem="${r.job.id}" data-n="${r.n}"${billedTask(r.job.no, r) ? ' disabled title="Already invoiced"' : ''} aria-label="Delete task ${esc(r.task)}" title="Delete">${IC.del}</button></span></td></tr>` + (invoiceMode && (i === pageRows.length - 1 || pageRows[i + 1].job.no !== r.job.no) ? materialSection(r.job.no) : '')).join('')}</tbody></table></div>${paginationHtml(list.length, page, pageSize)}`
         : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No tasks yet'}</h3><p>${rows.length ? 'Try another filter.' : 'Open a job and use “+ Add task”.'}</p></div>`;
       table.querySelectorAll('.invoice-select').forEach((el) => { el.checked = selectedInvoiceItems.has(el.dataset.invoiceKey); });
       table.querySelectorAll('.material-pending-select').forEach((el) => { el.checked = selectedMaterialItems.has(el.dataset.key); });
@@ -1450,11 +1450,11 @@
       return tr ? { tr, row: rows[Number(tr.dataset.jobItemRow)] } : {};
     };
 
+    let refreshUpdateButton;
     if (options.explicitUpdate) {
-      const refreshUpdateButton = (tr) => {
-        const button = tr.querySelector('[data-update-pending-task]');
-        const date = tr.querySelector('[data-job-item-field="completed"]');
-        if (button && date) button.hidden = !date.value;
+      refreshUpdateButton = (tr) => {
+        const actions = table.querySelector('[data-pending-actions]');
+        if (actions) actions.hidden = ![...table.querySelectorAll('[data-job-item-field="completed"]')].some((date) => date.value);
         const amount = tr.querySelector('[data-label="Amount"]');
         const rate = tr.querySelector('[data-job-item-field="rate"]');
         const qty = tr.querySelector('[data-job-item-field="qty"]');
@@ -1462,20 +1462,14 @@
       };
       table.addEventListener('input', (event) => { const { tr } = rowFor(event.target); if (tr) refreshUpdateButton(tr); });
       table.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-update-pending-task]');
-        if (!button) return;
-        const { tr, row } = rowFor(button);
-        if (!tr || !row) return;
-        const date = tr.querySelector('[data-job-item-field="completed"]');
-        const rate = tr.querySelector('[data-job-item-field="rate"]');
-        const qty = tr.querySelector('[data-job-item-field="qty"]');
-        const remarks = tr.querySelector('[data-job-item-field="remarks"]');
-        if (!date?.value || !date.checkValidity()) return toast('Enter a valid completion date');
-        if ((rate && !rate.checkValidity()) || (qty && !qty.checkValidity())) return toast('Enter a valid rate and quantity');
-        if (!serviceItemForRow(row)) return toast('This job item changed. Reopen Pending Tasks and try again.');
-        if (billedTask(row.job?.no, row)) return toast('This task has been invoiced and cannot be edited.');
-        saveInlineJobItem(row, { completed: date.value, rate: rate?.value.trim() || '', qty: qty?.value.trim() || '', remarks: remarks?.value.trim() || '' }, tr);
-        toast('Task updated');
+        if (!event.target.closest('[data-update-pending-task]')) return;
+        const selected = [...table.querySelectorAll('[data-job-item-row]')].map((tr) => ({ tr, row: rows[Number(tr.dataset.jobItemRow)], date: tr.querySelector('[data-job-item-field="completed"]'), rate: tr.querySelector('[data-job-item-field="rate"]'), qty: tr.querySelector('[data-job-item-field="qty"]'), remarks: tr.querySelector('[data-job-item-field="remarks"]') })).filter(({ date }) => date?.value);
+        if (!selected.length || selected.some(({ date }) => !date.checkValidity())) return toast('Enter a valid completion date');
+        if (selected.some(({ rate, qty }) => (rate && !rate.checkValidity()) || (qty && !qty.checkValidity()))) return toast('Enter a valid rate and quantity');
+        if (selected.some(({ row }) => !serviceItemForRow(row))) return toast('A job item changed. Reopen Pending Tasks and try again.');
+        if (selected.some(({ row }) => billedTask(row.job?.no, row))) return toast('An invoiced task cannot be edited.');
+        selected.forEach(({ tr, row, date, rate, qty, remarks }) => saveInlineJobItem(row, { completed: date.value, rate: rate?.value.trim() || '', qty: qty?.value.trim() || '', remarks: remarks?.value.trim() || '' }, tr));
+        toast(selected.length === 1 ? 'Task updated' : 'Tasks updated');
         onStatusChange();
       });
     }
@@ -1484,8 +1478,7 @@
       const { tr, row } = rowFor(field);
       if (!row) return;
       if (options.explicitUpdate && field.dataset.jobItemField) {
-        const button = tr.querySelector('[data-update-pending-task]');
-        if (button && field.dataset.jobItemField === 'completed') button.hidden = !field.value;
+        if (field.dataset.jobItemField === 'completed') refreshUpdateButton(tr);
         return;
       }
       if (billedTask(typeof row.job === 'string' ? row.job : row.job?.no, row)) { toast('This task has been invoiced and cannot be edited.'); return; }
