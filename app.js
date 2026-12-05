@@ -1319,6 +1319,21 @@
           <td data-label="Job Status">${badge(job.status)}</td>${actionsCell(ent, job.id, job.no, { noDel: true })}</tr>`).join('')}</tbody>
         </table></div>${paginationHtml(found.length, page, pageSize)}` : `<div class="empty"><h3>${rows.length ? 'No matches' : 'No job items yet'}</h3><p>${rows.length ? 'Try another search.' : 'Add items to a job to see them here.'}</p></div>`;
     };
+    let orderPointerX = null;
+    $('#rows').addEventListener('mousedown', (event) => { orderPointerX = event.clientX; });
+    $('#rows').addEventListener('click', (event) => {
+      const row = event.target.closest('tr[data-expand-order]');
+      if (!row || event.target.closest('button,a,input,select,textarea') || (orderPointerX !== null && Math.abs(event.clientX - orderPointerX) >= 6)) return;
+      const detail = row.nextElementSibling;
+      if (!detail || !detail.classList.contains('order-items-detail')) return;
+      detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden));
+    });
+    $('#rows').addEventListener('keydown', (event) => {
+      const row = event.target.closest('tr[data-expand-order]');
+      if (!row || event.target !== row || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault(); const detail = row.nextElementSibling;
+      if (detail?.classList.contains('order-items-detail')) { detail.hidden = !detail.hidden; row.setAttribute('aria-expanded', String(!detail.hidden)); }
+    });
     $('#rows').addEventListener('click', (e) => { const btn = e.target.closest('[data-page]'); if (!btn || btn.disabled) return; page = Number(btn.dataset.page); draw(); });
     $('#q').addEventListener('input', () => { page = 1; draw(); });
     draw();
@@ -2138,7 +2153,9 @@
           lastGroup = key;
         }
       }
-      return `${heading}<tr>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>`;
+      const expandable = ent === 'counterSales' && item.id === 'jobs' && item.related === 'order';
+      const detail = expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
+      return `${heading}<tr ${expandable ? 'data-expand-order tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>${detail}`;
     }).join('');
     return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
