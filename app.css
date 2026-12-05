@@ -582,3 +582,9 @@ table td::before,table th::before{color:#000!important}
 table td .badge,table th .badge{color:#000!important}
 
 .task-update-button{display:block;margin-top:6px}.task-update-button[hidden]{display:none!important}
+
+/* Centered invoice cancellation dialog */
+#overlay .invoice-cancel-dialog{width:min(520px,100%);height:auto;max-height:90vh}
+#overlay .invoice-cancel-dialog .drawer-b{display:flex;flex-direction:column;gap:14px;flex:initial;overflow:visible;padding:18px 20px}
+#overlay .invoice-cancel-dialog .cancel-invoice-prompt{margin:0;color:#334155}
+#overlay .invoice-cancel-dialog .cancel-invoice-error{margin:0;color:#B91C1C;font-size:12px}
