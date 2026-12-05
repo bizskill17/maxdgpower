@@ -602,9 +602,16 @@
     return materialByJob;
   }
 
+  function tradingDispatchEntries(order) {
+    const history = orderDispatchHistory(order);
+    if (history.length) return history;
+    const lines = orderDispatchItems(order).filter((line) => Number(line.dispatchQty) > 0);
+    return lines.length ? [{ date: order.dispatchDate || order.date, dispatchBy: order.dispatchBy || '', items: lines }] : [];
+  }
+
   function menuCount(item) {
     let count;
-    if (item.entity && !item.view && !item.autoNew) count = listRecords(item).length;
+    if (item.entity && !item.view && !item.autoNew) count = item.id === 'dispatch' && item.entity === 'counterSales' ? listRecords(item).reduce((n, order) => n + tradingDispatchEntries(order).length, 0) : listRecords(item).length;
     else if (item.view === 'commonJobs' && item.id !== 'dashboard') count = commonJobRows(item.id).length;
     else if (item.view === 'tradingInvoices') {
       count = item.invoiceMode === 'pending'
@@ -1764,6 +1771,7 @@
     const ent = item.entity; const cfg = E[ent];
     const statusKey = cfg.statusKey || 'status'; const sf = fieldOf(ent, statusKey);
     let base = listRecords(item);
+    if (mod === 'trading' && item.id === 'dispatch') base = base.flatMap((order) => tradingDispatchEntries(order).map((entry, index) => ({ ...order, date: entry.date || order.date, dispatchEntry: entry, dispatchBatch: index + 1 })));
     if (item.sort) base = base.slice().sort((a, b) => String(a[item.sort] || '9').localeCompare(String(b[item.sort] || '9')));
     const opts = sf && !cfg.noChips && !item.noChips ? (sf.o || []).filter((s) => !item.filter || !item.filter[statusKey] || [].concat(item.filter[statusKey]).includes(s)) : [];
     let active = q.get('status') || ''; let term = ''; let selectedBranch = ''; let selectedCustomer = ''; let selectedSource = ''; let selectedGroup = ''; let dateFrom = ''; let dateTo = ''; let page = 1; const pageSize = 20;
@@ -2151,7 +2159,7 @@
         }
       }
       const expandable = ent === 'counterSales' && (['jobs', 'pending-dispatch', 'dispatch'].includes(item.id)) && item.hideView;
-      const detail = item.id === 'pending-dispatch' && expandable ? tradingItemDetail(['Item', 'Unit', 'Order Qty', 'Dispatched Qty', 'Pending Qty'], pendingDispatchLines(r).map((line) => [line.item, line.unit, line.orderedQty, line.dispatchedQty, line.remainingQty]), cols.length + 1) : item.id === 'dispatch' && expandable ? tradingItemDetail(['Dispatch Date', 'Item', 'Unit', 'Dispatch Qty', 'Dispatch By', 'Remarks'], orderDispatchHistory(r).flatMap((entry) => parseLines(entry.items).map((line) => [fmtDate(entry.date), line.item, line.unit, line.dispatchQty ?? line.qty, entry.dispatchBy || '', line.remark || line.remarks || ''])), cols.length + 1) : expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
+      const detail = item.id === 'pending-dispatch' && expandable ? tradingItemDetail(['Item', 'Unit', 'Order Qty', 'Dispatched Qty', 'Pending Qty'], pendingDispatchLines(r).map((line) => [line.item, line.unit, line.orderedQty, line.dispatchedQty, line.remainingQty]), cols.length + 1) : item.id === 'dispatch' && expandable ? tradingItemDetail(['Dispatch Date', 'Item', 'Unit', 'Dispatch Qty', 'Dispatch By', 'Remarks'], (r.dispatchEntry ? [r.dispatchEntry] : tradingDispatchEntries(r)).flatMap((entry) => parseLines(entry.items).map((line) => [fmtDate(entry.date), line.item, line.unit, line.dispatchQty ?? line.qty, entry.dispatchBy || '', line.remark || line.remarks || ''])), cols.length + 1) : expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
       return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: ['pending-dispatch', 'dispatch'].includes(item.id), dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, noDel: item.id === 'dispatch' && item.hideView, assignVisit: item.id === 'pending-visit', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView })}</tr>${detail}`;
     }).join('');
     return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.id === 'pending-create-order' && k === 'no' ? 'Lead No' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
