@@ -948,51 +948,62 @@
       ? '<div class="page-head"><div><h1>Pending Invoice</h1><p class="sub">Create invoices from dispatched item quantities.</p></div></div><div class="card"><div class="toolbar"><input class="search" id="trading-invoice-search" type="search" placeholder="Search orders, customers, items…"><label>Date <input class="search" id="trading-invoice-date" type="date" value="' + today() + '"></label><label>GST % <select class="search" id="trading-invoice-gst">' + O.gst.map((rate) => '<option' + (String(rate) === '18' ? ' selected' : '') + '>' + esc(rate) + '</option>').join('') + '</select></label><label>Round Off <input class="search" id="trading-invoice-round" type="number" step="0.01" value="0" style="max-width:110px"></label></div><div id="trading-invoice-rows"></div></div>'
       : '<div class="page-head"><div><h1>Invoice Master</h1><p class="sub">Trading invoices created from dispatch items.</p></div></div><div class="card"><div class="toolbar"><input class="search" id="trading-invoice-search" type="search" placeholder="Search invoices, orders, customers, items…"><select class="search" id="trading-invoice-status"><option value="">All statuses</option><option>Draft</option><option>Final</option><option>Paid</option></select></div><div id="trading-invoice-rows"></div></div>';
     const rowsEl = $('#trading-invoice-rows');
-    const drawPending = () => {
-      const term = ($('#trading-invoice-search')?.value || '').trim().toLowerCase();
-      const pending = tradingPendingInvoiceItems().filter((row) => [row.order.no, row.leadNo, row.order.customer, row.order.branch, row.item, row.unit].join(' ').toLowerCase().includes(term));
-      const groups = new Map(); pending.forEach((row) => { if (!groups.has(row.order.id)) groups.set(row.order.id, { order: row.order, items: [] }); groups.get(row.order.id).items.push(row); });
-      if (!groups.size) { rowsEl.innerHTML = '<div class="empty"><h3>' + (tradingPendingInvoiceItems().length ? 'No matching dispatched items' : 'No dispatched items pending invoice') + '</h3></div>'; return; }
-      let html = '';
-      groups.forEach(({ order, items }) => {
-        html += '<section class="card" style="margin:12px"><div class="card-h"><div><h2>' + esc(order.no) + '</h2><p>' + esc(order.customer || '—') + ' · ' + esc(order.branch || '—') + ' · Lead ' + esc(String(order.leadNo || '—').split(' — ')[0]) + '</p></div><button type="button" class="btn btn-primary" data-create-trading-invoice="' + esc(order.id) + '">Create Invoice</button></div><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Unit</th><th>Dispatched Qty</th><th>Invoiced Qty</th><th>Pending Qty</th><th>Invoice Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>';
-        items.forEach((row) => {
-          const key = esc(String(row.index));
-          html += '<tr data-trading-invoice-line="' + key + '"><td>' + esc(row.item) + '</td><td>' + esc(row.unit || '—') + '</td><td>' + row.dispatchQty + '</td><td>' + row.invoicedQty + '</td><td><b>' + row.pendingQty + '</b></td><td><input type="number" class="trading-invoice-qty" min="0" max="' + row.pendingQty + '" step="any" value="' + row.pendingQty + '" data-index="' + key + '" aria-label="Invoice quantity"></td><td><input type="number" class="trading-invoice-rate" min="0" step="any" value="' + row.rate + '" data-index="' + key + '" aria-label="Invoice rate"></td><td class="trading-invoice-line-amount">' + inr(row.pendingQty * row.rate) + '</td></tr>';
-        });
-        html += '</tbody></table></div></section>';
-      });
-      rowsEl.innerHTML = html;
-      rowsEl.querySelectorAll('.trading-invoice-qty,.trading-invoice-rate').forEach((input) => input.addEventListener('input', () => {
+    const openInvoiceComposer = (order) => {
+      const candidates = tradingPendingInvoiceItems().filter((row) => row.order.id === order.id);
+      if (!candidates.length) { toast('No dispatched items are pending invoice'); return; }
+      const overlay = document.createElement('div'); overlay.id = 'overlay'; overlay.className = 'overlay';
+      const lineRows = candidates.map((row) => '<tr data-index="' + row.index + '"><td>' + esc(row.item) + '</td><td>' + esc(row.unit || '—') + '</td><td>' + row.dispatchQty + '</td><td>' + row.invoicedQty + '</td><td><b>' + row.pendingQty + '</b></td><td><input type="number" class="trading-invoice-qty" min="0" max="' + row.pendingQty + '" step="any" value="' + row.pendingQty + '" aria-label="Invoice quantity for ' + esc(row.item) + '"></td><td><input type="number" class="trading-invoice-rate" min="0" step="any" value="' + row.rate + '" aria-label="Invoice rate for ' + esc(row.item) + '"></td><td class="trading-invoice-line-amount">' + inr(row.pendingQty * row.rate) + '</td></tr>').join('');
+      overlay.innerHTML = '<div class="drawer lg"><div class="drawer-h"><div><h2>Create Invoice · ' + esc(order.no) + '</h2><span class="docno">' + esc(order.customer || '—') + ' · ' + esc(order.branch || '—') + '</span></div><button class="x" type="button" aria-label="Close">×</button></div><form class="drawer-b" id="trading-invoice-form" novalidate><div class="fld"><label for="trading-invoice-date">Invoice Date</label><input id="trading-invoice-date" type="date" value="' + today() + '" required></div><div class="fld"><label for="trading-invoice-gst">GST %</label><select id="trading-invoice-gst">' + O.gst.map((rate) => '<option' + (String(rate) === '18' ? ' selected' : '') + '>' + esc(rate) + '</option>').join('') + '</select></div><div class="fld"><label for="trading-invoice-round">Round Off</label><input id="trading-invoice-round" type="number" step="0.01" value="0"></div><div class="tbl-wrap" style="grid-column:1/-1"><table class="cards"><thead><tr><th>Item</th><th>Unit</th><th>Dispatched Qty</th><th>Invoiced Qty</th><th>Pending Qty</th><th>Invoice Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>' + lineRows + '</tbody></table></div><p class="hint" style="grid-column:1/-1">Invoice quantities cannot exceed the pending dispatched quantity.</p></form><div class="drawer-f"><button type="button" class="btn" data-trading-invoice-cancel>Cancel</button><span class="sp"></span><button type="submit" form="trading-invoice-form" class="btn btn-primary">Save Invoice</button></div></div>';
+      document.body.appendChild(overlay); document.body.style.overflow = 'hidden';
+      overlay.querySelector('.x').onclick = closeDrawer;
+      overlay.querySelector('[data-trading-invoice-cancel]').onclick = closeDrawer;
+      overlay.addEventListener('click', (event) => { if (event.target === overlay) closeDrawer(); });
+      const form = overlay.querySelector('#trading-invoice-form');
+      form.querySelectorAll('.trading-invoice-qty,.trading-invoice-rate').forEach((input) => input.addEventListener('input', () => {
         const row = input.closest('tr'); const qty = Number(row.querySelector('.trading-invoice-qty').value) || 0; const rate = Number(row.querySelector('.trading-invoice-rate').value) || 0;
         row.querySelector('.trading-invoice-line-amount').textContent = inr(qty * rate);
       }));
-      rowsEl.querySelectorAll('[data-create-trading-invoice]').forEach((button) => button.addEventListener('click', () => {
-        const order = all('counterSales').find((entry) => entry.id === button.dataset.createTradingInvoice); if (!order) return;
-        const candidates = tradingPendingInvoiceItems().filter((row) => row.order.id === order.id);
-        const table = button.closest('section').querySelector('table');
+      form.onsubmit = (event) => {
+        event.preventDefault();
         const invoiceLines = candidates.map((pendingRow) => {
-          const tr = table.querySelector('tr[data-trading-invoice-line="' + pendingRow.index + '"]');
-          const qty = Number(tr?.querySelector('.trading-invoice-qty')?.value) || 0;
-          const rate = Number(tr?.querySelector('.trading-invoice-rate')?.value) || 0;
-          if (qty < 0 || qty > pendingRow.pendingQty) return { invalid: true };
+          const row = [...form.querySelectorAll('tr[data-index]')].find((tr) => Number(tr.dataset.index) === pendingRow.index);
+          const qty = Number(row?.querySelector('.trading-invoice-qty')?.value) || 0;
+          const rate = Number(row?.querySelector('.trading-invoice-rate')?.value) || 0;
+          if (qty < 0 || qty > pendingRow.pendingQty || rate < 0) return { invalid: true };
           return qty > 0 ? { orderNo: order.no, lineIndex: pendingRow.index, item: pendingRow.item, unit: pendingRow.unit, qty, rate, amount: qty * rate } : null;
         }).filter(Boolean);
-        if (invoiceLines.some((line) => line.invalid)) return toast('Invoice quantity cannot exceed pending dispatched quantity');
+        if (invoiceLines.some((line) => line.invalid)) return toast('Invoice quantity or rate is invalid');
         if (!invoiceLines.length) return toast('Enter at least one invoice quantity');
         const billAmount = invoiceLines.reduce((sum, line) => sum + line.amount, 0);
-        const gstRate = Number($('#trading-invoice-gst').value) || 0;
+        const gstRate = Number(form.querySelector('#trading-invoice-gst').value) || 0;
         const gstAmount = Math.round(billAmount * gstRate) / 100;
-        const roundOff = Number($('#trading-invoice-round').value) || 0;
-        const invoiceDate = $('#trading-invoice-date').value || today();
+        const roundOff = Number(form.querySelector('#trading-invoice-round').value) || 0;
+        const invoiceDate = form.querySelector('#trading-invoice-date').value || today();
         const invoice = insert('invoices', {
           date: invoiceDate, source: 'Trading', jobNo: order.no, customer: order.customer || '', branch: order.branch || '',
           billAmount: billAmount.toFixed(2), taxable: billAmount.toFixed(2), gstRate: String(gstRate), gstAmount: gstAmount.toFixed(2),
           roundOff: roundOff.toFixed(2), totalAmount: (billAmount + gstAmount + roundOff).toFixed(2), status: 'Draft',
           materialInvoiceLines: JSON.stringify(invoiceLines),
         }, true);
-        toast('Draft invoice ' + invoice.no + ' created from dispatched items');
-        route();
+        closeDrawer(); toast('Draft invoice ' + invoice.no + ' created from dispatched items'); route();
+      };
+    };
+    const drawPending = () => {
+      const term = ($('#trading-invoice-search')?.value || '').trim().toLowerCase();
+      const pending = tradingPendingInvoiceItems().filter((row) => [row.order.no, row.leadNo, row.order.customer, row.order.branch, row.item, row.unit].join(' ').toLowerCase().includes(term));
+      const groups = new Map(); pending.forEach((row) => { if (!groups.has(row.order.id)) groups.set(row.order.id, { order: row.order, items: [] }); groups.get(row.order.id).items.push(row); });
+      if (!groups.size) { rowsEl.innerHTML = '<div class="empty"><h3>' + (tradingPendingInvoiceItems().length ? 'No matching dispatch orders' : 'No dispatch orders pending invoice') + '</h3></div>'; return; }
+      const invoiceIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
+      const tableRows = [...groups.values()].map(({ order, items }) => {
+        const pendingQty = items.reduce((sum, row) => sum + row.pendingQty, 0);
+        const pendingAmount = items.reduce((sum, row) => sum + row.pendingQty * row.rate, 0);
+        const itemSummary = items.map((row) => row.item + ' × ' + row.pendingQty + (row.unit ? ' ' + row.unit : '')).join(' · ');
+        return '<tr><td>' + esc(order.no) + '</td><td>' + esc(fmtDate(order.date)) + '</td><td>' + esc(String(order.leadNo || '—').split(' — ')[0]) + '</td><td>' + esc(order.customer || '—') + '</td><td>' + esc(order.branch || '—') + '</td><td>' + esc(itemSummary) + '</td><td>' + pendingQty + '</td><td>' + inr(pendingAmount) + '</td><td class="acts"><span class="actbtns"><button type="button" class="ib" data-create-trading-invoice="' + esc(order.id) + '" title="Create Invoice" aria-label="Create Invoice for ' + esc(order.no) + '">' + invoiceIcon + '</button></span></td></tr>';
+      }).join('');
+      rowsEl.innerHTML = '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Dispatch Order</th><th>Date</th><th>Lead No.</th><th>Customer</th><th>Branch</th><th>Pending Dispatch Items</th><th>Pending Qty</th><th>Pending Amount (₹)</th><th class="acts">Actions</th></tr></thead><tbody>' + tableRows + '</tbody></table></div>';
+      rowsEl.querySelectorAll('[data-create-trading-invoice]').forEach((button) => button.addEventListener('click', () => {
+        const order = all('counterSales').find((entry) => entry.id === button.dataset.createTradingInvoice);
+        if (order) openInvoiceComposer(order);
       }));
     };
     const drawMaster = () => {
