@@ -568,3 +568,10 @@ tbody tr{cursor:default}
 .order-items-detail table.cards th{background:#eaf2fa!important}
 .order-items-detail table.cards td::before{content:none!important}
 @media(max-width:800px){table.cards tr.order-items-detail:not([hidden]){display:block!important}table.cards tr.order-items-detail>td{display:block!important}}
+
+/* Trading invoice edit form */
+#edit-trading-invoice-form{grid-column:1/-1;width:100%;min-width:0}
+#edit-trading-invoice-form .tbl-wrap{width:100%;overflow-x:auto}
+#edit-trading-invoice-form table{width:100%;min-width:650px;border-collapse:collapse}
+#edit-trading-invoice-form th,#edit-trading-invoice-form td{border:1px solid #cbd5e1;padding:8px 10px}
+#edit-trading-invoice-form input.edit-inv-qty,#edit-trading-invoice-form input.edit-inv-rate{width:100%;min-width:90px}
