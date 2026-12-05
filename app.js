@@ -1842,7 +1842,7 @@
         sections.push(relatedTableSection('Orders', ['Order No.', 'Date', 'Lead No.', 'Customer', 'Branch', 'Amount', 'Status'], [[order.no, displayDate(order.date), String(order.leadNo || '—').split(' — ')[0], order.customer || '—', order.branch || '—', inr(order.amount), order.status || '—']]));
       }
       if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Order Items', ['Item', 'Qty', 'Unit', 'Rate', 'Amount'], parseLines(order.items).map((line) => [line.item || '—', line.qty ?? '—', line.unit || '—', line.rate == null ? '—' : inr(line.rate), line.amount == null ? '—' : inr(line.amount)])));
-      if (kind === 'order') sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders([order])));
+      if (kind === 'order' || kind === 'dispatch') sections.push(relatedTableSection('Dispatch', ['Order No.', 'Dispatch Date', 'Item', 'Dispatch Qty', 'Dispatch By', 'Document', 'Remarks'], dispatchRowsForOrders([order])));
       sections.push(relatedTableSection('Invoice', ['Invoice No.', 'Date', 'Order No.', 'Customer', 'Amount', 'Status'], invoicesForOrders([order]).map((invoice) =>
         [invoice.no, displayDate(invoice.date), invoice.jobNo || '—', invoice.customer || '—', inr(invoice.totalAmount || invoice.taxable || invoice.billAmount), invoice.status || '—'])));
     }
