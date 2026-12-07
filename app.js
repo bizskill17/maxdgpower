@@ -3315,7 +3315,7 @@
       const jobEntity = jobDocumentEntity(ent, data);
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
-    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false } : f) }; }
+    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false } : f.k === 'jobInfo' ? { ...f, hidden: true } : f) }; }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
