@@ -109,6 +109,10 @@
         { k: 'code', l: 'Item code', t: 'text', hidden: true }, { k: 'category', l: 'Category', t: 'select', o: O.category, hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'price', l: 'Sale price (₹)', t: 'money', hidden: true }, { ...F.branch, hidden: true }, { k: 'stock', l: 'Stock on hand', t: 'number', hidden: true }],
       cols: ['name', 'hsn', 'uom', 'reorder'] },
 
+    rentalItems: { one: 'Rental Item', prefix: null, label: (r) => (r.code ? `${r.code} — ${r.name || ''}` : (r.name || '')),
+      fields: [{ k: 'name', l: 'Rental Item', t: 'text', req: true, wide: true }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom, req: true }, { k: 'code', l: 'Item Code', t: 'text' }],
+      cols: ['name', 'uom', 'code'] },
+
     purchaseOrders: { one: 'Purchase Order', prefix: 'PO', label: (r) => `${r.no} — ${r.vendor || ''}`,
       fields: [F.date, { k: 'vendor', l: 'Vendor', t: 'ref', ref: 'vendors', req: true }, F.branch, { k: 'items', l: 'Items', t: 'textarea', wide: true }, { k: 'amount', l: 'Amount (₹)', t: 'money' }, { k: 'grnNo', l: 'GRN / bill no', t: 'text', hint: 'Fill when material is received' }, st(['Draft', 'Ordered', 'Received (GRN)'])],
       cols: ['no', 'date', 'vendor', 'branch', 'amount', 'status'] },
@@ -250,6 +254,7 @@
         { id: 'pending-material-issue', label: 'Pending Rental Issue', rentalView: 'pendingIssue' },
         { id: 'pending-material-returns', label: 'Pending Rental Returns', rentalView: 'pendingReturns' },
         { id: 'materials', label: 'Rental', rentalView: 'materials' },
+        { id: 'rental-item-master', label: 'Rental Item Master', entity: 'rentalItems', title: 'Rental Item Master' },
         { id: 'issue-master', label: 'Issue Master', rentalView: 'issueMaster' },
         { id: 'return-master', label: 'Return Master', rentalView: 'returnMaster' },
         { id: 'pending-invoice', label: 'Pending Invoice', rentalView: 'pendingInvoice' },
@@ -1108,9 +1113,9 @@
     }).join('')}</tbody></table>` : '<p class="hint">No delivery challans for this job.</p>';
     return `<h3 class="infoh">Tasks — ${esc(job.no)}</h3>${t1}<h3 class="infoh">Material</h3>${t2}`;
   }
-  function itemOptions(v) {
-    const opts = all('items').map((r) => E.items.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
-    return `<option value="">${opts.length ? 'Select item' : 'No items yet — tap + to add'}</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
+  function itemOptions(v, entity = 'items') {
+    const cfg = E[entity] || E.items; const opts = all(entity).map((r) => cfg.label(r)); if (v && !opts.includes(v)) opts.unshift(v);
+    return `<option value="">${opts.length ? 'Select item' : `No ${entity === 'rentalItems' ? 'rental items' : 'items'} yet — tap + to add`}</option>${opts.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
   }
   function lineRow(f, r, showAdd = false) {
     return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
@@ -1118,7 +1123,7 @@
       if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       if (c.t === 'number') { const min = c.minFor ? Number(c.minFor(r)) : Number(c.min) || 0; return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}"${min > 0 ? ` min="${min}"` : ''}>`; }
       if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;
-      if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v)}</select><button type="button" class="plus" data-itemadd="1" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
+      if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v, f.itemEntity || 'items')}</select><button type="button" class="plus" data-itemadd="1" data-item-entity="${esc(f.itemEntity || 'items')}" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
       return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
     }).join('')}<div class="order-line-actions"><button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>${showAdd ? '<button type="button" class="order-add-item" data-line="add" data-field="items" aria-label="Add item" title="Add item"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : ''}</div></div>`;
   }
@@ -3351,7 +3356,7 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
-    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, l: 'Rental Items', cols: (f.cols || []).map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col) } : f) };
+    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', l: 'Rental Items', cols: (f.cols || []).map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col) } : f) };
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
@@ -3473,9 +3478,9 @@
       const pv = e.target.closest('[data-photo]'); if (pv) { const list = JSON.parse(pv.closest('.s-photo-cell').querySelector('.s-photos').value); return viewPhoto(list[+pv.dataset.photo]); }
       const pd = e.target.closest('[data-photodel]'); if (pd) { const cell = pd.closest('.s-photo-cell'); const list = JSON.parse(cell.querySelector('.s-photos').value); list.splice(+pd.dataset.photodel, 1); setRowPhotos(cell, list); return; }
       const ia = e.target.closest('[data-itemadd]');
-      if (ia) { const row = ia.closest('.subrow'); return quickAdd('items', (it) => {
-        const lab = E.items.label(it);
-        wrap.querySelectorAll('select.l-item').forEach((sel) => { const cur = sel.closest('.subrow') === row ? lab : sel.value; sel.innerHTML = itemOptions(cur); sel.value = cur; });
+      if (ia) { const row = ia.closest('.subrow'); const entity = ia.dataset.itemEntity || 'items'; return quickAdd(entity, (it) => {
+        const lab = E[entity].label(it);
+        wrap.querySelectorAll('select.l-item').forEach((sel) => { const cur = sel.closest('.subrow') === row ? lab : sel.value; sel.innerHTML = itemOptions(cur, entity); sel.value = cur; });
         const u = row.querySelector('.l-unit'); if (u && it.uom) u.value = it.uom; row.querySelector('.l-qty') && row.querySelector('.l-qty').focus();
       }); }
       const ln = e.target.closest('[data-line]');
