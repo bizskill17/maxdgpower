@@ -3293,11 +3293,12 @@
       if (data.type && type) { type.disabled = true; type.classList.add('locked'); }
       const syncTradingFields = () => {
         const trading = type.value === 'Trading';
+        const rental = type.value === 'Rental';
         for (const key of ['visitTo', 'chargeable', 'followUpDate']) {
           const field = wrap.querySelector('#f_' + key)?.closest('.fld');
           if (!field) continue;
           const followUp = location.hash.split('?')[0] === '#/trading/followups';
-          field.hidden = key === 'followUpDate' ? !(trading && followUp) : trading;
+          field.hidden = key === 'followUpDate' ? !(trading && followUp) : (trading || (rental && ['visitTo', 'chargeable'].includes(key)));
         }
       };
       syncTradingFields();
