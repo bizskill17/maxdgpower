@@ -52,10 +52,10 @@
   const jobLeadField = { ...F.leadNo, req: true, filterRef: (lead) => canCancelLead(lead) };
 
   const quoteFields = [
-    { k: 'quoteNo', l: 'Qtn No.', t: 'text', req: true },
-    { k: 'quoteDate', l: 'Qtn Dt.', t: 'date', req: true },
-    { k: 'quoteAmount', l: 'Qtn Amount', t: 'money', req: true },
-    { k: 'quotePdf', l: 'Qtn Document', t: 'file', accept: '.pdf,application/pdf', req: true },
+    { k: 'quoteNo', l: 'Quotation No', t: 'text', req: true },
+    { k: 'quoteDate', l: 'Quotation Date', t: 'date', req: true },
+    { k: 'quoteAmount', l: 'Quotation Amount', t: 'money', req: true },
+    { k: 'quotePdf', l: 'Quotation PDF', t: 'file', accept: '.pdf,application/pdf', req: true },
   ];
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const E = {
@@ -191,7 +191,7 @@
   const COL_LABEL = { loginId: 'Login ID', passwordStatus: 'Password', jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status', dispatchSummary: 'Dispatched Items / Remarks', leadRemarks: 'Remarks', dispatchItem: 'Item', orderedQty: 'Order Qty', dispatchedQty: 'Dispatched Qty', remainingQty: 'Pending Qty', pendingDispatchItems: 'Pending Items', pendingDispatchQty: 'Pending Qty', dispatchRemarks: 'Remarks' };
   const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
-  const colLabel = (ent, k) => (ent === 'leads' && ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[k]) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
+  const colLabel = (ent, k, leadType = '') => (ent === 'leads' && leadType === 'Service' && ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[k]) || (ent === 'leads' && k === 'quotePdf' ? 'Quotation Document' : null) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
 
   // ---------- modules & menus ----------
   const M = {
@@ -2232,7 +2232,7 @@
     if (ent === 'counterSales' && k === 'orderGstAmount') return `<td data-label="GST Amount (₹)">${r.gstRate === '' || r.gstRate == null ? '—' : inr(Math.round((Number(r.amount) || 0) * Number(r.gstRate)) / 100)}</td>`;
     if (ent === 'counterSales' && k === 'dispatchNo') return `<td data-label="Dispatch No">${esc(r.dispatchEntry?.challanNo || '—')}</td>`;
     if (k === 'no') return `<td class="no" data-label="No">${esc(r.no)}</td>`;
-    const lab = esc(ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k));
+    const lab = esc(ent === 'invoices' ? colLabel(ent, k, r.type).replace(/\s*\(₹\)/g, '') : colLabel(ent, k, r.type));
     if (ent === 'leads' && k === 'quotePdf') return `<td data-label="${lab}">${r.quotePdf ? `<a href="${esc(r.quotePdf)}" download="${esc(r.quotePdfName || 'quotation.pdf')}" target="_blank" rel="noopener">View document</a>` : '—'}</td>`;
     if (ent === 'users' && k === 'loginId') return `<td data-label="${lab}">${esc(staffLogins[r.id] || '—')}</td>`;
     if (ent === 'users' && k === 'passwordStatus') return `<td data-label="${lab}">${staffLogins[r.id] ? 'Set' : 'Not set'}</td>`;
@@ -2601,7 +2601,7 @@
       const detail = item.id === 'pending-dispatch' && expandable ? tradingItemDetail(['Item', 'Unit', 'Order Qty', 'Dispatched Qty', 'Pending Qty'], pendingDispatchLines(r).map((line) => [line.item, line.unit, line.orderedQty, line.dispatchedQty, line.remainingQty]), cols.length + 1) : item.id === 'dispatch' && expandable ? tradingItemDetail(['Dispatch Date', 'Item', 'Unit', 'Dispatch Qty', 'Dispatch By', 'Remarks'], (r.dispatchEntry ? [r.dispatchEntry] : tradingDispatchEntries(r)).flatMap((entry) => parseLines(entry.items).map((line) => [fmtDate(entry.date), line.item, line.unit, line.dispatchQty ?? line.qty, entry.dispatchBy || '', line.remark || line.remarks || ''])), cols.length + 1) : expandable ? `<tr class="order-items-detail" hidden><td colspan="${cols.length + 1}"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${parseLines(r.items).map((line) => `<tr><td>${esc(line.item || '—')}</td><td>${esc(line.qty ?? '')}</td><td>${esc(line.unit || '')}</td><td>${inr(line.rate)}</td><td>${inr(line.amount !== '' && line.amount != null ? line.amount : (Number(line.qty) || 0) * (Number(line.rate) || 0))}</td></tr>`).join('') || '<tr><td colspan="5">No items</td></tr>'}</tbody></table></div></td></tr>` : '';
       return `${heading}<tr ${expandable ? 'data-expand-items tabindex="0" aria-expanded="false" style="cursor:pointer"' : ''}>${cols.map((k) => item.id === 'jobs' && item.hideView && k === 'status' && item.invoicedOrderIds?.has(r.id) ? `<td data-label="Status">${badge('Invoiced')}</td>` : item.id === 'jobs' && item.hideView && k === 'status' && r.status === 'Open' ? `<td data-label="Status">${badge('Pending Dispatch')}</td>` : cell(ent, k, r)).join('')}${actionsCell(ent, r.id, r.no || E[ent].label(r), { tradeAction: item.tradeAction, dispatchAction: item.id === 'pending-dispatch', dispatchItemsAction: item.dispatchItemsAction, dispatchItemsMode: item.dispatchItemsMode, related: item.related, dispatchBatch: item.id === 'dispatch' && item.hideView ? r.dispatchBatch : 0, assignVisit: item.id === 'pending-visit', assignLead: item.id === 'pending-assign', deleteLocked: ent === 'challans' && challanHasInvoicedMaterial(r), hideView: item.hideView, cancelInvoice: item.cancelInvoiceAction, cancelled: item.cancelInvoiceAction && r.status === 'Cancelled', noDel: (item.id === 'dispatch' && item.hideView) || item.cancelInvoiceAction })}</tr>${detail}`;
     }).join('');
-    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.hideView && ent === 'leads' && k === 'no' ? 'Lead No' : item.hideView && ent === 'leads' && k === 'date' ? 'Lead Date' : item.hideView && ent === 'counterSales' && k === 'no' ? 'Order No' : item.hideView && ent === 'counterSales' && k === 'date' ? (item.id === 'dispatch' ? 'Dispatch Date' : 'Order Date') : k === 'orderDispatchQtySummary' ? 'Qty' : k === 'dispatchNo' ? 'Dispatch No' : k === 'orderGstAmount' ? 'GST Amount (₹)' : ent === 'invoices' ? colLabel(ent, k).replace(/\s*\(₹\)/g, '') : colLabel(ent, k))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="tbl-wrap"><table class="cards"><thead><tr>${cols.map((k) => `<th scope="col">${esc(item.hideView && ent === 'leads' && k === 'no' ? 'Lead No' : item.hideView && ent === 'leads' && k === 'date' ? 'Lead Date' : item.hideView && ent === 'counterSales' && k === 'no' ? 'Order No' : item.hideView && ent === 'counterSales' && k === 'date' ? (item.id === 'dispatch' ? 'Dispatch Date' : 'Order Date') : k === 'orderDispatchQtySummary' ? 'Qty' : k === 'dispatchNo' ? 'Dispatch No' : k === 'orderGstAmount' ? 'GST Amount (₹)' : ent === 'invoices' ? colLabel(ent, k, item.filter?.type).replace(/\s*\(₹\)/g, '') : colLabel(ent, k, item.filter?.type))}</th>`).join('')}<th scope="col" class="acts">Actions</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
@@ -2641,7 +2641,8 @@
     const entry = stage === 'Quotation Required';
     if (!follow && stage !== lead.status) return;
     const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
-    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode' }] : stage === 'Pending Approval' ? [...quoteFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Cancel'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteFields;
+    const quoteInputFields = lead.type === 'Service' ? quoteFields.map((f) => ({ ...f, l: ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[f.k] || f.l })) : quoteFields;
+    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteInputFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteInputFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode' }] : stage === 'Pending Approval' ? [...quoteInputFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Cancel'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteInputFields;
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
