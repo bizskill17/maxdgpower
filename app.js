@@ -60,7 +60,7 @@
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelRemarks', l: 'Remarks', t: 'textarea', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'assignDate', l: 'Assign Date', t: 'date', hidden: true }, { k: 'assignBy', l: 'Assign By', t: 'text', hidden: true }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelRemarks', l: 'Remarks', t: 'textarea', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -235,8 +235,8 @@
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs',
       menu: [
-        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' }, title: 'Rental Leads' },
-        { id: 'pending-assign', label: 'Pending Assign Leads', entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, noChips: true, title: 'Pending Assign Leads', cols: ['no', 'date', 'customer', 'branch', 'requirement', 'owner', 'visitTo'] },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' }, title: 'Rental Leads', cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'assignDate', 'assignBy', 'status'] },
+        { id: 'pending-assign', label: 'Pending Assign Leads', entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, noChips: true, title: 'Pending Assign Leads', cols: ['no', 'date', 'customer', 'branch', 'requirement', 'owner', 'visitTo', 'assignDate', 'assignBy'] },
         { id: 'pending-material-issue', label: 'Pending Material Issue', rentalView: 'pendingIssue' },
         { id: 'pending-material-returns', label: 'Pending Material Returns', rentalView: 'pendingReturns' },
         { id: 'materials', label: 'Materials', entity: 'items', title: 'Materials', cols: ['name', 'code', 'category', 'branch', 'uom', 'stock', 'reorder'] },
@@ -3298,7 +3298,8 @@
           const field = wrap.querySelector('#f_' + key)?.closest('.fld');
           if (!field) continue;
           const followUp = location.hash.split('?')[0] === '#/trading/followups';
-          field.hidden = key === 'followUpDate' ? !(trading && followUp) : (trading || (rental && ['visitTo', 'chargeable'].includes(key)));
+          const assigningRental = rental && location.hash.split('?')[0] === '#/rental/pending-assign';
+          field.hidden = key === 'followUpDate' ? !(trading && followUp) : (trading || (rental && (key === 'chargeable' || (key === 'visitTo' && !assigningRental))));
         }
       };
       syncTradingFields();
@@ -3406,6 +3407,10 @@
           route();
           return;
         }
+      }
+      if (ent === 'leads' && data.type === 'Rental' && String(vals.visitTo || '').trim() && String(rec?.visitTo || '').trim() !== String(vals.visitTo).trim()) {
+        vals.assignDate = today();
+        vals.assignBy = ME?.name || ME?.username || '';
       }
       const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
       const fresh = all(ent).find((r) => r.id === saved.id) || saved;
