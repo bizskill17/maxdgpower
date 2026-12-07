@@ -83,6 +83,7 @@
         { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
         { k: 'rentalMaterialSummary', l: 'Rental Materials', t: 'rentalmaterialsummary', wide: true, virtual: true, hidden: true },
+        { k: 'otherCharge', l: 'Other Charge (₹)', t: 'money', def: 0, hidden: true },
         { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
         { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'roundOff', l: 'Round Off', t: 'money' }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
         { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelReason', l: 'Cancel Reason', t: 'textarea', hidden: true }, { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid', 'Cancelled']), hidden: true }],
@@ -671,8 +672,16 @@
   function rentalInvoiceMaterialSummaryHtml(jobNo) {
     const lead = rentalLeadForNo(jobNo);
     const rows = lead ? rentalMaterialBalances().filter((row) => row.lead.id === lead.id && row.issued > 0) : [];
+    let savedLines = [];
+    try { savedLines = JSON.parse(cur.materialInvoiceLines || '[]'); } catch (e) {}
+    if (!Array.isArray(savedLines)) savedLines = [];
     if (!rows.length) return '<div class="jobinfo"><div class="empty">No issued rental materials found for this lead.</div></div>';
-    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Materials</th><th>Issue</th><th>Return</th><th>Pending</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Materials</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${rows.map((row) => {
+      const saved = savedLines.find((line) => line.item === row.item && String(line.unit || '') === String(row.unit || ''));
+      const qty = saved ? (saved.qty ?? 0) : row.invoiceBalance;
+      const rate = saved ? (Number(saved.rate) || row.rate) : row.rate;
+      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance)}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * 100) / 100).toFixed(2)}</td></tr>`;
+    }).join('')}</tbody></table></div></div>`;
   }
   function rentalMaterialBalances() {
     const map = new Map();
@@ -3315,7 +3324,7 @@
       const jobEntity = jobDocumentEntity(ent, data);
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
-    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false } : f.k === 'jobInfo' ? { ...f, hidden: true } : f) }; }
+    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
@@ -3385,7 +3394,7 @@
           return sum + (Number(qty.value) || 0) * (Number(rate?.value) || 0);
         }, 0);
         const hasLines = Array.isArray(selected) && selected.length || wrap.querySelectorAll('.material-invoice-qty').length;
-        if (hasLines || !rec) amountField.value = (Math.round((taskTotal + materialAmount) * 100) / 100).toFixed(2);
+        if (hasLines || !rec) { const otherCharge = cur.source === 'Rental' ? (Number(wrap.querySelector('#f_otherCharge')?.value) || 0) : 0; amountField.value = (Math.round((taskTotal + materialAmount + otherCharge) * 100) / 100).toFixed(2); }
       }
       const amount = Number(amountField.value) || 0;
       const rate = Number(gstRateField.value) || 0;
