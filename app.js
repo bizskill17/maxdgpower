@@ -353,7 +353,8 @@
     const f = fy(rec.date || rec.startDate);
     const br = rec.branch ? ((all('branches').find((b) => b.name === rec.branch) || {}).code || '') : '';
     const isTradingNumber = ent === 'counterSales' || (ent === 'challans' && rec.type === 'Trading') || (ent === 'invoices' && rec.source === 'Trading');
-    const base = cfg.fmt ? cfg.fmt(f) : `${br && !isTradingNumber ? br.toUpperCase() + '/' : ''}${p}/${f}/`;
+    const isRentalIssue = ent === 'challans' && rec.type === 'Rental' && rec.materialType !== 'Return';
+    const base = isRentalIssue ? `M/${f}/` : cfg.fmt ? cfg.fmt(f) : `${br && !isTradingNumber ? br.toUpperCase() + '/' : ''}${p}/${f}/`;
     const max = all(ent).reduce((m, r) => { const n = r.no || ''; return n.startsWith(base) ? Math.max(m, parseInt(n.slice(base.length), 10) || 0) : m; }, 0);
     return base + String(max + 1).padStart(4, '0');
   }
@@ -721,13 +722,20 @@
     const draw = () => {
       let headers = [], rows = [];
       if (view === 'materials') {
-        headers = ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Issue By'];
+        headers = ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Material (Returned / Issued)', 'Issue By', 'Actions'];
+        const balances = rentalMaterialBalances();
         rows = rentalIssueRecords().map((issue) => {
           const lead = rentalLeadForNo(issue.jobNo); if (!lead) return '';
           let lines = parseLines(issue.lines);
           if (!lines.length && issue.items) lines = [{ item: issue.items, qty: issue.qty, unit: issue.unit, remarks: issue.remarks }];
-          const detail = '<tr class="rental-issue-detail" hidden><td colspan="6"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (lines.map((line) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="4">No item details</td></tr>') + '</tbody></table></div></td></tr>';
-          return '<tr data-rental-issue tabindex="0" aria-expanded="false" style="cursor:pointer"><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(issue.issueBy || '—') + '</td></tr>' + detail;
+          const details = lines.map((line) => {
+            const balance = balances.find((row) => row.lead.id === lead.id && row.item === (line.item || '—') && row.unit === (line.unit || '')) || {};
+            const issued = Number(line.qty) || 0; const returned = Number(balance.returned) || 0;
+            return { line, issued, returned, balance: Math.max(0, issued - returned) };
+          });
+          const materialSummary = details.map(({ line, issued, returned }) => esc(line.item || '—') + ' ' + returned + '/' + issued).join('<br>');
+          const detail = '<tr class="rental-issue-detail" hidden><td colspan="8"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Issue Qty</th><th>Return Qty</th><th>Balance Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (details.map(({ line, issued, returned, balance }) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + issued + '</td><td>' + returned + '</td><td>' + balance + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="6">No item details</td></tr>') + '</tbody></table></div></td></tr>';
+          return '<tr><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + materialSummary + '</td><td>' + esc(issue.issueBy || '—') + '</td><td class="acts"><span class="actbtns"><button class="ib" type="button" data-rental-view-issue title="View item details" aria-label="View item details">' + IC.view + '</button></span></td></tr>' + detail;
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
@@ -748,10 +756,10 @@
     main.innerHTML = '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div><div class="card"><div class="toolbar"><input class="search" id="rental-custom-search" type="search" placeholder="Search ' + esc(title.toLowerCase()) + '…" aria-label="Search ' + esc(title) + '"></div><div id="rental-custom-rows"></div></div>';
     main.querySelector('#rental-custom-search').addEventListener('input', draw);
     main.addEventListener('click', (event) => {
-      const issueRow = event.target.closest('tr[data-rental-issue]');
-      if (issueRow && !event.target.closest('button,a,input,select,textarea')) {
-        const detail = issueRow.nextElementSibling;
-        if (detail?.classList.contains('rental-issue-detail')) { detail.hidden = !detail.hidden; issueRow.setAttribute('aria-expanded', String(!detail.hidden)); }
+      const viewIssue = event.target.closest('[data-rental-view-issue]');
+      if (viewIssue) {
+        const detail = viewIssue.closest('tr')?.nextElementSibling;
+        if (detail?.classList.contains('rental-issue-detail')) detail.hidden = !detail.hidden;
         return;
       }
       const button = event.target.closest('[data-rental-act]'); if (!button) return;
@@ -3540,6 +3548,17 @@
     }
   } catch (e) { /* keep app usable */ }
   function runMigrations() {
+  try {
+    const rentalIssues = all('challans').filter((row) => row.type === 'Rental' && row.materialType !== 'Return')
+      .sort((a, b) => String(a.date || a.createdAt || '').localeCompare(String(b.date || b.createdAt || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    const sequence = new Map(); let changed = false;
+    rentalIssues.forEach((row) => {
+      const fiscalYear = fy(row.date || row.createdAt); const next = (sequence.get(fiscalYear) || 0) + 1; sequence.set(fiscalYear, next);
+      const number = `M/${fiscalYear}/${String(next).padStart(4, '0')}`;
+      if (row.no !== number) { row.no = number; changed = true; }
+    });
+    if (changed) persist('challans');
+  } catch (e) { /* keep app usable */ }
   try { migrateNumbers(); } catch (e) { /* keep app usable */ }
   try {
     const map = { 'Assigned': 'Open', 'In Progress': 'Open', 'FSR Pending': 'Open', 'Closed': 'Complete' }; let ch = false;
