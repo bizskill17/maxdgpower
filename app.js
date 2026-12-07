@@ -82,6 +82,7 @@
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, lockBy: 'jobNo', lockAlways: true }, { ...F.branch, lockBy: 'jobNo', lockAlways: true },
         { k: 'remarks', l: 'Remarks', t: 'textarea', wide: true },
         { k: 'jobInfo', l: '', t: 'jobinfo', wide: true, virtual: true },
+        { k: 'rentalMaterialSummary', l: 'Rental Materials', t: 'rentalmaterialsummary', wide: true, virtual: true, hidden: true },
         { k: 'billAmount', l: 'Amount (₹)', t: 'money', req: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, placeholder: 'Select GST %', req: true },
         { k: 'gstAmount', l: 'GST (₹)', t: 'money', readOnly: true }, { k: 'roundOff', l: 'Round Off', t: 'money' }, { k: 'totalAmount', l: 'Total Amount (₹)', t: 'money', readOnly: true }, { k: 'materialQtyInvoice', l: 'Material - Qty Invoice', t: 'number', req: true, showIf: { k: 'source', v: 'Material' } }, { k: 'materialInvoiceLines', l: '', t: 'textarea', hidden: true }, { k: 'selectedItems', l: '', t: 'textarea', hidden: true },
         { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelReason', l: 'Cancel Reason', t: 'textarea', hidden: true }, { k: 'source', l: 'Business line', t: 'select', o: ['Service', 'Material', 'Trading', 'Rental', 'AMC'], def: 'Service', hidden: true }, { k: 'taxable', l: 'Taxable value (₹)', t: 'money', hidden: true }, { k: 'placeOfSupply', l: 'Place of supply', t: 'select', o: O.state, hidden: true }, { ...st(['Draft', 'Final', 'Paid', 'Cancelled']), hidden: true }],
@@ -666,6 +667,12 @@
       if (!lines.length && issue.items) lines = [{ item: issue.items, qty: issue.qty, unit: issue.unit, remarks: issue.remarks }];
       return lines.map((line) => ({ issue, lead, line }));
     });
+  }
+  function rentalInvoiceMaterialSummaryHtml(jobNo) {
+    const lead = rentalLeadForNo(jobNo);
+    const rows = lead ? rentalMaterialBalances().filter((row) => row.lead.id === lead.id && row.issued > 0) : [];
+    if (!rows.length) return '<div class="jobinfo"><div class="empty">No issued rental materials found for this lead.</div></div>';
+    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Materials</th><th>Issue</th><th>Return</th><th>Pending</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
   function rentalMaterialBalances() {
     const map = new Map();
@@ -2855,6 +2862,7 @@
     }
     if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Material Issues & Returns</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
     if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, jobDocumentEntity('invoices', cur), editable)}</div>`;
+    if (f.t === 'rentalmaterialsummary') return rentalInvoiceMaterialSummaryHtml(cur?.jobNo || '');
     if (f.t === 'rentalreturninfo') return rentalReturnSummaryHtml(cur?.jobNo || '');
     if (f.t === 'lines') {
       let list = parseLines(v);
@@ -3284,6 +3292,7 @@
       const jobEntity = jobDocumentEntity(ent, data);
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
+    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false } : f) }; }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalReturnInfo' ? { ...f, hidden: false } : f) };
     }
