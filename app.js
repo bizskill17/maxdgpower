@@ -721,8 +721,8 @@
     const draw = () => {
       let headers = [], rows = [];
       if (view === 'materials') {
-        headers = ['Issue Date', 'Issue No.', 'Job No.', 'Customer', 'Branch', 'Material', 'Qty', 'Unit', 'Issue By', 'Remarks'];
-        rows = rentalIssuedMaterialRows().map(({ issue, lead, line }) => '<tr><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(issue.issueBy || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>');
+        headers = ['Issue Date', 'Issue No.', 'Customer', 'Branch', 'Material', 'Qty', 'Unit', 'Issue By', 'Remarks'];
+        rows = rentalIssuedMaterialRows().map(({ issue, lead, line }) => '<tr><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(issue.issueBy || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>');
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
         rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
