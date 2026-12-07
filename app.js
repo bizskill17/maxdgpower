@@ -2806,6 +2806,13 @@
       if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
       else if (f.t === 'lines') {
         const lineRows = [...el.querySelectorAll('.subrow')];
+        if (f.requiredCols?.length) {
+          for (const row of lineRows) {
+            const missing = f.requiredCols.find((key) => !String(row.querySelector('.l-' + key)?.value || '').trim());
+            if (missing) { bad = row.querySelector('.l-' + missing) || el; el.closest('.fld').classList.add('err'); break; }
+          }
+          if (bad) { bad.focus?.(); toast('Complete all required item fields before saving'); return null; }
+        }
         if (f.minQtyFor) {
           for (const row of lineRows) {
             const item = row.querySelector('.l-item')?.value || '';
@@ -3366,7 +3373,7 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
-    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', autoUnit: true, noItemAdd: true, l: 'Rental Items', cols: data.materialType === 'Issue' ? [
+    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', autoUnit: true, noItemAdd: true, requiredCols: data.materialType === 'Issue' ? ['item', 'qty', 'rate', 'days', 'unit'] : ['item', 'qty', 'unit'], l: 'Rental Items', cols: data.materialType === 'Issue' ? [
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
       { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.6 },
       ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
