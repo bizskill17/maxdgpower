@@ -215,7 +215,7 @@
       menu: [
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' }, cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf', 'status'] },
         ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service' }, include: (lead) => lead.status !== 'Cancelled' && (lead.status === stage || (stage === 'Quotation Required' && isUnstartedServiceQuote(lead))), tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
-        { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => canCancelLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved'), noAdd: true, empty: 'No visits pending assignment' },
+        { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
         { id: 'pending-tasks', label: 'Pending Tasks', view: 'subtasks', taskStatus: 'Pending' },
@@ -2613,7 +2613,7 @@
   }
   function assignVisit(id) {
     const lead = all('leads').find(r => r.id === id);
-    if (!lead || !['Service', 'Rental'].includes(lead.type) || !canCancelLead(lead)) return;
+    if (!lead || !['Service', 'Rental'].includes(lead.type) || String(lead.visitTo || '').trim() || (lead.type === 'Service' ? lead.status === 'Cancelled' : !canCancelLead(lead))) return;
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.id = 'overlay';
@@ -2628,7 +2628,7 @@
     person.focus();
     wrap.querySelector('form').onsubmit = event => {
       event.preventDefault();
-      if (!person.value || !canCancelLead(lead)) return;
+      if (!person.value || String(lead.visitTo || '').trim() || (lead.type === 'Service' ? lead.status === 'Cancelled' : !canCancelLead(lead))) return;
       const changes = { visitTo: person.value, assignedTimestamp: new Date().toISOString() };
       if (lead.type === 'Rental') Object.assign(changes, { assignDate: today(), assignBy: ME?.name || '' });
       update('leads', id, changes);
