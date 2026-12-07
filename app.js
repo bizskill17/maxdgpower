@@ -3011,6 +3011,7 @@
     const quotations = all('quotations').filter((rec) => matchesNo(rec.leadNo, lead.no));
     const fields = E.leads.fields.filter((f) => !f.hidden && !['customer', 'date', 'type', 'requirement'].includes(f.k)
       && String(lead[f.k] ?? '').trim() !== '');
+    const detailRows = [['Lead No.', lead.no], ['Date', fmtDate(lead.date)], ['Customer', lead.customer], ['Lead Type', lead.type], ['Status', lead.status === 'Won' && lead.jobNo ? 'Converted' : lead.status], ['Lead Description', lead.requirement], ...fields.map((f) => [f.l, lead[f.k]])].filter(([, value]) => value != null && String(value).trim() !== '').map(([label, value]) => [esc(label), esc(value)]);
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.className = 'overlay';
@@ -3023,9 +3024,8 @@
         ${badge(lead.status === 'Won' && lead.jobNo ? 'Converted' : lead.status)}
       </div>
       <div class="lead-detail-body">
-        ${fields.length || lead.requirement?.trim() ? `<section class="lead-panel"><h3>Lead Details</h3>
-          ${lead.requirement?.trim() ? `<div class="lead-description"><span>Lead Description</span><p>${esc(lead.requirement)}</p></div>` : ''}
-          <dl class="lead-field-grid">${fields.map((f) => `<div><dt>${esc(f.l)}</dt><dd>${esc(lead[f.k])}</dd></div>`).join('')}</dl>
+        ${detailRows.length ? `<section class="lead-panel"><h3>Lead Details</h3>
+          ${detailTable(['Field', 'Value'], detailRows, '')}
         </section>` : ''}
         ${jobs.length ? `<section class="lead-panel"><h3>Related Jobs</h3>
           ${jobs.map(({ ent, job }) => `<article class="detail-job">
