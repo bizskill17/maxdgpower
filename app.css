@@ -609,3 +609,6 @@ table td .badge,table th .badge{color:#000!important}
 
 /* The toolbar search class styles the wrapper; keep the dropdown to one border. */
 .searchable-select.search{border:0;padding:0;background:transparent}
+
+/* Center the calculated Rental Issue amount in its column. */
+#f_lines .subrow .l-amount{display:flex;align-items:center;justify-content:center;align-self:stretch;width:100%;min-height:42px;padding:10px;text-align:center;font-weight:600;white-space:nowrap}
