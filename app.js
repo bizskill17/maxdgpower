@@ -1121,10 +1121,10 @@
   function lineRow(f, r, showAdd = false) {
     return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
       const v = r[c.k] ?? (c.k === 'days' ? '1' : ''); const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
-      if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+      if (c.t === 'select') return `<select ${a}${f.autoUnit && c.k === 'unit' ? ' disabled' : ''}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       if (c.t === 'number') { const min = c.minFor ? Number(c.minFor(r)) : Number(c.min) || 0; return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}"${min > 0 ? ` min="${min}"` : ''}>`; }
       if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;
-      if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v, f.itemEntity || 'items')}</select><button type="button" class="plus" data-itemadd="1" data-item-entity="${esc(f.itemEntity || 'items')}" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
+      if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v, f.itemEntity || 'items')}</select>${f.noItemAdd ? '' : `<button type="button" class="plus" data-itemadd="1" data-item-entity="${esc(f.itemEntity || 'items')}" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>`}</div>`;
       return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
     }).join('')}<div class="order-line-actions"><button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>${showAdd ? '<button type="button" class="order-add-item" data-line="add" data-field="items" aria-label="Add item" title="Add item"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : ''}</div></div>`;
   }
@@ -3366,7 +3366,7 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
-    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', l: 'Rental Items', cols: data.materialType === 'Issue' ? [
+    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', autoUnit: true, noItemAdd: true, l: 'Rental Items', cols: data.materialType === 'Issue' ? [
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
       { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.6 },
       ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
@@ -3579,6 +3579,11 @@
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap);
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
+      if (ent === 'challans' && data.type === 'Rental' && e.target.matches('select.l-item')) {
+        const item = all('rentalItems').find((record) => E.rentalItems.label(record) === e.target.value);
+        const unit = e.target.closest('.subrow')?.querySelector('.l-unit');
+        if (unit) { unit.value = item?.uom || ''; unit.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
       if (e.target.id === 'f_jobNo' && $('#f_jobInfo')) $('#f_jobInfo').innerHTML = jobInfoHtml(e.target.value, jobDocumentEntity(ent, data), !readOnly);
       if (ent === 'invoices') refreshInvoiceTotals();
