@@ -2092,7 +2092,7 @@
     const listTitle = item.title || item.label;
     let cols = (ent === 'users' && ME?.role === 'admin'
       ? [...(item.cols || cfg.cols), 'loginId', 'passwordStatus'] : (item.cols || cfg.cols))
-      .filter((k) => (mod !== 'trading' || ent !== 'leads' || k !== 'jobNo') && (mod !== 'service' || ent !== 'leads' || !['leads', 'pending-visit'].includes(item.id) || k !== 'status') && (mod !== 'rental' || ent !== 'leads' || k !== 'jobNo'));
+      .filter((k) => (mod !== 'trading' || ent !== 'leads' || k !== 'jobNo') && (mod !== 'service' || ent !== 'leads' || item.id !== 'pending-visit' || k !== 'status') && (mod !== 'rental' || ent !== 'leads' || k !== 'jobNo'));
     if (mod === 'service' && !cols.includes('branch')) {
       const insertAt = cols.indexOf('customer');
       cols.splice(insertAt >= 0 ? insertAt + 1 : 1, 0, 'branch');
