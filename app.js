@@ -1145,7 +1145,7 @@
       const rate = Number(row.querySelector('.l-rate')?.value) || 0;
       const days = Number(row.querySelector('.l-days')?.value) || 0;
       const amount = Math.round(qty * rate * days * 100) / 100;
-      const output = row.querySelector('[data-line-amount]'); if (output) output.textContent = inr(amount) || '₹ 0.00';
+      const output = row.querySelector('[data-line-amount]'); if (output) output.textContent = amount ? Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '0';
     });
   }
   const MAX_PHOTOS = 5;
@@ -3374,7 +3374,7 @@
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
     if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', autoUnit: true, noItemAdd: true, requiredCols: data.materialType === 'Issue' ? ['item', 'qty', 'rate', 'days', 'unit'] : ['item', 'qty', 'unit'], l: 'Rental Items', cols: data.materialType === 'Issue' ? [
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
-      { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.6 },
+      { k: 'rate', l: 'Rate', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount', t: 'computed', w: 1.6 },
       ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
     ] : f.cols.map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col) } : f) };
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
