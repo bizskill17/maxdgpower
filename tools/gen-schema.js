@@ -24,6 +24,7 @@ const TABLE = {
 // values kept on records that are not form fields
 const EXTRA = {
   leads: { jobNo: 'text', assignedTimestamp: 'datetime' }, serviceJobs: { invoiceNo: 'text' }, counterSales: { invoiceNo: 'text', challanNo: 'text' },
+  challans: { issueBy: 'text', materialType: 'text' },
   rentalJobs: { challanNo: 'text' }, rentalBilling: { invoiceNo: 'text' },
 };
 // column names that follow the form labels (easier to read in phpMyAdmin)
@@ -60,6 +61,11 @@ for (const [ent, cfg] of Object.entries(E)) {
     if (f.t === 'lines') {
       const c = {};
       for (const lc of f.cols) c[lc.k] = { col: snake(lc.k), type: lc.t === 'number' ? 'DECIMAL(15,3)' : lc.t === 'text' ? 'TEXT' : 'VARCHAR(255)' };
+      if (ent === 'challans' && f.k === 'lines') {
+        c.rate ||= { col: 'rate', type: 'DECIMAL(15,2)' };
+        c.days ||= { col: 'days', type: 'DECIMAL(15,3)' };
+        c.amount ||= { col: 'amount', type: 'DECIMAL(15,2)' };
+      }
       children[f.k] = { table: ent === 'challans' ? 'challan_items' : `${table}_items`, fk: 'parent_id', cols: c };
       continue;
     }
