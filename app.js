@@ -59,6 +59,7 @@
   ];
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const isUnstartedServiceQuote = (lead) => lead?.type === 'Service' && lead.quoteRequired === 'Yes' && lead.status === 'Won' && !!lead.jobNo && !lead.quoteNo && !lead.quoteDate && !lead.quotePdf;
+  const isCancelledLead = (lead) => ['Cancelled', 'Canceled', 'Cancel'].includes(String(lead?.status || '').trim()) || !!lead?.cancelDate;
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'assignDate', l: 'Assign Date', t: 'date', hidden: true }, { k: 'assignBy', l: 'Assign By', t: 'text', hidden: true }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
@@ -214,7 +215,7 @@
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' }, cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf', 'status'] },
-        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service' }, include: (lead) => lead.status !== 'Cancelled' && (lead.status === stage || (stage === 'Quotation Required' && isUnstartedServiceQuote(lead))), tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service' }, include: (lead) => !isCancelledLead(lead) && (lead.status === stage || (stage === 'Quotation Required' && isUnstartedServiceQuote(lead))), tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
@@ -2639,7 +2640,7 @@
 
   function tradingAction(id, stage) {
     const lead = all('leads').find(r => r.id === id);
-    if (!lead || (lead.type === 'Trading' && !canCancelLead(lead)) || (lead.type === 'Service' && lead.status === 'Cancelled') || !['Trading', 'Service'].includes(lead.type)) return;
+    if (!lead || (lead.type === 'Trading' && !canCancelLead(lead)) || (lead.type === 'Service' && isCancelledLead(lead)) || !['Trading', 'Service'].includes(lead.type)) return;
     if (stage === 'Create Order') {
       if (!['Quotation Approved', 'Order Received'].includes(lead.status)) return;
       openForm('counterSales', null, { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch });
