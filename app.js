@@ -3341,7 +3341,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete && !(ent === 'invoices' && ['Service', 'Material'].includes(rec.source)) ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.type !== 'Rental' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete && !(ent === 'invoices' && ['Service', 'Material'].includes(rec.source)) && !(ent === 'challans' && rec.type === 'Rental' && rec.materialType === 'Issue' && rentalIssueHasReturns(rec)) ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.type !== 'Rental' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     let manualRoundOff = !!(rec && rec.roundOff !== '' && rec.roundOff != null);
@@ -3463,6 +3463,7 @@
       }
       if (a.dataset.act === 'cancel-lead') cancelLead(rec?.id);
       if (a.dataset.act === 'del' && !cfg.noDelete) {
+        if (ent === 'challans' && rec?.type === 'Rental' && rec.materialType === 'Issue' && rentalIssueHasReturns(rec)) return toast('This issue cannot be deleted because material has already been returned.');
         if (ent === 'counterSales' && rec) {
           const invoice = all('invoices').find((entry) => entry.source === 'Trading' && entry.status !== 'Cancelled' && matchesNo(entry.jobNo, rec.no));
           if (invoice) return toast('Cancel invoice ' + invoice.no + ' before deleting this order');
@@ -3643,7 +3644,7 @@
       if (ra.dataset.rowact === 'assign-visit') return assignVisit(id);
       if (ra.dataset.rowact === 'view') return openDetailRecord(ent, id);
       if (ra.dataset.rowact === 'edit') return openForm(ent, id);
-      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (ent === 'counterSales' && r) { const inv = all('invoices').find((invoice) => invoice.source === 'Trading' && invoice.status !== 'Cancelled' && matchesNo(invoice.jobNo, r.no)); if (inv) return toast('Cancel invoice ' + inv.no + ' before deleting this order'); const batches = tradingDispatchEntries(r); if (batches.length) return toast('Delete all dispatches before deleting this order'); } if (ent === 'challans' && r && challanHasInvoicedMaterial(r)) { toast('This material is already invoiced and cannot be deleted.'); return; } if (r && !E[ent].noDelete && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
+      if (ra.dataset.rowact === 'del') { const r = all(ent).find((x) => x.id === id); if (ent === 'counterSales' && r) { const inv = all('invoices').find((invoice) => invoice.source === 'Trading' && invoice.status !== 'Cancelled' && matchesNo(invoice.jobNo, r.no)); if (inv) return toast('Cancel invoice ' + inv.no + ' before deleting this order'); const batches = tradingDispatchEntries(r); if (batches.length) return toast('Delete all dispatches before deleting this order'); } if (ent === 'challans' && r && challanHasInvoicedMaterial(r)) { toast('This material is already invoiced and cannot be deleted.'); return; } if (ent === 'challans' && r?.type === 'Rental' && r.materialType === 'Issue' && rentalIssueHasReturns(r)) { toast('This issue cannot be deleted because material has already been returned.'); return; } if (r && !E[ent].noDelete && confirmDel(E[ent].one)) { remove(ent, id); toast(`${E[ent].one} ${r.no || ''} deleted`); route(); } return; }
     }
     const a = e.target.closest('[data-act]'); if (!a || a.closest('#overlay')) return;
     const act = a.dataset.act;
