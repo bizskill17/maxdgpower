@@ -36,17 +36,17 @@ form :focus-visible{outline:none;box-shadow:none}
 
 /* Module layout */
 .shell{display:flex;max-width:1400px;margin:0 auto;min-height:100vh}
-.side{width:260px;flex-shrink:0;background:#fff;border-right:1px solid #E2E8F0;padding:18px 12px;display:flex;flex-direction:column;gap:4px}
-.side-head{display:flex;align-items:center;gap:10px;padding:6px 10px 14px}
-.side-ic{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center}
-.side-title{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:20px}
-.nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border-radius:10px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
+.side{width:260px;flex-shrink:0;background:#fff;border-right:1px solid #E2E8F0;padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.side-head{display:flex;align-items:center;gap:9px;padding:4px 8px 8px}
+.side-ic{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+.side-title{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:18px}
+.nav a{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border-radius:8px;color:#334155;text-decoration:none;font-size:13px;font-weight:500}
 .nav a:hover{background:#F1F5F9}
 .nav a.on{background:var(--tint);color:var(--ink);font-weight:600}
 .nav .dot{width:7px;height:7px;border-radius:9px;background:#CBD5E1;flex-shrink:0}
 .nav a.on .dot{background:var(--ink)}
-.side-foot{margin-top:auto;padding-top:14px;border-top:1px solid #E2E8F0;display:flex;flex-direction:column;gap:2px}
-.side-foot a,.side-foot button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:10px;color:#475569;text-decoration:none;font-size:14px;background:none;border:0;cursor:pointer;text-align:left}
+.side-foot{margin-top:auto;padding-top:10px;border-top:1px solid #E2E8F0;display:flex;flex-direction:column;gap:1px}
+.side-foot a,.side-foot button{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border-radius:8px;color:#475569;text-decoration:none;font-size:13px;background:none;border:0;cursor:pointer;text-align:left}
 .side-foot a:hover,.side-foot button:hover{background:#F1F5F9}
 .side-foot button[data-act="logout"]{background:#B91C1C;color:#fff}
 .side-foot button[data-act="logout"]:hover{background:#991B1B}
@@ -400,7 +400,7 @@ tbody tr{cursor:default}
 #overlay .drawer:has(> #assign-visit, > .follow-up-form){width:min(420px,100%);height:auto;max-height:calc(100dvh - 32px)}
 #overlay #assign-visit,#overlay .follow-up-form{grid-template-columns:minmax(0,1fr)}
 
-.nav-count{margin-left:auto;padding:2px 7px;border-radius:10px;background:#f1f5f9;font-size:12px;font-variant-numeric:tabular-nums}
+.nav-count{margin-left:auto;padding:1px 6px;border-radius:10px;background:#f1f5f9;font-size:11px;font-variant-numeric:tabular-nums}
 .nav a.on .nav-count{background:white;color:var(--ink)}
 
 /* Use the same neutral fill for locked, read-only and disabled form fields. */
