@@ -52,10 +52,10 @@
   const jobLeadField = { ...F.leadNo, req: true, filterRef: (lead) => canCancelLead(lead) };
 
   const quoteFields = [
-    { k: 'quoteNo', l: 'Quotation No', t: 'text', req: true },
-    { k: 'quoteDate', l: 'Quotation Date', t: 'date', req: true },
-    { k: 'quoteAmount', l: 'Quotation Amount', t: 'money', req: true },
-    { k: 'quotePdf', l: 'Quotation PDF', t: 'file', accept: '.pdf,application/pdf', req: true },
+    { k: 'quoteNo', l: 'Qtn No.', t: 'text', req: true },
+    { k: 'quoteDate', l: 'Qtn Dt.', t: 'date', req: true },
+    { k: 'quoteAmount', l: 'Qtn Amount', t: 'money', req: true },
+    { k: 'quotePdf', l: 'Qtn Document', t: 'file', accept: '.pdf,application/pdf', req: true },
   ];
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const E = {
@@ -191,7 +191,7 @@
   const COL_LABEL = { loginId: 'Login ID', passwordStatus: 'Password', jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status', dispatchSummary: 'Dispatched Items / Remarks', leadRemarks: 'Remarks', dispatchItem: 'Item', orderedQty: 'Order Qty', dispatchedQty: 'Dispatched Qty', remainingQty: 'Pending Qty', pendingDispatchItems: 'Pending Items', pendingDispatchQty: 'Pending Qty', dispatchRemarks: 'Remarks' };
   const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
-  const colLabel = (ent, k) => (ent === 'leads' && k === 'quotePdf' ? 'Quotation Document' : null) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
+  const colLabel = (ent, k) => (ent === 'leads' && ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[k]) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
 
   // ---------- modules & menus ----------
   const M = {
@@ -213,7 +213,7 @@
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
-        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service', status: stage }, include: (lead) => lead.status !== 'Cancelled', tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => canCancelLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved'), noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
@@ -404,8 +404,9 @@
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
-    if (ent === 'leads' && ['Trading', 'Service'].includes(rec.type) && canCancelLead(rec) && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
-      setField(ent, rec.id, 'status', 'Quotation Required');
+    if (ent === 'leads' && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
+      if (rec.type === 'Trading' && canCancelLead(rec)) setField(ent, rec.id, 'status', 'Quotation Required');
+      if (rec.type === 'Service' && rec.status !== 'Cancelled') setField(ent, rec.id, 'status', 'Quotation Required');
     }
     if (ent === 'leads' && rec.type === 'Service' && String(rec.visitTo || '').trim() && canCancelLead(rec) && (rec.quoteRequired !== 'Yes' || rec.status === 'Quotation Approved')) {
       const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
@@ -2630,7 +2631,7 @@
 
   function tradingAction(id, stage) {
     const lead = all('leads').find(r => r.id === id);
-    if (!lead || !['Trading', 'Service'].includes(lead.type) || !canCancelLead(lead)) return;
+    if (!lead || (lead.type === 'Trading' && !canCancelLead(lead)) || (lead.type === 'Service' && lead.status === 'Cancelled') || !['Trading', 'Service'].includes(lead.type)) return;
     if (stage === 'Create Order') {
       if (!['Quotation Approved', 'Order Received'].includes(lead.status)) return;
       openForm('counterSales', null, { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch });
@@ -2675,7 +2676,7 @@
         if (patch.status === 'Quotation Required') patch.quoteRequired = 'Yes';
       } else if (stage === 'Pending Approval') {
         const decision = patch.approvalDecision;
-        patch.status = decision === 'Revise' ? 'Quotation Required' : decision === 'Cancel' ? 'Cancelled' : 'Quotation Approved';
+        patch.status = decision === 'Revise' ? 'Quotation Required' : lead.type === 'Service' && lead.jobNo ? 'Won' : decision === 'Cancel' ? 'Cancelled' : 'Quotation Approved';
         delete patch.approvalDecision;
       } else {
         patch.status = quoteStages[quoteStages.indexOf(stage) + 1] || 'Quotation Approved';
