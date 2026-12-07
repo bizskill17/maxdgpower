@@ -213,7 +213,8 @@
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
-        { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: canCancelLead, noAdd: true, empty: 'No visits pending assignment' },
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service', status: stage }, include: canCancelLead, tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
+        { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => canCancelLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved'), noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
         { id: 'pending-tasks', label: 'Pending Tasks', view: 'subtasks', taskStatus: 'Pending' },
@@ -403,10 +404,10 @@
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
-    if (ent === 'leads' && rec.type === 'Trading' && canCancelLead(rec) && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
+    if (ent === 'leads' && ['Trading', 'Service'].includes(rec.type) && canCancelLead(rec) && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
       setField(ent, rec.id, 'status', 'Quotation Required');
     }
-    if (ent === 'leads' && rec.type === 'Service' && String(rec.visitTo || '').trim() && canCancelLead(rec)) {
+    if (ent === 'leads' && rec.type === 'Service' && String(rec.visitTo || '').trim() && canCancelLead(rec) && (rec.quoteRequired !== 'Yes' || rec.status === 'Quotation Approved')) {
       const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
       setField('leads', rec.id, 'jobNo', job.no); setField('leads', rec.id, 'status', 'Won');
     }
@@ -2629,7 +2630,7 @@
 
   function tradingAction(id, stage) {
     const lead = all('leads').find(r => r.id === id);
-    if (!lead || lead.type !== 'Trading' || !canCancelLead(lead)) return;
+    if (!lead || !['Trading', 'Service'].includes(lead.type) || !canCancelLead(lead)) return;
     if (stage === 'Create Order') {
       if (!['Quotation Approved', 'Order Received'].includes(lead.status)) return;
       openForm('counterSales', null, { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch });
@@ -3316,6 +3317,7 @@
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
+    if (ent === 'leads' && data.type === 'Service') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'quoteRequired' ? { ...f, showIf: { k: 'type', v: 'Service' } : f) }; 
     if (ent === 'leads' && data.type === 'Trading') cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'followUpRemarks') };
     if (ent === 'leads' && !rec && !data.type) {
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'type' ? { ...f, placeholder: 'Select lead type' } : f) };
