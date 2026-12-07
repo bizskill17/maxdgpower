@@ -212,7 +212,7 @@
       ] },
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
       menu: [
-        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' } },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' }, cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf', 'status'] },
         ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service', status: stage }, include: (lead) => lead.status !== 'Cancelled', tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => canCancelLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved'), noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
