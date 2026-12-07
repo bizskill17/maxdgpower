@@ -69,7 +69,7 @@
       invoiceOn: null },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text', hidden: true }, { k: 'cnNo', l: 'CN No.', t: 'text', hidden: true }, { k: 'issueBy', l: 'Issue By', t: 'ref', ref: 'users', req: true, hidden: true },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text', hidden: true }, { k: 'cnNo', l: 'CN No.', t: 'text', hidden: true }, { k: 'issueBy', l: 'Issue By', t: 'ref', ref: 'users', req: true, hidden: true }, { k: 'rentalReturnInfo', l: '', t: 'rentalreturninfo', wide: true, virtual: true, hidden: true },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
         { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { k: 'materialType', l: 'Material Type', t: 'select', o: ['Issue', 'Return'], def: 'Issue', hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'], noChips: true },
@@ -692,6 +692,11 @@
   function rentalPendingReturnRows() {
     return rentalMaterialBalances().filter((row) => row.returnBalance > 0);
   }
+  function rentalReturnSummaryHtml(jobNo) {
+    const lead = rentalLeadForNo(jobNo);
+    const lines = lead ? rentalMaterialBalances().filter((row) => row.lead.id === lead.id && row.issued > 0) : [];
+    return '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Issue Qty</th><th>Return Qty</th><th>Pending Return Qty</th><th>Unit</th></tr></thead><tbody>' + (lines.map((row) => '<tr><td>' + esc(row.item) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.returnBalance + '</strong></td><td>' + esc(row.unit || '—') + '</td></tr>').join('') || '<tr><td colspan="5">No issued material found.</td></tr>') + '</tbody></table></div>';
+  }
   function rentalPendingReturnLeadRows() {
     const grouped = new Map();
     rentalMaterialBalances().filter((row) => row.returnableIssued > 0).forEach((row) => {
@@ -774,7 +779,7 @@
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
         rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
       } else if (view === 'pendingReturns') {
-        headers = ['Lead No.', 'Customer', 'Branch', 'Issued Qty', 'Returned Qty', 'Balance Qty', 'Actions'];
+        headers = ['Lead No.', 'Customer', 'Branch', 'Issue Qty', 'Return Qty', 'Pending Return Qty', 'Actions'];
         rows = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Materials</button></td></tr>');
       } else {
         headers = ['Lead No.', 'Customer', 'Branch', 'Materials', 'Taxable Amount (₹)', 'Actions'];
@@ -2807,6 +2812,7 @@
     }
     if (f.t === 'jobdc') return `<div class="jobinfo"><h3 class="infoh">Material Issues & Returns</h3>${cur.no ? challanTable(challansFor(cur.no)) : ''}</div>`;
     if (f.t === 'jobinfo') return `<div class="jobinfo" id="${id}">${jobInfoHtml(cur.jobNo, jobDocumentEntity('invoices', cur), editable)}</div>`;
+    if (f.t === 'rentalreturninfo') return rentalReturnSummaryHtml(cur?.jobNo || '');
     if (f.t === 'lines') {
       let list = parseLines(v);
       if (!list.length && f.orderItems && typeof v === 'string' && v.trim()) list = v.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).map((item) => ({ item }));
@@ -3202,6 +3208,9 @@
     if (['challans', 'invoices'].includes(ent)) {
       const jobEntity = jobDocumentEntity(ent, data);
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
+    }
+    if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalReturnInfo' ? { ...f, hidden: false } : f) };
     }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') {
       if (!data.issueBy) data.issueBy = ME?.name || ME?.username || '';
