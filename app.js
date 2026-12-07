@@ -3294,7 +3294,7 @@
     }
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false } : f) }; }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
-      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalReturnInfo' ? { ...f, hidden: false } : f) };
+      cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
     if (ent === 'challans' && rec && data.type === 'Rental' && data.materialType === 'Issue' && rec.status !== 'Cancelled') {
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? {
