@@ -58,6 +58,7 @@
     { k: 'quotePdf', l: 'Quotation PDF', t: 'file', accept: '.pdf,application/pdf', req: true },
   ];
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
+  const isUnstartedServiceQuote = (lead) => lead?.type === 'Service' && lead.quoteRequired === 'Yes' && lead.status === 'Won' && !!lead.jobNo && !lead.quoteNo && !lead.quoteDate && !lead.quotePdf;
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'assignDate', l: 'Assign Date', t: 'date', hidden: true }, { k: 'assignBy', l: 'Assign By', t: 'text', hidden: true }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
@@ -213,7 +214,7 @@
     service: { name: 'Service', color: '#2563EB', ink: '#1D4ED8', tint: '#DBEAFE', main: 'serviceJobs', flow: ['Lead', 'Job (auto no.)', 'Assign Engineer', 'Tasks', 'Material Issue', 'Complete Job', 'Invoice to Accounts'],
       menu: [
         { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Service' }, cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf', 'status'] },
-        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service', status: stage }, include: (lead) => lead.status !== 'Cancelled', tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Service' }, include: (lead) => lead.status !== 'Cancelled' && (lead.status === stage || (stage === 'Quotation Required' && isUnstartedServiceQuote(lead))), tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
         { id: 'pending-visit', label: 'Pending Assign Visit', entity: 'leads', filter: { type: 'Service' }, include: (lead) => canCancelLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved'), noAdd: true, empty: 'No visits pending assignment' },
         { id: 'jobs', label: 'Jobs', entity: 'serviceJobs' },
         { id: 'subtasks', label: 'Tasks', view: 'subtasks' },
@@ -404,7 +405,7 @@
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
-    if (ent === 'leads' && rec.quoteRequired === 'Yes' && before?.quoteRequired !== 'Yes' && !quoteStages.includes(rec.status)) {
+    if (ent === 'leads' && rec.quoteRequired === 'Yes' && !quoteStages.includes(rec.status) && (before?.quoteRequired !== 'Yes' || isUnstartedServiceQuote(rec))) {
       if (rec.type === 'Trading' && canCancelLead(rec)) setField(ent, rec.id, 'status', 'Quotation Required');
       if (rec.type === 'Service' && rec.status !== 'Cancelled') setField(ent, rec.id, 'status', 'Quotation Required');
     }
@@ -2639,7 +2640,7 @@
     }
     const follow = stage === 'Follow Up';
     const entry = stage === 'Quotation Required';
-    if (!follow && stage !== lead.status) return;
+    if (!follow && stage !== lead.status && !(stage === 'Quotation Required' && isUnstartedServiceQuote(lead))) return;
     const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
     const quoteInputFields = lead.type === 'Service' ? quoteFields.map((f) => ({ ...f, l: ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[f.k] || f.l })) : quoteFields;
     const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteInputFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteInputFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode' }] : stage === 'Pending Approval' ? [...quoteInputFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Cancel'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteInputFields;
