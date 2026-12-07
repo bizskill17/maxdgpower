@@ -647,6 +647,18 @@
   function rentalReturnRecords() {
     return all('challans').filter((row) => row.type === 'Rental' && row.materialType === 'Return' && rentalLeadForNo(row.jobNo));
   }
+  function rentalReturnedQtyForIssue(issue, item, unit) {
+    const lead = rentalLeadForNo(issue?.jobNo); if (!lead || !item) return 0;
+    return all('challans').filter((record) => record.type === 'Rental' && record.materialType === 'Return' && record.status !== 'Cancelled' && rentalLeadForNo(record.jobNo)?.id === lead.id)
+      .flatMap((record) => parseLines(record.lines))
+      .filter((line) => String(line.item || '') === String(item) && String(line.unit || '') === String(unit || ''))
+      .reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+  }
+  function rentalIssueHasReturns(issue) {
+    let lines = parseLines(issue?.lines);
+    if (!lines.length && issue?.items) lines = [{ item: issue.items, unit: issue.unit || '' }];
+    return lines.some((line) => rentalReturnedQtyForIssue(issue, line.item, line.unit) > 0);
+  }
   function rentalIssuedMaterialRows() {
     return rentalIssueRecords().flatMap((issue) => {
       const lead = rentalLeadForNo(issue.jobNo); if (!lead) return [];
@@ -772,7 +784,8 @@
           const totalQty = lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
           const detail = '<tr class="rental-issue-detail" hidden><td colspan="' + headers.length + '"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>' + (issuing ? 'Issue Qty' : 'Return Qty') + '</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (lines.map((line) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="4">No item details</td></tr>') + '</tbody></table></div></td></tr>';
           const firstCells = '<td>' + esc(fmtDate(record.date)) + '</td><td class="no">' + esc(record.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + totalQty + '</td>';
-          const actions = record.status === 'Cancelled' ? '<td>' + badge('Cancelled') + '</td>' : '<td class="acts"><span class="actbtns"><button class="ib" type="button" data-rental-record-act="edit" data-id="' + esc(record.id) + '" title="Edit" aria-label="Edit ' + esc(record.no || '') + '">' + IC.edit + '</button><button class="ib ib-del" type="button" data-rental-record-act="cancel" data-id="' + esc(record.id) + '" title="Cancel" aria-label="Cancel ' + esc(record.no || '') + '">×</button></span></td>';
+          const hasReturns = issuing && rentalIssueHasReturns(record);
+          const actions = record.status === 'Cancelled' ? '<td>' + badge('Cancelled') + '</td>' : '<td class="acts"><span class="actbtns"><button class="ib" type="button" data-rental-record-act="edit" data-id="' + esc(record.id) + '" title="Edit" aria-label="Edit ' + esc(record.no || '') + '">' + IC.edit + '</button>' + (hasReturns ? '' : '<button class="ib ib-del" type="button" data-rental-record-act="cancel" data-id="' + esc(record.id) + '" title="Cancel" aria-label="Cancel ' + esc(record.no || '') + '">×</button>') + '</span></td>';
           return '<tr data-rental-master-row tabindex="0" aria-expanded="false" style="cursor:pointer">' + firstCells + (issuing ? '<td>' + esc(record.issueBy || '—') + '</td>' : '') + actions + '</tr>' + detail;
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
@@ -806,6 +819,7 @@
         if (recordAction.dataset.rentalRecordAct === 'edit') return openForm('challans', record.id, null, '', false, null, record.materialType === 'Return' ? 'Edit Rental Material Return' : 'Edit Rental Material Issue');
         if (recordAction.dataset.rentalRecordAct === 'cancel') {
           if (record.status === 'Cancelled') return;
+          if (record.materialType !== 'Return' && rentalIssueHasReturns(record)) { toast('This issue cannot be cancelled because material has already been returned.'); return; }
           if (!window.confirm('Cancel rental material ' + (record.no || '') + '?')) return;
           update('challans', record.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || ME?.username || '' });
           toast('Rental material ' + (record.no || '') + ' cancelled'); draw(); return;
@@ -1073,7 +1087,7 @@
     return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
       const v = r[c.k] ?? ''; const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
       if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
-      if (c.t === 'number') return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}">`;
+      if (c.t === 'number') { const min = c.minFor ? Number(c.minFor(r)) : Number(c.min) || 0; return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}"${min > 0 ? ` min="${min}"` : ''}>`; }
       if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;
       if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v)}</select><button type="button" class="plus" data-itemadd="1" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>`;
       return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
@@ -2741,7 +2755,23 @@
         continue;
       }
       if (f.t === 'yesno') { const c = el.querySelector('input:checked'); vals[f.k] = c ? c.value : ''; }
-      else if (f.t === 'lines') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((row) => { const o = {}; f.cols.filter((c) => c.t !== 'computed').forEach((c) => { o[c.k] = row.querySelector('.l-' + c.k).value.trim(); }); return o; }).filter((o) => Object.values(o).some(Boolean)));
+      else if (f.t === 'lines') {
+        const lineRows = [...el.querySelectorAll('.subrow')];
+        if (f.minQtyFor) {
+          for (const row of lineRows) {
+            const item = row.querySelector('.l-item')?.value || '';
+            const unit = row.querySelector('.l-unit')?.value || '';
+            const qtyInput = row.querySelector('.l-qty');
+            const qty = Number(qtyInput?.value) || 0;
+            const minQty = Number(f.minQtyFor({ item, unit })) || 0;
+            if (qty + 1e-9 < minQty) {
+              toast('Issue quantity for ' + (item || 'this material') + ' cannot be less than returned quantity (' + minQty + ').');
+              qtyInput?.focus(); return null;
+            }
+          }
+        }
+        vals[f.k] = JSON.stringify(lineRows.map((row) => { const o = {}; f.cols.filter((c) => c.t !== 'computed').forEach((c) => { o[c.k] = row.querySelector('.l-' + c.k).value.trim(); }); return o; }).filter((o) => Object.values(o).some(Boolean)));
+      }
       else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, rate: r.querySelector('.s-rate').value.trim(), qty: r.querySelector('.s-qty').value.trim() || '1', amount: Math.round((Number(r.querySelector('.s-rate').value) || 0) * (Number(r.querySelector('.s-qty').value) || 1) * 100) / 100, remarks: r.querySelector('.s-rem').value.trim(), photos: JSON.parse(r.querySelector('.s-photos').value || '[]') })).filter((t) => t.task || t.assignee || t.rate || t.photos.length));
       else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
       else vals[f.k] = el.value.trim();
@@ -3243,6 +3273,13 @@
     }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalReturnInfo' ? { ...f, hidden: false } : f) };
+    }
+    if (ent === 'challans' && rec && data.type === 'Rental' && data.materialType === 'Issue' && rec.status !== 'Cancelled') {
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? {
+        ...f,
+        minQtyFor: (line) => rentalReturnedQtyForIssue(rec, line.item, line.unit),
+        cols: f.cols.map((col) => col.k === 'qty' ? { ...col, minFor: (line) => line.item ? rentalReturnedQtyForIssue(rec, line.item, line.unit) : 0 } : col),
+      } : f) };
     }
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') {
       if (!data.issueBy) data.issueBy = ME?.name || ME?.username || '';
