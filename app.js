@@ -281,6 +281,7 @@
         { id: 'users', label: 'Users & Roles', entity: 'users' },
         { id: 'customers', label: 'Customer', entity: 'customers' },
         { id: 'items', label: 'Item', entity: 'items' },
+        { id: 'rental-items', label: 'Rental Item', entity: 'rentalItems' },
         { id: 'vendors', label: 'Vendors', entity: 'vendors' },
         { id: 'templates', label: 'Print & WhatsApp Templates', entity: 'templates' },
         { id: 'settings', label: 'Settings', view: 'orgSettings' },
