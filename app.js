@@ -702,7 +702,7 @@
       if (!Array.isArray(lines)) return;
       lines.forEach((line) => { const bal = get(lead, line); bal.invoiced += Number(line.qty) || 0; });
     });
-    return [...map.values()].map((row) => Object.assign(row, { returnBalance: Math.max(0, row.returnableIssued - row.returned), invoiceBalance: Math.max(0, row.issued - row.returned - row.invoiced) }));
+    return [...map.values()].map((row) => Object.assign(row, { returnBalance: Math.max(0, row.returnableIssued - row.returned), invoiceBalance: Math.max(0, row.issued - row.invoiced) }));
   }
   function rentalPendingIssueLeads() {
     const issued = new Set(rentalIssueRecords().filter((row) => row.status !== 'Cancelled').map((row) => rentalLeadForNo(row.jobNo)).filter(Boolean).map((lead) => lead.id));
