@@ -2922,9 +2922,15 @@
     return !lead.jobNo && !leadJobs(lead).length;
   }
 
+  function canShowCancelLead(lead) {
+    if (!lead) return false;
+    if (lead.type === 'Service' && (lead.jobNo || leadJobs(lead).length || ['Quotation Approved', 'Qtn Approved', 'Rejected', 'Qtn Rejected'].includes(lead.status) || (lead.status === 'Won' && lead.quoteRequired === 'Yes' && !!lead.quoteNo))) return false;
+    return canCancelLead(lead);
+  }
+
   function cancelLead(id) {
     const lead = all('leads').find((rec) => rec.id === id);
-    if (!canCancelLead(lead) && !(lead.type === 'Service' && lead.status !== 'Cancelled')) return;
+    if (!canShowCancelLead(lead)) return;
     if (lead.type === 'Rental') {
       const wrap = document.createElement('div');
       wrap.id = 'overlay'; wrap.className = 'overlay';
@@ -3081,7 +3087,7 @@
           ${detailTable(['Quotation No.', 'Date', 'Amount', 'Status'], quotations.map((rec) => [recordButton('quotations', rec), esc(fmtDate(rec.date)), inr(rec.amount), badge(rec.status)]), '')}
         </section>` : ''}
       </div>
-      <div class="drawer-f">${(canCancelLead(lead) || (lead.type === 'Service' && lead.status !== 'Cancelled')) ? '<button type="button" class="btn btn-danger" data-lead-action="cancel">Cancel Lead</button>' : ''}
+      <div class="drawer-f">${canShowCancelLead(lead) ? '<button type="button" class="btn btn-danger" data-lead-action="cancel">Cancel Lead</button>' : ''}
         <span class="sp"></span><button type="button" class="btn btn-primary" data-lead-action="edit">Edit Lead</button></div>
     </div>`;
     document.body.appendChild(wrap);
@@ -3387,7 +3393,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete && !(ent === 'invoices' && ['Service', 'Material'].includes(rec.source)) && !(ent === 'challans' && rec.type === 'Rental' && rec.materialType === 'Issue' && rentalIssueHasReturns(rec)) ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && (canCancelLead(rec) || (rec.type === 'Service' && rec.status !== 'Cancelled')) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.type !== 'Rental' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete && !(ent === 'invoices' && ['Service', 'Material'].includes(rec.source)) && !(ent === 'challans' && rec.type === 'Rental' && rec.materialType === 'Issue' && rentalIssueHasReturns(rec)) ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canShowCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.type !== 'Rental' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     let manualRoundOff = !!(rec && rec.roundOff !== '' && rec.roundOff != null);
