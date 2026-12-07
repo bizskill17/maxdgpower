@@ -61,6 +61,8 @@
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const isUnstartedServiceQuote = (lead) => lead?.type === 'Service' && lead.quoteRequired === 'Yes' && lead.status === 'Won' && !!lead.jobNo && !lead.quoteNo && !lead.quoteDate && !lead.quotePdf;
   const isCancelledLead = (lead) => ['Cancelled', 'Canceled', 'Cancel'].includes(String(lead?.status || '').trim()) || !!lead?.cancelDate;
+  const isRejectedLead = (lead) => ['Rejected', 'Qtn Rejected', 'Quotation Rejected'].includes(String(lead?.status || '').trim());
+  const isUnstartedRentalQuote = (lead) => lead?.type === 'Rental' && lead.quoteRequired === 'Yes' && !isCancelledLead(lead) && !isRejectedLead(lead) && lead.status !== 'Quotation Approved' && !quoteStages.includes(lead.status) && !lead.quoteNo && !lead.quoteDate && !lead.quotePdf;
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'assignDate', l: 'Assign Date', t: 'date', hidden: true }, { k: 'assignBy', l: 'Assign By', t: 'text', hidden: true }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
@@ -194,7 +196,7 @@
   const COL_LABEL = { loginId: 'Login ID', passwordStatus: 'Password', jobNo: 'Job No', no: 'No', date: 'Date', total: 'Total (incl. GST)', stockFlag: 'Stock status', dispatchSummary: 'Dispatched Items / Remarks', leadRemarks: 'Remarks', dispatchItem: 'Item', orderedQty: 'Order Qty', dispatchedQty: 'Dispatched Qty', remainingQty: 'Pending Qty', pendingDispatchItems: 'Pending Items', pendingDispatchQty: 'Pending Qty', dispatchRemarks: 'Remarks' };
   const plural = (w) => /(ch|sh|s|x)$/i.test(w) ? w + 'es' : w + 's';
   const fieldOf = (ent, k) => E[ent].fields.find((f) => f.k === k);
-  const colLabel = (ent, k, leadType = '') => (ent === 'leads' && leadType === 'Service' && ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[k]) || (ent === 'leads' && k === 'quotePdf' ? 'Quotation Document' : null) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
+  const colLabel = (ent, k, leadType = '') => (ent === 'leads' && ['Service', 'Rental'].includes(leadType) && ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[k]) || (ent === 'leads' && k === 'quotePdf' ? 'Quotation Document' : null) || COL_LABEL[k] || (fieldOf(ent, k) || {}).l || k;
 
   // ---------- modules & menus ----------
   const M = {
@@ -242,8 +244,9 @@
       ] },
     rental: { name: 'Rental', color: '#0D9488', ink: '#0F766E', tint: '#CCFBF1', main: 'rentalJobs',
       menu: [
-        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' }, title: 'Rental Leads', cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'assignDate', 'assignBy', 'status'] },
-        { id: 'pending-assign', label: 'Pending Assign Leads', entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, noChips: true, title: 'Pending Assign Leads', cols: ['no', 'date', 'customer', 'branch', 'requirement', 'owner', 'visitTo', 'assignDate', 'assignBy'] },
+        { id: 'leads', label: 'Leads', entity: 'leads', filter: { type: 'Rental' }, title: 'Rental Leads', cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'assignDate', 'assignBy', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf', 'status'] },
+        ...quoteStages.map(stage => ({ id: stage.toLowerCase().replaceAll(' ', '-'), label: stage, entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !isCancelledLead(lead) && !isRejectedLead(lead) && (lead.status === stage || (stage === 'Quotation Required' && isUnstartedRentalQuote(lead))), tradeAction: stage, noAdd: true, empty: 'No quotations at this stage', cols: ['no', 'date', 'customer', 'requirement', 'branch', 'quoteNo', 'quoteDate', 'quoteAmount', 'quotePdf'] })),
+        { id: 'pending-assign', label: 'Pending Assign Leads', entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !String(lead.visitTo || '').trim() && !isCancelledLead(lead) && !isRejectedLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved'), noAdd: true, noChips: true, title: 'Pending Assign Leads', cols: ['no', 'date', 'customer', 'branch', 'requirement', 'owner', 'visitTo', 'assignDate', 'assignBy'] },
         { id: 'pending-material-issue', label: 'Pending Material Issue', rentalView: 'pendingIssue' },
         { id: 'pending-material-returns', label: 'Pending Material Returns', rentalView: 'pendingReturns' },
         { id: 'materials', label: 'Materials', rentalView: 'materials' },
@@ -411,9 +414,10 @@
       const dc = insert('challans', { date: today(), type: cfg.challanOn.type, jobNo: rec.no, customer: rec.customer, items: rec.items || '', status: 'Dispatched' }, true);
       setField(ent, rec.id, 'challanNo', dc.no); toast(`Delivery challan ${dc.no} created`);
     }
-    if (ent === 'leads' && rec.quoteRequired === 'Yes' && !quoteStages.includes(rec.status) && (before?.quoteRequired !== 'Yes' || isUnstartedServiceQuote(rec))) {
+    if (ent === 'leads' && rec.quoteRequired === 'Yes' && !quoteStages.includes(rec.status) && (before?.quoteRequired !== 'Yes' || isUnstartedServiceQuote(rec) || isUnstartedRentalQuote(rec))) {
       if (rec.type === 'Trading' && canCancelLead(rec)) setField(ent, rec.id, 'status', 'Quotation Required');
-      if (rec.type === 'Service' && rec.status !== 'Cancelled') setField(ent, rec.id, 'status', 'Quotation Required');
+      if (rec.type === 'Service' && !isCancelledLead(rec)) setField(ent, rec.id, 'status', 'Quotation Required');
+      if (rec.type === 'Rental' && !isCancelledLead(rec)) setField(ent, rec.id, 'status', 'Quotation Required');
     }
     if (ent === 'leads' && rec.type === 'Service' && String(rec.visitTo || '').trim() && canCancelLead(rec) && (rec.quoteRequired !== 'Yes' || rec.status === 'Quotation Approved')) {
       const job = insert('serviceJobs', { ...leadSeed(rec), jobType: 'Breakdown', status: 'Open' }, true);
@@ -724,7 +728,7 @@
   }
   function rentalPendingIssueLeads() {
     const issued = new Set(rentalIssueRecords().filter((row) => row.status !== 'Cancelled').map((row) => rentalLeadForNo(row.jobNo)).filter(Boolean).map((lead) => lead.id));
-    return all('leads').filter((lead) => lead.type === 'Rental' && !!String(lead.visitTo || '').trim() && lead.status !== 'Cancelled' && !issued.has(lead.id));
+    return all('leads').filter((lead) => lead.type === 'Rental' && !!String(lead.visitTo || '').trim() && !isCancelledLead(lead) && !isRejectedLead(lead) && (lead.quoteRequired !== 'Yes' || lead.status === 'Quotation Approved') && !issued.has(lead.id));
   }
   function rentalPendingReturnRows() {
     return rentalMaterialBalances().filter((row) => row.returnBalance > 0);
@@ -2642,7 +2646,7 @@
 
   function tradingAction(id, stage) {
     const lead = all('leads').find(r => r.id === id);
-    if (!lead || (lead.type === 'Trading' && !canCancelLead(lead)) || (lead.type === 'Service' && isCancelledLead(lead)) || !['Trading', 'Service'].includes(lead.type)) return;
+    if (!lead || (lead.type === 'Trading' && !canCancelLead(lead)) || (['Service', 'Rental'].includes(lead.type) && isCancelledLead(lead)) || !['Trading', 'Service', 'Rental'].includes(lead.type)) return;
     if (stage === 'Create Order') {
       if (!['Quotation Approved', 'Order Received'].includes(lead.status)) return;
       openForm('counterSales', null, { leadNo: E.leads.label(lead), customer: lead.customer, branch: lead.branch });
@@ -2650,9 +2654,9 @@
     }
     const follow = stage === 'Follow Up';
     const entry = stage === 'Quotation Required';
-    if (!follow && stage !== lead.status && !(stage === 'Quotation Required' && isUnstartedServiceQuote(lead))) return;
+    if (!follow && stage !== lead.status && !(stage === 'Quotation Required' && (isUnstartedServiceQuote(lead) || isUnstartedRentalQuote(lead)))) return;
     const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
-    const quoteInputFields = lead.type === 'Service' ? quoteFields.map((f) => ({ ...f, l: ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[f.k] || f.l })) : quoteFields;
+    const quoteInputFields = ['Service', 'Rental'].includes(lead.type) ? quoteFields.map((f) => ({ ...f, l: ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[f.k] || f.l })) : quoteFields;
     const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteInputFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteInputFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode', req: true }] : stage === 'Pending Approval' ? [...quoteInputFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Rejected'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteInputFields;
     closeDrawer();
     const wrap = document.createElement('div');
@@ -3337,7 +3341,7 @@
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
     // Keep the Service quote choice available in its lead form and default existing records to No.
-    if (ent === 'leads' && data.type === 'Service') { if (data.quoteRequired == null || data.quoteRequired === '') data.quoteRequired = 'No'; cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'quoteRequired' ? { ...f, showIf: { k: 'type', v: 'Service' } } : f) }; } 
+    if (ent === 'leads' && ['Service', 'Rental'].includes(data.type)) { if (data.quoteRequired == null || data.quoteRequired === '') data.quoteRequired = 'No'; cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'quoteRequired' ? { ...f, showIf: { k: 'type', v: data.type } } : f) }; } 
     if (ent === 'leads' && data.type === 'Trading') cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'followUpRemarks') };
     if (ent === 'leads' && !rec && !data.type) {
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'type' ? { ...f, placeholder: 'Select lead type' } : f) };
