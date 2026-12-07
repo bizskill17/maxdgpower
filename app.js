@@ -730,7 +730,8 @@
           bal.returnableIssued += qty;
           const item = all('items').find((record) => E.items.label(record) === line.item || record.name === line.item);
           bal.rate = Number(line.rate) || bal.rate || Number(item && item.price) || 0;
-          bal.days = Number(line.days) || bal.days || 1;\n          bal.amount += Number(line.amount) || qty * (Number(line.rate) || bal.rate) * (Number(line.days) || 1);
+          bal.days = Number(line.days) || bal.days || 1;
+          bal.amount += Number(line.amount) || qty * (Number(line.rate) || bal.rate) * (Number(line.days) || 1);
         }
       });
     });
@@ -3388,8 +3389,15 @@
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
       { k: 'rate', l: 'Rate', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount', t: 'computed', w: 1.6 },
       ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
-    ] : [\n      ...f.cols.filter((col) => col.k === 'item').map((col) => ({ ...col, l: 'Rental Item' })),
-      { k: 'issueQty', l: 'Issue Qty', t: 'display', w: 1 },\n      ...f.cols.filter((col) => col.k === 'qty').map((col) => ({ ...col, l: 'Return Qty' })),\n      { k: 'rate', l: 'Rate', t: 'display', w: 1.1 },\n      { k: 'days', l: 'No of Days', t: 'display', w: 1.1 },\n      { k: 'amount', l: 'Amount', t: 'display', format: 'money', w: 1.4 },\n      ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')\n    ] } : f) };
+    ] : [
+      ...f.cols.filter((col) => col.k === 'item').map((col) => ({ ...col, l: 'Rental Item' })),
+      { k: 'issueQty', l: 'Issue Qty', t: 'display', w: 1 },
+      ...f.cols.filter((col) => col.k === 'qty').map((col) => ({ ...col, l: 'Return Qty' })),
+      { k: 'rate', l: 'Rate', t: 'display', w: 1.1 },
+      { k: 'days', l: 'No of Days', t: 'display', w: 1.1 },
+      { k: 'amount', l: 'Amount', t: 'display', format: 'money', w: 1.4 },
+      ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
+    ] } : f) };
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
