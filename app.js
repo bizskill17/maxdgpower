@@ -699,7 +699,7 @@
     return [...grouped.values()].map((row) => Object.assign(row, { amount: Math.round(row.amount * 100) / 100 }));
   }
   function rentalCount(view) {
-    if (view === 'materials') return rentalIssuedMaterialRows().length;
+    if (view === 'materials') return rentalIssueRecords().length;
     if (view === 'pendingIssue') return rentalPendingIssueLeads().length;
     if (view === 'pendingReturns') return rentalPendingReturnRows().length;
     if (view === 'pendingInvoice') return rentalPendingInvoiceRows().length;
@@ -721,8 +721,14 @@
     const draw = () => {
       let headers = [], rows = [];
       if (view === 'materials') {
-        headers = ['Issue Date', 'Issue No.', 'Customer', 'Branch', 'Material', 'Qty', 'Unit', 'Issue By', 'Remarks'];
-        rows = rentalIssuedMaterialRows().map(({ issue, lead, line }) => '<tr><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(issue.issueBy || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>');
+        headers = ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Issue By'];
+        rows = rentalIssueRecords().map((issue) => {
+          const lead = rentalLeadForNo(issue.jobNo); if (!lead) return '';
+          let lines = parseLines(issue.lines);
+          if (!lines.length && issue.items) lines = [{ item: issue.items, qty: issue.qty, unit: issue.unit, remarks: issue.remarks }];
+          const detail = '<tr class="rental-issue-detail" hidden><td colspan="6"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (lines.map((line) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="4">No item details</td></tr>') + '</tbody></table></div></td></tr>';
+          return '<tr data-rental-issue tabindex="0" aria-expanded="false" style="cursor:pointer"><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(issue.issueBy || '—') + '</td></tr>' + detail;
+        }).filter(Boolean);
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
         rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
@@ -742,6 +748,12 @@
     main.innerHTML = '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div><div class="card"><div class="toolbar"><input class="search" id="rental-custom-search" type="search" placeholder="Search ' + esc(title.toLowerCase()) + '…" aria-label="Search ' + esc(title) + '"></div><div id="rental-custom-rows"></div></div>';
     main.querySelector('#rental-custom-search').addEventListener('input', draw);
     main.addEventListener('click', (event) => {
+      const issueRow = event.target.closest('tr[data-rental-issue]');
+      if (issueRow && !event.target.closest('button,a,input,select,textarea')) {
+        const detail = issueRow.nextElementSibling;
+        if (detail?.classList.contains('rental-issue-detail')) { detail.hidden = !detail.hidden; issueRow.setAttribute('aria-expanded', String(!detail.hidden)); }
+        return;
+      }
       const button = event.target.closest('[data-rental-act]'); if (!button) return;
       const lead = all('leads').find((row) => row.id === button.dataset.id); if (!lead) return;
       if (button.dataset.rentalAct === 'issue') return openForm('challans', null, { date: today(), jobNo: lead.no, customer: lead.customer, type: 'Rental', materialType: 'Issue', returnable: 'No', status: 'Dispatched', lines: '[]' }, '', false, null, 'Rental Material Issue');
