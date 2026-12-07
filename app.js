@@ -2643,7 +2643,7 @@
     if (!follow && stage !== lead.status && !(stage === 'Quotation Required' && isUnstartedServiceQuote(lead))) return;
     const status = { k: 'outcome', l: 'Status', t: 'select', req: true, placeholder: 'Select status', o: ['Order Received', 'Cancel Lead', 'Follow Up Again', 'Quotation Required'] };
     const quoteInputFields = lead.type === 'Service' ? quoteFields.map((f) => ({ ...f, l: ({ quoteNo: 'Qtn No.', quoteDate: 'Qtn Dt.', quoteAmount: 'Qtn Amount', quotePdf: 'Qtn Document' })[f.k] || f.l })) : quoteFields;
-    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteInputFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteInputFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode', req: true }] : stage === 'Pending Approval' ? [...quoteInputFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Cancel'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteInputFields;
+    const fields = follow ? [status, { k: 'followUpRemarks', l: 'Remarks', t: 'textarea', req: true }, { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', req: true, showIf: { k: 'outcome', v: 'Follow Up Again' } }] : stage === 'Check Quotation' ? [...quoteInputFields, { k: 'checkedBy', l: 'Checked By', t: 'text' }] : stage === 'Send Quotation' ? [...quoteInputFields, { k: 'sendBy', l: 'Send By', t: 'text' }, { k: 'sendMode', l: 'Send Mode', t: 'select', o: ['WhatsApp', 'Email', 'Courier', 'Hand Delivery', 'Other'], placeholder: 'Select send mode', req: true }] : stage === 'Pending Approval' ? [...quoteInputFields, { k: 'approvalDecision', l: 'Status', t: 'select', o: ['Revise', 'Approved', 'Rejected'], req: true, placeholder: 'Select status' }, { k: 'approvalRemarks', l: 'Remarks', t: 'textarea', wide: true }] : quoteInputFields;
     closeDrawer();
     const wrap = document.createElement('div');
     wrap.id = 'overlay'; wrap.className = 'overlay';
@@ -2678,7 +2678,7 @@
         if (patch.status === 'Quotation Required') patch.quoteRequired = 'Yes';
       } else if (stage === 'Pending Approval') {
         const decision = patch.approvalDecision;
-        patch.status = decision === 'Revise' ? 'Quotation Required' : lead.type === 'Service' && lead.jobNo ? 'Won' : decision === 'Cancel' ? 'Cancelled' : 'Quotation Approved';
+        patch.status = decision === 'Revise' ? 'Quotation Required' : decision === 'Rejected' ? 'Rejected' : lead.type === 'Service' && lead.jobNo ? 'Won' : 'Quotation Approved';
         delete patch.approvalDecision;
       } else {
         patch.status = quoteStages[quoteStages.indexOf(stage) + 1] || 'Quotation Approved';
