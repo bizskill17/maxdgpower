@@ -729,7 +729,8 @@
           bal.issued += qty;
           bal.returnableIssued += qty;
           const item = all('items').find((record) => E.items.label(record) === line.item || record.name === line.item);
-          bal.rate = Number(line.rate) || bal.rate || Number(item && item.price) || 0;\n          bal.days = Number(line.days) || bal.days || 1;\n          bal.amount += Number(line.amount) || qty * (Number(line.rate) || bal.rate) * (Number(line.days) || 1);
+          bal.rate = Number(line.rate) || bal.rate || Number(item && item.price) || 0;
+          bal.days = Number(line.days) || bal.days || 1;\n          bal.amount += Number(line.amount) || qty * (Number(line.rate) || bal.rate) * (Number(line.days) || 1);
         }
       });
     });
@@ -1133,7 +1134,8 @@
       const v = r[c.k] ?? (c.k === 'days' ? '1' : ''); const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
       if (c.t === 'select') return `<select ${a}${f.autoUnit && c.k === 'unit' ? ' disabled' : ''}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       if (c.t === 'number') { const min = c.minFor ? Number(c.minFor(r)) : Number(c.min) || 0; return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}"${min > 0 ? ` min="${min}"` : ''}>`; }
-      if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;\n      if (c.t === 'display') return `<output ${a} readonly>${esc(c.format === 'money' && v !== '' ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : v || '—')}</output>`;
+      if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;
+      if (c.t === 'display') return `<output ${a} readonly>${esc(c.format === 'money' && v !== '' ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : v || '—')}</output>`;
       if (c.t === 'itemref') return `<div class="l-itemcell"><select ${a}>${itemOptions(v, f.itemEntity || 'items')}</select>${f.noItemAdd ? '' : `<button type="button" class="plus" data-itemadd="1" data-item-entity="${esc(f.itemEntity || 'items')}" aria-label="Add new item" title="Add new item"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>`}</div>`;
       return `<textarea ${a} rows="1">${esc(v)}</textarea>`;
     }).join('')}<div class="order-line-actions"><button type="button" class="x" data-line="del" aria-label="Remove item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>${showAdd ? '<button type="button" class="order-add-item" data-line="add" data-field="items" aria-label="Add item" title="Add item"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : ''}</div></div>`;
@@ -3386,7 +3388,8 @@
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
       { k: 'rate', l: 'Rate', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount', t: 'computed', w: 1.6 },
       ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
-    ] : [\n      ...f.cols.filter((col) => col.k === 'item').map((col) => ({ ...col, l: 'Rental Item' })),\n      { k: 'issueQty', l: 'Issue Qty', t: 'display', w: 1 },\n      ...f.cols.filter((col) => col.k === 'qty').map((col) => ({ ...col, l: 'Return Qty' })),\n      { k: 'rate', l: 'Rate', t: 'display', w: 1.1 },\n      { k: 'days', l: 'No of Days', t: 'display', w: 1.1 },\n      { k: 'amount', l: 'Amount', t: 'display', format: 'money', w: 1.4 },\n      ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')\n    ] } : f) };
+    ] : [\n      ...f.cols.filter((col) => col.k === 'item').map((col) => ({ ...col, l: 'Rental Item' })),
+      { k: 'issueQty', l: 'Issue Qty', t: 'display', w: 1 },\n      ...f.cols.filter((col) => col.k === 'qty').map((col) => ({ ...col, l: 'Return Qty' })),\n      { k: 'rate', l: 'Rate', t: 'display', w: 1.1 },\n      { k: 'days', l: 'No of Days', t: 'display', w: 1.1 },\n      { k: 'amount', l: 'Amount', t: 'display', format: 'money', w: 1.4 },\n      ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')\n    ] } : f) };
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
