@@ -239,7 +239,7 @@
         { id: 'pending-assign', label: 'Pending Assign Leads', entity: 'leads', filter: { type: 'Rental' }, include: (lead) => !String(lead.visitTo || '').trim() && lead.status !== 'Cancelled', noAdd: true, noChips: true, title: 'Pending Assign Leads', cols: ['no', 'date', 'customer', 'branch', 'requirement', 'owner', 'visitTo', 'assignDate', 'assignBy'] },
         { id: 'pending-material-issue', label: 'Pending Material Issue', rentalView: 'pendingIssue' },
         { id: 'pending-material-returns', label: 'Pending Material Returns', rentalView: 'pendingReturns' },
-        { id: 'materials', label: 'Materials', entity: 'items', title: 'Materials', cols: ['name', 'code', 'category', 'branch', 'uom', 'stock', 'reorder'] },
+        { id: 'materials', label: 'Materials', rentalView: 'materials' },
         { id: 'pending-invoice', label: 'Pending Invoice', rentalView: 'pendingInvoice' },
         { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: 'Rental' } },
       ] },
@@ -641,6 +641,14 @@
   function rentalIssueRecords() {
     return all('challans').filter((row) => row.type === 'Rental' && row.materialType !== 'Return' && rentalLeadForNo(row.jobNo));
   }
+  function rentalIssuedMaterialRows() {
+    return rentalIssueRecords().flatMap((issue) => {
+      const lead = rentalLeadForNo(issue.jobNo); if (!lead) return [];
+      let lines = parseLines(issue.lines);
+      if (!lines.length && issue.items) lines = [{ item: issue.items, qty: issue.qty, unit: issue.unit, remarks: issue.remarks }];
+      return lines.map((line) => ({ issue, lead, line }));
+    });
+  }
   function rentalMaterialBalances() {
     const map = new Map();
     const get = (lead, line) => {
@@ -691,6 +699,7 @@
     return [...grouped.values()].map((row) => Object.assign(row, { amount: Math.round(row.amount * 100) / 100 }));
   }
   function rentalCount(view) {
+    if (view === 'materials') return rentalIssuedMaterialRows().length;
     if (view === 'pendingIssue') return rentalPendingIssueLeads().length;
     if (view === 'pendingReturns') return rentalPendingReturnRows().length;
     if (view === 'pendingInvoice') return rentalPendingInvoiceRows().length;
@@ -708,10 +717,13 @@
   }
   function viewRentalCustom(main, item) {
     const view = item.rentalView;
-    const title = view === 'pendingIssue' ? 'Pending Material Issue' : view === 'pendingReturns' ? 'Pending Material Returns' : 'Pending Invoice';
+    const title = view === 'materials' ? 'Materials' : view === 'pendingIssue' ? 'Pending Material Issue' : view === 'pendingReturns' ? 'Pending Material Returns' : 'Pending Invoice';
     const draw = () => {
       let headers = [], rows = [];
-      if (view === 'pendingIssue') {
+      if (view === 'materials') {
+        headers = ['Issue Date', 'Issue No.', 'Job No.', 'Customer', 'Branch', 'Material', 'Qty', 'Unit', 'Issue By', 'Remarks'];
+        rows = rentalIssuedMaterialRows().map(({ issue, lead, line }) => '<tr><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(issue.issueBy || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>');
+      } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
         rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
       } else if (view === 'pendingReturns') {
