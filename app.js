@@ -3009,6 +3009,16 @@
     if (!lead) return;
     const jobs = leadJobs(lead);
     const quotations = all('quotations').filter((rec) => matchesNo(rec.leadNo, lead.no));
+    const rentalLead = lead.type === 'Rental';
+    const rentalBalances = rentalLead ? rentalMaterialBalances().filter((row) => row.lead.id === lead.id) : [];
+    const rentalIssues = rentalLead ? rentalIssueRecords().filter((row) => rentalLeadForNo(row.jobNo)?.id === lead.id) : [];
+    const rentalReturns = rentalLead ? rentalReturnRecords().filter((row) => rentalLeadForNo(row.jobNo)?.id === lead.id) : [];
+    const rentalInvoices = rentalLead ? all('invoices').filter((row) => row.source === 'Rental' && rentalLeadForNo(row.jobNo)?.id === lead.id) : [];
+    const rentalIssueRows = (records) => records.map((record) => {
+      const lines = parseLines(record.lines);
+      const materialText = lines.map((line) => esc(line.item || '—') + ' · ' + esc(line.qty ?? 0) + ' ' + esc(line.unit || '')).join('<br>');
+      return [esc(fmtDate(record.date)), esc(record.no || '—'), materialText || '—', esc(record.issueBy || '—'), badge(record.status || 'Completed')];
+    });
     const fields = E.leads.fields.filter((f) => !f.hidden && !['customer', 'date', 'type', 'requirement'].includes(f.k)
       && String(lead[f.k] ?? '').trim() !== '');
     const detailRows = [['Lead No.', lead.no], ['Date', fmtDate(lead.date)], ['Customer', lead.customer], ['Lead Type', lead.type], ['Status', lead.status === 'Won' && lead.jobNo ? 'Converted' : lead.status], ['Lead Description', lead.requirement], ...fields.map((f) => [f.l, lead[f.k]])].filter(([, value]) => value != null && String(value).trim() !== '').map(([label, value]) => [esc(label), esc(value)]);
@@ -3026,6 +3036,18 @@
       <div class="lead-detail-body">
         ${detailRows.length ? `<section class="lead-panel"><h3>Lead Details</h3>
           ${detailTable(['Field', 'Value'], detailRows, '')}
+        </section>` : ''}
+        ${rentalBalances.length ? `<section class="lead-panel"><h3>Rental Materials</h3>
+          ${detailTable(['Material', 'Unit', 'Issued Qty', 'Returned Qty', 'Pending Return Qty', 'Invoiced Qty', 'Pending Invoice Qty'], rentalBalances.map((row) => [esc(row.item), esc(row.unit || '—'), esc(row.issued), esc(row.returned), esc(row.returnBalance), esc(row.invoiced), esc(row.invoiceBalance)]), '')}
+        </section>` : ''}
+        ${rentalIssues.length ? `<section class="lead-panel"><h3>Material Issues</h3>
+          ${detailTable(['Issue Date', 'Issue No.', 'Materials / Qty', 'Issue By', 'Status'], rentalIssueRows(rentalIssues), '')}
+        </section>` : ''}
+        ${rentalReturns.length ? `<section class="lead-panel"><h3>Material Returns</h3>
+          ${detailTable(['Return Date', 'Return No.', 'Materials / Qty', 'Received By', 'Status'], rentalIssueRows(rentalReturns), '')}
+        </section>` : ''}
+        ${rentalInvoices.length ? `<section class="lead-panel"><h3>Rental Invoices</h3>
+          ${detailTable(['Invoice No.', 'Date', 'Amount', 'GST', 'Total', 'Status'], rentalInvoices.map((invoice) => [recordButton('invoices', invoice), esc(fmtDate(invoice.date)), esc(inr(invoice.billAmount || invoice.amount)), esc(inr(invoice.gstAmount)), esc(inr(invoice.totalAmount)), badge(invoice.status || 'Draft')]), '')}
         </section>` : ''}
         ${jobs.length ? `<section class="lead-panel"><h3>Related Jobs</h3>
           ${jobs.map(({ ent, job }) => `<article class="detail-job">
