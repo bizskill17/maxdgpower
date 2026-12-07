@@ -254,7 +254,6 @@
         { id: 'pending-material-issue', label: 'Pending Rental Issue', rentalView: 'pendingIssue' },
         { id: 'pending-material-returns', label: 'Pending Rental Returns', rentalView: 'pendingReturns' },
         { id: 'materials', label: 'Rental', rentalView: 'materials' },
-        { id: 'rental-item-master', label: 'Rental Item Master', entity: 'rentalItems', title: 'Rental Item Master' },
         { id: 'issue-master', label: 'Issue Master', rentalView: 'issueMaster' },
         { id: 'return-master', label: 'Return Master', rentalView: 'returnMaster' },
         { id: 'pending-invoice', label: 'Pending Invoice', rentalView: 'pendingInvoice' },
