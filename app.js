@@ -359,6 +359,17 @@
       if (e.message !== 'login') { toast('Could not save to the server — retrying. Please check your internet.'); setTimeout(flush, 8000); }
     } finally { flushing = false; if (queue.length && ONLINE) setTimeout(flush, 30); }
   }
+  async function waitForRecordSave(ent, id, timeoutMs = 20000) {
+    const deadline = Date.now() + timeoutMs;
+    const hasPending = () => queue.some((op) => op.ent === ent && op.id === id);
+    while (Date.now() < deadline) {
+      if (!ONLINE) return false;
+      if (!hasPending() && !flushing) return true;
+      if (!flushing) await flush();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    return !hasPending() && !flushing;
+  }
   function setSync(state) {
     let el = $('#sync'); if (!el) { el = document.createElement('div'); el.id = 'sync'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.className = 'sync ' + state; el.textContent = state === 'saving' ? 'Saving…' : state === 'error' ? 'Not saved — retrying' : 'Saved';
@@ -3691,6 +3702,10 @@
       }
       const saved = rec ? update(ent, rec.id, vals) : insert(ent, { ...seed, ...vals });
       const fresh = all(ent).find((r) => r.id === saved.id) || saved;
+      if (ent === 'challans' && fresh.type === 'Rental' && fresh.materialType === 'Issue') {
+        const syncedToServer = await waitForRecordSave(ent, saved.id);
+        if (!syncedToServer) { toast('Rental Issue is still saving. Please wait for the Saved indicator before refreshing.'); return; }
+      }
       const newJob = ent === 'leads' && fresh.jobNo && !(rec && rec.jobNo) && fresh.chargeable === 'Yes';
       closeDrawer(); toast(newJob ? `Lead ${fresh.no} saved · Job ${fresh.jobNo} created automatically` : `${cfg.one} ${saved.no || ''} saved`); route();
     });
