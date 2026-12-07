@@ -65,7 +65,7 @@
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Tasks', t: 'subtasks', wide: true, materialIssueAction: true }, st(['Open', 'Complete', 'Cancel']), { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'cancelBy', l: 'Cancel By', t: 'ref', ref: 'users', req: true, showIf: { k: 'status', v: 'Cancel' } }, { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
+      fields: [F.date, jobLeadField, F.branch, { ...F.customer, lockBy: 'leadNo' }, { k: 'site', l: 'Location', t: 'textarea' }, { k: 'dgSet', l: 'DG set', t: 'ref', ref: 'customerDG', hidden: true }, { k: 'jobType', l: 'Job type', t: 'select', o: O.jobType, def: 'Breakdown', hidden: true }, { ...F.engineer, hidden: true }, { k: 'visitDate', l: 'Visit date', t: 'date', hidden: true }, { k: 'serviceCharge', l: 'Service charge line (₹)', t: 'money', hidden: true }, { k: 'partsAmount', l: 'Parts line (₹)', t: 'money', hidden: true }, { k: 'complaint', l: 'Complaint / task', t: 'textarea', wide: true, hidden: true }, { k: 'subtasks', l: 'Tasks', t: 'subtasks', wide: true, materialIssueAction: true }, st(['Open', 'Complete']), { k: 'dcInfo', l: '', t: 'jobdc', wide: true, virtual: true, viewOnly: true }],
       cols: ['no', 'date', 'leadNo', 'customer', 'site', 'subtasks', 'status', 'cancelRemarks', 'cancelBy'], noDelete: true,
       invoiceOn: null },
 
@@ -395,6 +395,9 @@
   function afterSave(ent, rec, before) {
     const changed = (k) => !before || before[k] !== rec[k];
     const cfg = E[ent];
+    if (ent === 'leads' && rec.type === 'Service' && changed('status') && ['Cancelled', 'Rejected'].includes(rec.status)) {
+      all('serviceJobs').filter((job) => matchesNo(job.leadNo, rec.no) || matchesNo(rec.jobNo, job.no)).forEach((job) => { if (job.status !== 'Complete') setField('serviceJobs', job.id, 'status', 'Complete'); });
+    }
     if (cfg.invoiceOn && rec.status === cfg.invoiceOn.status && changed('status') && !rec.invoiceNo) {
       const jobNo = cfg.invoiceOn.job ? cfg.invoiceOn.job(rec) : rec.no;
       const inv = insert('invoices', { date: today(), source: cfg.invoiceOn.source, jobNo, customer: rec.customer || (byNoPrefix('rentalJobs', jobNo) || {}).customer || '', branch: rec.branch || '', taxable: String(cfg.invoiceOn.amount(rec)), gstRate: '18', status: 'Draft' }, true);
@@ -2257,6 +2260,10 @@
     if (f.t === 'lines') { const l = parseLines(v); return `<td data-label="${lab}">${l.length ? l.map((x) => esc(`${x.item || ''}${x.qty ? ' × ' + x.qty + (x.unit ? ' ' + x.unit : '') : ''}`)).join('<br>') : esc(r.items || '')}</td>`; }
     if (f.t === 'subtasks') { const l = parseSubs(v); return `<td data-label="${lab}">${l.length ? `${l.filter((t) => subStatus(t) === 'Completed').length}/${l.length} done` : '—'}</td>`; }
     if (f.t === 'file') return `<td data-label="${lab}">${v ? badge('Attached') : ''}</td>`;
+    if (ent === 'leads' && r.type === 'Service' && k === 'status') {
+      const serviceStatus = v === 'Cancelled' ? 'Cancel' : v === 'Rejected' ? 'Qtn Rejected' : (v === 'Quotation Approved' || (v === 'Won' && r.quoteRequired === 'Yes' && !!r.quoteNo)) ? 'Qtn Approved' : (!r.visitTo && !r.jobNo && ['New', 'Contacted'].includes(v)) ? 'Pending Assigning' : v;
+      return `<td data-label="${lab}">${badge(serviceStatus)}</td>`;
+    }
     if (k === 'status' || f.k === E[ent].statusKey) return `<td data-label="${lab}">${badge(v)}</td>`;
     if (f.t === 'date') v = ent === 'amcContracts' ? amcDateLabel(v) : fmtDate(v); else if (f.t === 'money') v = ent === 'invoices' ? (v === '' ? '' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : inr(v); else if (f.t === 'ref' && v) v = String(v).split(' — ')[0];
     return `<td data-label="${lab}">${esc(v)}</td>`;
@@ -2916,7 +2923,7 @@
 
   function cancelLead(id) {
     const lead = all('leads').find((rec) => rec.id === id);
-    if (!canCancelLead(lead)) return;
+    if (!canCancelLead(lead) && !(lead.type === 'Service' && lead.status !== 'Cancelled')) return;
     if (lead.type === 'Rental') {
       const wrap = document.createElement('div');
       wrap.id = 'overlay'; wrap.className = 'overlay';
@@ -3073,7 +3080,7 @@
           ${detailTable(['Quotation No.', 'Date', 'Amount', 'Status'], quotations.map((rec) => [recordButton('quotations', rec), esc(fmtDate(rec.date)), inr(rec.amount), badge(rec.status)]), '')}
         </section>` : ''}
       </div>
-      <div class="drawer-f">${canCancelLead(lead) ? '<button type="button" class="btn btn-danger" data-lead-action="cancel">Cancel Lead</button>' : ''}
+      <div class="drawer-f">${(canCancelLead(lead) || (lead.type === 'Service' && lead.status !== 'Cancelled')) ? '<button type="button" class="btn btn-danger" data-lead-action="cancel">Cancel Lead</button>' : ''}
         <span class="sp"></span><button type="button" class="btn btn-primary" data-lead-action="edit">Edit Lead</button></div>
     </div>`;
     document.body.appendChild(wrap);
@@ -3379,7 +3386,7 @@
           ${jobDetailSections(ent, rec, !cfg.fields.some((f) => ['subtasks', 'items', 'dgUnit'].includes(f.k)))}
         </section>` : ''}
       </form>
-      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete && !(ent === 'invoices' && ['Service', 'Material'].includes(rec.source)) && !(ent === 'challans' && rec.type === 'Rental' && rec.materialType === 'Issue' && rentalIssueHasReturns(rec)) ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && canCancelLead(rec) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.type !== 'Rental' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
+      <div class="drawer-f">${amcAction}${readOnly ? `<span class="sp"></span><button class="btn" type="button" data-act="close">${onClose ? '← Back' : 'Close'}</button>${ent === 'invoices' && rec?.status === 'Cancelled' ? '' : '<button class="btn btn-primary" type="button" data-act="toedit">Edit</button>'}` : `${rec && !cfg.noDelete && !(ent === 'invoices' && ['Service', 'Material'].includes(rec.source)) && !(ent === 'challans' && rec.type === 'Rental' && rec.materialType === 'Issue' && rentalIssueHasReturns(rec)) ? `<button class="btn btn-danger" type="button" data-act="del">Delete</button>` : ''}${ent === 'leads' && (canCancelLead(rec) || (rec.type === 'Service' && rec.status !== 'Cancelled')) ? '<button type="button" class="btn btn-danger" data-act="cancel-lead">Cancel Lead</button>' : ''}${ent === 'leads' && canCancelLead(rec) && rec.type !== 'AMC' && rec.type !== 'Rental' && rec.status !== 'Won' && rec.status !== 'Lost' ? `<button class="btn" type="button" data-act="convert">Convert to ${esc(rec.type || 'Service')} job</button>` : ''}<span class="sp"></span>
         <button class="btn" type="button" data-act="close">Cancel</button><button class="btn btn-primary" type="submit" form="frm">Save</button>`}</div></div>`;
     document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
     let manualRoundOff = !!(rec && rec.roundOff !== '' && rec.roundOff != null);
