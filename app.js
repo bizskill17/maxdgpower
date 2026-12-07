@@ -60,7 +60,7 @@
   const quoteStages = ['Quotation Required', 'Check Quotation', 'Send Quotation', 'Pending Approval'];
   const E = {
     leads: { one: 'Lead', prefix: 'LN', fmt: (f) => `${f}/LN`, label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'assignDate', l: 'Assign Date', t: 'date', hidden: true }, { k: 'assignBy', l: 'Assign By', t: 'text', hidden: true }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelRemarks', l: 'Remarks', t: 'textarea', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
+      fields: [F.date, F.customer, { k: 'address', l: 'Address', t: 'textarea' }, { k: 'contact', l: 'Contact Person', t: 'text' }, { k: 'phone', l: 'Mobile', t: 'tel' }, { ...F.branch, req: true, customerBranch: true }, { k: 'requirement', l: 'Lead Description', t: 'textarea', req: true, wide: true }, { k: 'type', l: 'Lead Type', t: 'select', o: O.leadType, req: true }, { k: 'source', l: 'Source', t: 'select', o: O.source, req: true, placeholder: 'Select source' }, { k: 'owner', l: 'Lead Owner', t: 'ref', ref: 'users', req: true }, { k: 'quoteRequired', l: 'Quotation Required', t: 'yesno', def: 'No', showIf: { k: 'type', v: 'Trading' } }, ...quoteFields.map(f => ({ ...f, hidden: true })), { k: 'followUpDate', l: 'Next Follow Up Date', t: 'date', showIf: { k: 'type', v: 'Trading' } }, { k: 'followUpActionDate', l: 'Follow Up Date', t: 'date', hidden: true }, { k: 'followUpRemarks', l: 'Follow Up Remarks', t: 'textarea', showIf: { k: 'type', v: 'Trading' } }, { k: 'engineSerial', l: 'Engine Serial Number', t: 'text' }, { k: 'kva', l: 'Rating/KVA', t: 'text' }, { k: 'make', l: 'Engine Make', t: 'text' }, { k: 'visitTo', l: 'Visit Assigned To', t: 'ref', ref: 'users' }, { k: 'assignDate', l: 'Assign Date', t: 'date', hidden: true }, { k: 'assignBy', l: 'Assign By', t: 'text', hidden: true }, { k: 'chargeable', l: 'Service Charges Applicable', t: 'yesno', req: true, def: 'Yes' }, { k: 'cancelDate', l: 'Cancel Date', t: 'date', hidden: true }, { k: 'cancelBy', l: 'Cancel By', t: 'text', hidden: true }, { k: 'cancelRemarks', l: 'Cancel Remarks', t: 'textarea', hidden: true }, { ...st(['New', 'Contacted', 'Quotation Sent', 'Won', 'Lost', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'customer', 'branch', 'phone', 'type', 'owner', 'jobNo', 'status'], noChips: true, noDelete: true },
 
     serviceJobs: { one: 'Job', prefix: 'JN', fmt: (f) => `${f}/JN`, label: (r) => `${r.no} — ${r.customer || ''}`,
@@ -2842,14 +2842,46 @@
   function canCancelLead(lead) {
     if (!lead || lead.status === 'Cancelled') return false;
     if (lead.type === 'Trading') return !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no));
+    if (lead.type === 'Rental') {
+      const hasIssuedMaterial = all('challans').some((issue) => issue.type === 'Rental' && issue.materialType !== 'Return' && issue.status !== 'Cancelled' && matchesNo(issue.jobNo, lead.no));
+      return !hasIssuedMaterial && !lead.jobNo && !leadJobs(lead).length;
+    }
     return !lead.jobNo && !leadJobs(lead).length;
   }
 
   function cancelLead(id) {
     const lead = all('leads').find((rec) => rec.id === id);
     if (!canCancelLead(lead)) return;
+    if (lead.type === 'Rental') {
+      const wrap = document.createElement('div');
+      wrap.id = 'overlay'; wrap.className = 'overlay';
+      const cancelBy = ME?.name || ME?.username || '';
+      wrap.innerHTML = `<div class="drawer"><div class="drawer-h"><div><h2>Cancel Rental Lead</h2><span class="docno">${esc(lead.no)}</span></div><button class="x" type="button" aria-label="Close">×</button></div>
+        <form class="drawer-b" id="rental-lead-cancel-form">
+          <div class="fld"><label for="rental-lead-cancel-date">Cancel Date <span class="req" aria-hidden="true">*</span></label><input id="rental-lead-cancel-date" type="date" value="${today()}" required></div>
+          <div class="fld"><label for="rental-lead-cancel-by">Cancel By</label><input id="rental-lead-cancel-by" value="${esc(cancelBy)}" readonly></div>
+          <div class="fld wide"><label for="rental-lead-cancel-remarks">Cancel Remarks <span class="req" aria-hidden="true">*</span></label><textarea id="rental-lead-cancel-remarks" required></textarea></div>
+        </form>
+        <div class="drawer-f"><button class="btn" type="button" data-cancel-close>Back</button><span class="sp"></span><button class="btn btn-danger" type="submit" form="rental-lead-cancel-form">Cancel Lead</button></div></div>`;
+      document.body.appendChild(wrap); document.body.style.overflow = 'hidden';
+      const close = () => closeDrawer();
+      wrap.querySelector('.x').addEventListener('click', close);
+      wrap.querySelector('[data-cancel-close]').addEventListener('click', close);
+      wrap.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const cancelDate = wrap.querySelector('#rental-lead-cancel-date').value;
+        const cancelByValue = wrap.querySelector('#rental-lead-cancel-by').value.trim();
+        const cancelRemarks = wrap.querySelector('#rental-lead-cancel-remarks').value.trim();
+        if (!cancelDate || !cancelRemarks) return;
+        if (!canCancelLead(lead)) { closeDrawer(); toast('This Rental Lead cannot be cancelled after material issue.'); return; }
+        update('leads', id, { status: 'Cancelled', cancelDate, cancelBy: cancelByValue, cancelRemarks });
+        closeDrawer(); route(); toast('Rental Lead cancelled');
+      });
+      wrap.querySelector('#rental-lead-cancel-date').focus();
+      return;
+    }
     if (!window.confirm(`Cancel lead ${lead.no}?`)) return;
-    update('leads', id, { status: 'Cancelled', cancelRemarks: lead.cancelRemarks || lead.followUpRemarks || '', cancelBy: ME?.name || ME?.username || '' });
+    update('leads', id, { status: 'Cancelled', cancelDate: today(), cancelRemarks: lead.cancelRemarks || lead.followUpRemarks || '', cancelBy: ME?.name || ME?.username || '' });
     closeDrawer();
     route();
     toast('Lead cancelled');
