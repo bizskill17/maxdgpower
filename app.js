@@ -705,11 +705,12 @@
     try { savedLines = JSON.parse(cur.materialInvoiceLines || '[]'); } catch (e) {}
     if (!Array.isArray(savedLines)) savedLines = [];
     if (!rows.length) return '<div class="jobinfo"><div class="empty">No issued rental materials found for this lead.</div></div>';
-    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${rows.map((row) => {
+    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>No of Days</th><th>Amount (₹)</th></tr></thead><tbody>${rows.map((row) => {
       const saved = savedLines.find((line) => line.item === row.item && String(line.unit || '') === String(row.unit || ''));
       const qty = saved ? (saved.qty ?? 0) : row.invoiceBalance;
       const rate = saved ? (Number(saved.rate) || row.rate) : row.rate;
-      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * 100) / 100).toFixed(2)}</td></tr>`;
+      const days = Number(saved?.days) || Number(row.days) || 1;
+      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td><input class="material-invoice-days" type="number" step="any" value="${esc(days)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * days * 100) / 100).toFixed(2)}</td></tr>`;
     }).join('')}</tbody></table></div></div>`;
   }
   function rentalMaterialBalances() {
@@ -774,8 +775,9 @@
       const current = grouped.get(row.lead.id) || { lead: row.lead, lines: [], amount: 0 };
       const material = all('items').find((it) => E.items.label(it) === row.item || it.name === row.item);
       const rate = row.rate || Number(material && material.price) || 0;
-      current.lines.push({ item: row.item, unit: row.unit, qty: row.invoiceBalance, rate, amount: Math.round(row.invoiceBalance * rate * 100) / 100 });
-      current.amount += row.invoiceBalance * rate;
+      const days = Number(row.days) || 1;
+      current.lines.push({ item: row.item, unit: row.unit, qty: row.invoiceBalance, rate, days, amount: Math.round(row.invoiceBalance * rate * days * 100) / 100 });
+      current.amount += row.invoiceBalance * rate * days;
       grouped.set(row.lead.id, current);
     });
     return [...grouped.values()].map((row) => Object.assign(row, { amount: Math.round(row.amount * 100) / 100 }));
@@ -3464,7 +3466,7 @@
         const taskTotal = Array.isArray(selected) ? selected.reduce((sum, task) => sum + taskAmount(task), 0) : 0;
         const materialAmount = [...wrap.querySelectorAll('.material-invoice-qty')].reduce((sum, qty) => {
           const rate = qty.closest('tr').querySelector('.material-invoice-rate');
-          return sum + (Number(qty.value) || 0) * (Number(rate?.value) || 0);
+          return sum + (Number(qty.value) || 0) * (Number(rate?.value) || 0) * (Number(qty.closest('tr').querySelector('.material-invoice-days')?.value) || 1);
         }, 0);
         const hasLines = Array.isArray(selected) && selected.length || wrap.querySelectorAll('.material-invoice-qty').length;
         if (hasLines || !rec) { const otherCharge = cur.source === 'Rental' ? (Number(wrap.querySelector('#f_otherCharge')?.value) || 0) : 0; amountField.value = (Math.round((taskTotal + materialAmount + otherCharge) * 100) / 100).toFixed(2); }
@@ -3600,7 +3602,7 @@
         if (event.target === type) syncTradingFields();
       });
     }
-    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * 100) / 100).toFixed(2); } if (e.target.closest('[data-invoice-task]') && (e.target.classList.contains('invoice-task-qty') || e.target.classList.contains('invoice-task-rate'))) { const row = e.target.closest('[data-invoice-task]'); const tasks = parseSubs(cur.selectedItems || '[]'); const task = tasks[Number(row.dataset.invoiceTask)]; if (task) { task.qty = row.querySelector('.invoice-task-qty').value; task.rate = row.querySelector('.invoice-task-rate').value; task.amount = taskAmount(task); cur.selectedItems = JSON.stringify(tasks); row.querySelector('.invoice-task-amount').textContent = task.amount.toFixed(2); } } if (e.target.closest('#f_subtasks .subrow') && (e.target.classList.contains('s-qty') || e.target.classList.contains('s-rate'))) { const row = e.target.closest('.subrow'); row.querySelector('.s-amount').textContent = (Math.round((Number(row.querySelector('.s-rate').value) || 0) * (Number(row.querySelector('.s-qty').value) || 0) * 100) / 100).toFixed(2); } if (ent === 'invoices') { if (e.target.id === 'f_roundOff') manualRoundOff = true; refreshInvoiceTotals(); } }); requestAnimationFrame(() => growAll(wrap));
+    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; const days = Number(row.querySelector('.material-invoice-days')?.value) || 1; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * days * 100) / 100).toFixed(2); } if (e.target.closest('[data-invoice-task]') && (e.target.classList.contains('invoice-task-qty') || e.target.classList.contains('invoice-task-rate'))) { const row = e.target.closest('[data-invoice-task]'); const tasks = parseSubs(cur.selectedItems || '[]'); const task = tasks[Number(row.dataset.invoiceTask)]; if (task) { task.qty = row.querySelector('.invoice-task-qty').value; task.rate = row.querySelector('.invoice-task-rate').value; task.amount = taskAmount(task); cur.selectedItems = JSON.stringify(tasks); row.querySelector('.invoice-task-amount').textContent = task.amount.toFixed(2); } } if (e.target.closest('#f_subtasks .subrow') && (e.target.classList.contains('s-qty') || e.target.classList.contains('s-rate'))) { const row = e.target.closest('.subrow'); row.querySelector('.s-amount').textContent = (Math.round((Number(row.querySelector('.s-rate').value) || 0) * (Number(row.querySelector('.s-qty').value) || 0) * 100) / 100).toFixed(2); } if (ent === 'invoices') { if (e.target.id === 'f_roundOff') manualRoundOff = true; refreshInvoiceTotals(); } }); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
     if (ent === 'counterSales') refreshOrderTotals(wrap);
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap);
@@ -3646,7 +3648,7 @@
       if (ent === 'invoices') refreshInvoiceTotals();
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
       if (ent === 'invoices') { vals.taxable = vals.billAmount; vals.selectedItems = cur.selectedItems || vals.selectedItems || ''; }
-      if (ent === 'invoices' && wrap.querySelector('.material-invoice-qty')) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: el.closest('tr').querySelector('.material-invoice-rate')?.value || '', amount: el.closest('tr').querySelector('.material-invoice-amount')?.textContent || '0' })).filter((x) => x.qty !== ''));
+      if (ent === 'invoices' && wrap.querySelector('.material-invoice-qty')) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: el.closest('tr').querySelector('.material-invoice-rate')?.value || '', days: el.closest('tr').querySelector('.material-invoice-days')?.value || '1', amount: el.closest('tr').querySelector('.material-invoice-amount')?.textContent || '0' })).filter((x) => x.qty !== ''));
       if (ent === 'counterSales') {
         const lines = parseLines(vals.items);
         if (rec) {
