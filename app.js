@@ -680,7 +680,7 @@
       const saved = savedLines.find((line) => line.item === row.item && String(line.unit || '') === String(row.unit || ''));
       const qty = saved ? (saved.qty ?? 0) : row.invoiceBalance;
       const rate = saved ? (Number(saved.rate) || row.rate) : row.rate;
-      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance)}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * 100) / 100).toFixed(2)}</td></tr>`;
+      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * 100) / 100).toFixed(2)}</td></tr>`;
     }).join('')}</tbody></table></div></div>`;
   }
   function rentalMaterialBalances() {
