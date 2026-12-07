@@ -2769,6 +2769,19 @@
               qtyInput?.focus(); return null;
             }
           }
+          if (existing) {
+            const originalLines = parseLines(existing[f.k]);
+            for (const original of originalLines) {
+              const minQty = Number(f.minQtyFor(original)) || 0;
+              if (minQty <= 0) continue;
+              const updatedQty = lineRows.filter((row) => (row.querySelector('.l-item')?.value || '') === (original.item || '') && (row.querySelector('.l-unit')?.value || '') === (original.unit || ''))
+                .reduce((sum, row) => sum + (Number(row.querySelector('.l-qty')?.value) || 0), 0);
+              if (updatedQty + 1e-9 < minQty) {
+                toast('Keep ' + original.item + ' at or above the returned quantity (' + minQty + '); it cannot be removed.');
+                return null;
+              }
+            }
+          }
         }
         vals[f.k] = JSON.stringify(lineRows.map((row) => { const o = {}; f.cols.filter((c) => c.t !== 'computed').forEach((c) => { o[c.k] = row.querySelector('.l-' + c.k).value.trim(); }); return o; }).filter((o) => Object.values(o).some(Boolean)));
       }
