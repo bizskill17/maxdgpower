@@ -2809,9 +2809,8 @@
         if (f.requiredCols?.length) {
           for (const row of lineRows) {
             const missing = f.requiredCols.find((key) => !String(row.querySelector('.l-' + key)?.value || '').trim());
-            if (missing) { bad = row.querySelector('.l-' + missing) || el; el.closest('.fld').classList.add('err'); break; }
+            if (missing) { el.closest('.fld').classList.add('err'); if (!bad) bad = row.querySelector('.l-' + missing) || el; break; }
           }
-          if (bad) { bad.focus?.(); toast('Complete all required item fields before saving'); return null; }
         }
         if (f.minQtyFor) {
           for (const row of lineRows) {
