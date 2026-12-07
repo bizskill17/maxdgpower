@@ -719,7 +719,7 @@
   function rentalCount(view) {
     if (view === 'materials' || view === 'issueMaster') return rentalIssueRecords().length;
     if (view === 'returnMaster') return rentalReturnRecords().length;
-    if (view === 'pendingIssue') return rentalPendingIssueLeads().length + rentalPendingReturnLeadRows().length;
+    if (view === 'pendingIssue') return rentalPendingIssueLeads().length;
     if (view === 'pendingReturns') return rentalPendingReturnLeadRows().length;
     if (view === 'pendingInvoice') return rentalPendingInvoiceRows().length;
     return 0;
@@ -771,10 +771,8 @@
           return '<tr data-rental-master-row tabindex="0" aria-expanded="false" style="cursor:pointer">' + firstCells + (issuing ? '<td>' + esc(record.issueBy || '—') + '</td>' : '') + actions + '</tr>' + detail;
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
-        headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Material / Pending Item', 'Pending Qty', 'Status', 'Actions'];
-        const awaitingIssue = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td>—</td><td>' + badge('Pending Issue') + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
-        const awaitingReturn = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(fmtDate(row.lead.date)) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + esc(row.lead.visitTo || '—') + '</td><td>Materials pending return</td><td>' + row.balance + '</td><td>' + badge('Pending Return') + '</td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Materials</button></td></tr>');
-        rows = [...awaitingIssue, ...awaitingReturn];
+        headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
+        rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
       } else if (view === 'pendingReturns') {
         headers = ['Lead No.', 'Customer', 'Branch', 'Issued Qty', 'Returned Qty', 'Balance Qty', 'Actions'];
         rows = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Materials</button></td></tr>');
