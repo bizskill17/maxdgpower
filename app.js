@@ -689,7 +689,7 @@
     try { savedLines = JSON.parse(cur.materialInvoiceLines || '[]'); } catch (e) {}
     if (!Array.isArray(savedLines)) savedLines = [];
     if (!rows.length) return '<div class="jobinfo"><div class="empty">No issued rental materials found for this lead.</div></div>';
-    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Materials</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${rows.map((row) => {
+    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>${rows.map((row) => {
       const saved = savedLines.find((line) => line.item === row.item && String(line.unit || '') === String(row.unit || ''));
       const qty = saved ? (saved.qty ?? 0) : row.invoiceBalance;
       const rate = saved ? (Number(saved.rate) || row.rate) : row.rate;
@@ -736,7 +736,7 @@
   function rentalReturnSummaryHtml(jobNo) {
     const lead = rentalLeadForNo(jobNo);
     const lines = lead ? rentalMaterialBalances().filter((row) => row.lead.id === lead.id && row.issued > 0) : [];
-    return '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Issue Qty</th><th>Return Qty</th><th>Pending Return Qty</th><th>Unit</th></tr></thead><tbody>' + (lines.map((row) => '<tr><td>' + esc(row.item) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.returnBalance + '</strong></td><td>' + esc(row.unit || '—') + '</td></tr>').join('') || '<tr><td colspan="5">No issued material found.</td></tr>') + '</tbody></table></div>';
+    return '<div class="tbl-wrap"><table class="cards"><thead><tr><th>Rental Item</th><th>Issue Qty</th><th>Return Qty</th><th>Pending Return Qty</th><th>Unit</th></tr></thead><tbody>' + (lines.map((row) => '<tr><td>' + esc(row.item) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.returnBalance + '</strong></td><td>' + esc(row.unit || '—') + '</td></tr>').join('') || '<tr><td colspan="5">No issued material found.</td></tr>') + '</tbody></table></div>';
   }
   function rentalPendingReturnLeadRows() {
     const grouped = new Map();
@@ -782,7 +782,7 @@
   }
   function viewRentalCustom(main, item) {
     const view = item.rentalView;
-    const title = view === 'materials' ? 'Materials' : view === 'issueMaster' ? 'Issue Master' : view === 'returnMaster' ? 'Return Master' : view === 'pendingIssue' ? 'Pending Rental Issue' : view === 'pendingReturns' ? 'Pending Rental Returns' : 'Pending Invoice';
+    const title = view === 'materials' ? 'Rental' : view === 'issueMaster' ? 'Issue Master' : view === 'returnMaster' ? 'Return Master' : view === 'pendingIssue' ? 'Pending Rental Issue' : view === 'pendingReturns' ? 'Pending Rental Returns' : 'Pending Invoice';
     const draw = () => {
       let headers = [], rows = [];
       if (view === 'materials') {
@@ -799,7 +799,7 @@
           });
           const totalIssued = details.reduce((sum, row) => sum + row.issued, 0);
           const totalReturned = details.reduce((sum, row) => sum + row.returned, 0);
-          const detail = '<tr class="rental-issue-detail" hidden><td colspan="7"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Issue Qty</th><th>Return Qty</th><th>Balance Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (details.map(({ line, issued, returned, balance }) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + issued + '</td><td>' + returned + '</td><td>' + balance + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="6">No item details</td></tr>') + '</tbody></table></div></td></tr>';
+          const detail = '<tr class="rental-issue-detail" hidden><td colspan="7"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Rental Item</th><th>Issue Qty</th><th>Return Qty</th><th>Balance Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (details.map(({ line, issued, returned, balance }) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + issued + '</td><td>' + returned + '</td><td>' + balance + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="6">No item details</td></tr>') + '</tbody></table></div></td></tr>';
           return '<tr data-rental-issue tabindex="0" aria-expanded="false" style="cursor:pointer"><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + totalReturned + ' / ' + totalIssued + '</td><td>' + esc(issue.issueBy || '—') + '</td></tr>' + detail;
         }).filter(Boolean);
       } else if (view === 'issueMaster' || view === 'returnMaster') {
@@ -811,7 +811,7 @@
           let lines = parseLines(record.lines);
           if (!lines.length && record.items) lines = [{ item: record.items, qty: record.qty, unit: record.unit, remarks: record.remarks }];
           const totalQty = lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
-          const detail = '<tr class="rental-issue-detail" hidden><td colspan="' + headers.length + '"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>' + (issuing ? 'Issue Qty' : 'Return Qty') + '</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (lines.map((line) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="4">No item details</td></tr>') + '</tbody></table></div></td></tr>';
+          const detail = '<tr class="rental-issue-detail" hidden><td colspan="' + headers.length + '"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Rental Item</th><th>' + (issuing ? 'Issue Qty' : 'Return Qty') + '</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (lines.map((line) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="4">No item details</td></tr>') + '</tbody></table></div></td></tr>';
           const firstCells = '<td>' + esc(fmtDate(record.date)) + '</td><td class="no">' + esc(record.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + totalQty + '</td>';
           const hasReturns = issuing && rentalIssueHasReturns(record);
           const actions = record.status === 'Cancelled' ? '<td>' + badge('Cancelled') + '</td>' : '<td class="acts"><span class="actbtns"><button class="ib" type="button" data-rental-record-act="edit" data-id="' + esc(record.id) + '" title="Edit" aria-label="Edit ' + esc(record.no || '') + '">' + IC.edit + '</button>' + (hasReturns ? '' : '<button class="ib ib-del" type="button" data-rental-record-act="cancel" data-id="' + esc(record.id) + '" title="Cancel" aria-label="Cancel ' + esc(record.no || '') + '">×</button>') + '</span></td>';
@@ -819,10 +819,10 @@
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
-        rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
+        rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Rental</button></td></tr>');
       } else if (view === 'pendingReturns') {
         headers = ['Lead No.', 'Customer', 'Branch', 'Issue Qty', 'Return Qty', 'Pending Return Qty', 'Actions'];
-        rows = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Materials</button></td></tr>');
+        rows = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Rental</button></td></tr>');
       } else {
         headers = ['Lead No.', 'Customer', 'Branch', 'Rental', 'Taxable Amount (₹)', 'Actions'];
         rows = rentalPendingInvoiceRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.lines.map((line) => esc(line.item) + ' × ' + line.qty).join('<br>') + '</td><td>' + row.amount.toFixed(2) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="invoice" data-id="' + esc(row.lead.id) + '">Create Invoice</button></td></tr>');
@@ -849,9 +849,9 @@
         if (recordAction.dataset.rentalRecordAct === 'cancel') {
           if (record.status === 'Cancelled') return;
           if (record.materialType !== 'Return' && rentalIssueHasReturns(record)) { toast('This issue cannot be cancelled because material has already been returned.'); return; }
-          if (!window.confirm('Cancel rental material ' + (record.no || '') + '?')) return;
+          if (!window.confirm('Cancel rental issue or return ' + (record.no || '') + '?')) return;
           update('challans', record.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || ME?.username || '' });
-          toast('Rental material ' + (record.no || '') + ' cancelled'); draw(); return;
+          toast('Rental issue or return ' + (record.no || '') + ' cancelled'); draw(); return;
         }
       }
       const button = event.target.closest('[data-rental-act]'); if (!button) return;
@@ -3072,13 +3072,13 @@
           ${detailTable(['Field', 'Value'], detailRows, '')}
         </section>` : ''}
         ${rentalBalances.length ? `<section class="lead-panel"><h3>Rental</h3>
-          ${detailTable(['Material', 'Unit', 'Issued Qty', 'Returned Qty', 'Pending Return Qty', 'Invoiced Qty', 'Pending Invoice Qty'], rentalBalances.map((row) => [esc(row.item), esc(row.unit || '—'), esc(row.issued), esc(row.returned), esc(row.returnBalance), esc(row.invoiced), esc(row.invoiceBalance)]), '')}
+          ${detailTable(['Rental', 'Unit', 'Issued Qty', 'Returned Qty', 'Pending Return Qty', 'Invoiced Qty', 'Pending Invoice Qty'], rentalBalances.map((row) => [esc(row.item), esc(row.unit || '—'), esc(row.issued), esc(row.returned), esc(row.returnBalance), esc(row.invoiced), esc(row.invoiceBalance)]), '')}
         </section>` : ''}
         ${rentalIssues.length ? `<section class="lead-panel"><h3>Rental Issues</h3>
-          ${detailTable(['Issue Date', 'Issue No.', 'Materials / Qty', 'Issue By', 'Status'], rentalIssueRows(rentalIssues), '')}
+          ${detailTable(['Issue Date', 'Issue No.', 'Rental / Qty', 'Issue By', 'Status'], rentalIssueRows(rentalIssues), '')}
         </section>` : ''}
         ${rentalReturns.length ? `<section class="lead-panel"><h3>Rental Returns</h3>
-          ${detailTable(['Return Date', 'Return No.', 'Materials / Qty', 'Received By', 'Status'], rentalIssueRows(rentalReturns), '')}
+          ${detailTable(['Return Date', 'Return No.', 'Rental / Qty', 'Received By', 'Status'], rentalIssueRows(rentalReturns), '')}
         </section>` : ''}
         ${rentalInvoices.length ? `<section class="lead-panel"><h3>Rental Invoices</h3>
           ${detailTable(['Invoice No.', 'Date', 'Amount', 'GST', 'Total', 'Status'], rentalInvoices.map((invoice) => [recordButton('invoices', invoice), esc(fmtDate(invoice.date)), esc(inr(invoice.billAmount || invoice.amount)), esc(inr(invoice.gstAmount)), esc(inr(invoice.totalAmount)), badge(invoice.status || 'Draft')]), '')}
@@ -3351,6 +3351,7 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
+    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, l: 'Rental Items', cols: (f.cols || []).map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col) } : f) };
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
