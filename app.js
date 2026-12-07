@@ -1120,7 +1120,7 @@
   }
   function lineRow(f, r, showAdd = false) {
     return `<div class="subrow" style="grid-template-columns:${gridCols(f)}">${f.cols.map((c) => {
-      const v = r[c.k] ?? ''; const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
+      const v = r[c.k] ?? (c.k === 'days' ? '1' : ''); const a = `class="l-${c.k}" aria-label="${esc(c.l)}"`;
       if (c.t === 'select') return `<select ${a}><option value=""></option>${c.o.map((o) => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       if (c.t === 'number') { const min = c.minFor ? Number(c.minFor(r)) : Number(c.min) || 0; return `<input ${a} type="number" step="any" inputmode="decimal" value="${esc(v)}"${min > 0 ? ` min="${min}"` : ''}>`; }
       if (c.t === 'computed') return `<output ${a} data-line-amount>${esc(inr(v) || '—')}</output>`;
