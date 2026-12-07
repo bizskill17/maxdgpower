@@ -692,6 +692,18 @@
   function rentalPendingReturnRows() {
     return rentalMaterialBalances().filter((row) => row.returnBalance > 0);
   }
+  function rentalPendingReturnLeadRows() {
+    const grouped = new Map();
+    rentalMaterialBalances().filter((row) => row.returnableIssued > 0).forEach((row) => {
+      const current = grouped.get(row.lead.id) || { lead: row.lead, issued: 0, returned: 0, balance: 0, lines: [] };
+      current.issued += Number(row.returnableIssued) || 0;
+      current.returned += Number(row.returned) || 0;
+      current.balance += Number(row.returnBalance) || 0;
+      if (row.returnBalance > 0) current.lines.push({ item: row.item, unit: row.unit || '', qty: row.returnBalance, remarks: '' });
+      grouped.set(row.lead.id, current);
+    });
+    return [...grouped.values()].filter((row) => row.balance > 0);
+  }
   function rentalPendingInvoiceRows() {
     const grouped = new Map();
     rentalMaterialBalances().filter((row) => row.invoiceBalance > 0).forEach((row) => {
@@ -707,8 +719,8 @@
   function rentalCount(view) {
     if (view === 'materials' || view === 'issueMaster') return rentalIssueRecords().length;
     if (view === 'returnMaster') return rentalReturnRecords().length;
-    if (view === 'pendingIssue') return rentalPendingIssueLeads().length + rentalPendingReturnRows().length;
-    if (view === 'pendingReturns') return rentalPendingReturnRows().length;
+    if (view === 'pendingIssue') return rentalPendingIssueLeads().length + rentalPendingReturnLeadRows().length;
+    if (view === 'pendingReturns') return rentalPendingReturnLeadRows().length;
     if (view === 'pendingInvoice') return rentalPendingInvoiceRows().length;
     return 0;
   }
@@ -761,11 +773,11 @@
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Material / Pending Item', 'Pending Qty', 'Status', 'Actions'];
         const awaitingIssue = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td>—</td><td>' + badge('Pending Issue') + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Material</button></td></tr>');
-        const awaitingReturn = rentalPendingReturnRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(fmtDate(row.lead.date)) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + esc(row.lead.visitTo || '—') + '</td><td>' + esc(row.item) + '</td><td>' + row.returnBalance + ' ' + esc(row.unit || '') + '</td><td>' + badge('Pending Return') + '</td><td><button class="btn btn-sm" data-rental-act="return" data-id="' + esc(row.lead.id) + '" data-item="' + esc(row.item) + '" data-unit="' + esc(row.unit) + '" data-qty="' + row.returnBalance + '">Return Material</button></td></tr>');
+        const awaitingReturn = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(fmtDate(row.lead.date)) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + esc(row.lead.visitTo || '—') + '</td><td>Materials pending return</td><td>' + row.balance + '</td><td>' + badge('Pending Return') + '</td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Materials</button></td></tr>');
         rows = [...awaitingIssue, ...awaitingReturn];
       } else if (view === 'pendingReturns') {
-        headers = ['Lead No.', 'Customer', 'Branch', 'Material', 'Unit', 'Issued Qty', 'Returned Qty', 'Balance Qty', 'Actions'];
-        rows = rentalPendingReturnRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + esc(row.item) + '</td><td>' + esc(row.unit || '—') + '</td><td>' + row.returnableIssued + '</td><td>' + row.returned + '</td><td><strong>' + row.returnBalance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return" data-id="' + esc(row.lead.id) + '" data-item="' + esc(row.item) + '" data-unit="' + esc(row.unit) + '" data-qty="' + row.returnBalance + '">Return Material</button></td></tr>');
+        headers = ['Lead No.', 'Customer', 'Branch', 'Issued Qty', 'Returned Qty', 'Balance Qty', 'Actions'];
+        rows = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Materials</button></td></tr>');
       } else {
         headers = ['Lead No.', 'Customer', 'Branch', 'Materials', 'Taxable Amount (₹)', 'Actions'];
         rows = rentalPendingInvoiceRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.lines.map((line) => esc(line.item) + ' × ' + line.qty).join('<br>') + '</td><td>' + row.amount.toFixed(2) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="invoice" data-id="' + esc(row.lead.id) + '">Create Invoice</button></td></tr>');
@@ -799,6 +811,10 @@
       const button = event.target.closest('[data-rental-act]'); if (!button) return;
       const lead = all('leads').find((row) => row.id === button.dataset.id); if (!lead) return;
       if (button.dataset.rentalAct === 'issue') return openForm('challans', null, { date: today(), jobNo: lead.no, customer: lead.customer, type: 'Rental', materialType: 'Issue', returnable: 'Yes', status: 'Dispatched', lines: '[]' }, '', false, null, 'Rental Material Issue');
+      if (button.dataset.rentalAct === 'return-all') {
+        const pending = rentalPendingReturnLeadRows().find((row) => row.lead.id === lead.id); if (!pending) return;
+        return openForm('challans', null, { date: today(), jobNo: lead.no, customer: lead.customer, type: 'Rental', materialType: 'Return', returnable: 'No', status: 'Returned', lines: JSON.stringify(pending.lines) }, '', false, null, 'Rental Material Return');
+      }
       if (button.dataset.rentalAct === 'return') {
         const line = { item: button.dataset.item, unit: button.dataset.unit || '', qty: button.dataset.qty, remarks: '' };
         return openForm('challans', null, { date: today(), jobNo: lead.no, customer: lead.customer, type: 'Rental', materialType: 'Return', returnable: 'No', status: 'Returned', lines: JSON.stringify([line]) }, '', false, null, 'Rental Material Return');
