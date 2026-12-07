@@ -109,9 +109,9 @@
         { k: 'code', l: 'Item code', t: 'text', hidden: true }, { k: 'category', l: 'Category', t: 'select', o: O.category, hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'price', l: 'Sale price (₹)', t: 'money', hidden: true }, { ...F.branch, hidden: true }, { k: 'stock', l: 'Stock on hand', t: 'number', hidden: true }],
       cols: ['name', 'hsn', 'uom', 'reorder'] },
 
-    rentalItems: { one: 'Rental Item', prefix: null, label: (r) => (r.code ? `${r.code} — ${r.name || ''}` : (r.name || '')),
-      fields: [{ k: 'name', l: 'Rental Item', t: 'text', req: true, wide: true }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom, req: true }, { k: 'code', l: 'Item Code', t: 'text' }],
-      cols: ['name', 'uom', 'code'] },
+    rentalItems: { one: 'Rental Item', prefix: null, label: (r) => r.name || '',
+      fields: [{ k: 'name', l: 'Rental Item', t: 'text', req: true, wide: true }, { k: 'uom', l: 'Unit', t: 'select', o: O.uom, req: true }],
+      cols: ['name', 'uom'] },
 
     purchaseOrders: { one: 'Purchase Order', prefix: 'PO', label: (r) => `${r.no} — ${r.vendor || ''}`,
       fields: [F.date, { k: 'vendor', l: 'Vendor', t: 'ref', ref: 'vendors', req: true }, F.branch, { k: 'items', l: 'Items', t: 'textarea', wide: true }, { k: 'amount', l: 'Amount (₹)', t: 'money' }, { k: 'grnNo', l: 'GRN / bill no', t: 'text', hint: 'Fill when material is received' }, st(['Draft', 'Ordered', 'Received (GRN)'])],
