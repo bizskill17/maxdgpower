@@ -722,7 +722,7 @@
     const draw = () => {
       let headers = [], rows = [];
       if (view === 'materials') {
-        headers = ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Material (Returned / Issued)', 'Issue By', 'Actions'];
+        headers = ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Total Returned / Issued', 'Issue By'];
         const balances = rentalMaterialBalances();
         rows = rentalIssueRecords().map((issue) => {
           const lead = rentalLeadForNo(issue.jobNo); if (!lead) return '';
@@ -733,9 +733,10 @@
             const issued = Number(line.qty) || 0; const returned = Number(balance.returned) || 0;
             return { line, issued, returned, balance: Math.max(0, issued - returned) };
           });
-          const materialSummary = details.map(({ line, issued, returned }) => esc(line.item || '—') + ' ' + returned + '/' + issued).join('<br>');
-          const detail = '<tr class="rental-issue-detail" hidden><td colspan="8"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Issue Qty</th><th>Return Qty</th><th>Balance Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (details.map(({ line, issued, returned, balance }) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + issued + '</td><td>' + returned + '</td><td>' + balance + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="6">No item details</td></tr>') + '</tbody></table></div></td></tr>';
-          return '<tr><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + materialSummary + '</td><td>' + esc(issue.issueBy || '—') + '</td><td class="acts"><span class="actbtns"><button class="ib" type="button" data-rental-view-issue title="View item details" aria-label="View item details">' + IC.view + '</button></span></td></tr>' + detail;
+          const totalIssued = details.reduce((sum, row) => sum + row.issued, 0);
+          const totalReturned = details.reduce((sum, row) => sum + row.returned, 0);
+          const detail = '<tr class="rental-issue-detail" hidden><td colspan="7"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Issue Qty</th><th>Return Qty</th><th>Balance Qty</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (details.map(({ line, issued, returned, balance }) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + issued + '</td><td>' + returned + '</td><td>' + balance + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="6">No item details</td></tr>') + '</tbody></table></div></td></tr>';
+          return '<tr data-rental-issue tabindex="0" aria-expanded="false" style="cursor:pointer"><td>' + esc(fmtDate(issue.date)) + '</td><td class="no">' + esc(issue.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + totalReturned + ' / ' + totalIssued + '</td><td>' + esc(issue.issueBy || '—') + '</td></tr>' + detail;
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
@@ -756,10 +757,10 @@
     main.innerHTML = '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div><div class="card"><div class="toolbar"><input class="search" id="rental-custom-search" type="search" placeholder="Search ' + esc(title.toLowerCase()) + '…" aria-label="Search ' + esc(title) + '"></div><div id="rental-custom-rows"></div></div>';
     main.querySelector('#rental-custom-search').addEventListener('input', draw);
     main.addEventListener('click', (event) => {
-      const viewIssue = event.target.closest('[data-rental-view-issue]');
-      if (viewIssue) {
-        const detail = viewIssue.closest('tr')?.nextElementSibling;
-        if (detail?.classList.contains('rental-issue-detail')) detail.hidden = !detail.hidden;
+      const issueRow = event.target.closest('tr[data-rental-issue]');
+      if (issueRow && !event.target.closest('button,a,input,select,textarea')) {
+        const detail = issueRow.nextElementSibling;
+        if (detail?.classList.contains('rental-issue-detail')) { detail.hidden = !detail.hidden; issueRow.setAttribute('aria-expanded', String(!detail.hidden)); }
         return;
       }
       const button = event.target.closest('[data-rental-act]'); if (!button) return;
