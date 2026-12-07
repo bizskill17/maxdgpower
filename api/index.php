@@ -88,7 +88,7 @@ function ensureStructuredTables(): void {
     $pdo = db();
     $sql = [
         "CREATE TABLE IF NOT EXISTS invoice_service_tasks (id INT AUTO_INCREMENT PRIMARY KEY, invoice_id VARCHAR(64) NOT NULL, sort_order INT NOT NULL DEFAULT 0, job_no VARCHAR(255), particular TEXT, assigned_date DATE, assignee VARCHAR(255), completed_date DATE, qty DECIMAL(15,3), rate DECIMAL(15,2), amount DECIMAL(15,2), remarks TEXT, INDEX idx_invoice_service_tasks_invoice (invoice_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-        "CREATE TABLE IF NOT EXISTS invoice_material_items (id INT AUTO_INCREMENT PRIMARY KEY, invoice_id VARCHAR(64) NOT NULL, sort_order INT NOT NULL DEFAULT 0, item VARCHAR(255), unit VARCHAR(255), qty DECIMAL(15,3), rate DECIMAL(15,2), amount DECIMAL(15,2), order_line_index INT, INDEX idx_invoice_material_items_invoice (invoice_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS invoice_material_items (id INT AUTO_INCREMENT PRIMARY KEY, invoice_id VARCHAR(64) NOT NULL, sort_order INT NOT NULL DEFAULT 0, item VARCHAR(255), unit VARCHAR(255), qty DECIMAL(15,3), rate DECIMAL(15,2), days DECIMAL(15,3), amount DECIMAL(15,2), order_line_index INT, INDEX idx_invoice_material_items_invoice (invoice_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS trading_order_dispatch_items (id INT AUTO_INCREMENT PRIMARY KEY, order_id VARCHAR(64) NOT NULL, sort_order INT NOT NULL DEFAULT 0, order_line_index INT, item VARCHAR(255), unit VARCHAR(255), order_qty DECIMAL(15,3), dispatched_qty DECIMAL(15,3), rate DECIMAL(15,2), amount DECIMAL(15,2), remarks TEXT, INDEX idx_trading_dispatch_items_order (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS trading_dispatch_batches (id INT AUTO_INCREMENT PRIMARY KEY, order_id VARCHAR(64) NOT NULL, sort_order INT NOT NULL DEFAULT 0, dispatch_date DATE, dispatch_by VARCHAR(255), challan_no VARCHAR(255), document VARCHAR(255), document_name VARCHAR(255), INDEX idx_trading_dispatch_batches_order (order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS trading_dispatch_batch_items (id INT AUTO_INCREMENT PRIMARY KEY, dispatch_batch_id INT NOT NULL, sort_order INT NOT NULL DEFAULT 0, order_line_index INT, item VARCHAR(255), unit VARCHAR(255), dispatched_qty DECIMAL(15,3), rate DECIMAL(15,2), amount DECIMAL(15,2), remarks TEXT, INDEX idx_dispatch_batch_items_batch (dispatch_batch_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -96,6 +96,8 @@ function ensureStructuredTables(): void {
         "CREATE TABLE IF NOT EXISTS company_settings (id INT PRIMARY KEY, company_name VARCHAR(360), logo VARCHAR(255)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
     foreach ($sql as $query) $pdo->exec($query);
+    $invoiceMaterialColumns = $pdo->query('SHOW COLUMNS FROM invoice_material_items')->fetchAll(PDO::FETCH_COLUMN, 0);
+    if (!in_array('days', $invoiceMaterialColumns, true)) $pdo->exec('ALTER TABLE invoice_material_items ADD COLUMN days DECIMAL(15,3) NULL AFTER rate');
 }
 function toDb(string $type, $v) {
     if ($v === null || $v === '' || is_array($v)) return null;
@@ -120,8 +122,8 @@ function saveStructured(string $ent, string $id, array $data): void {
         $ins = $pdo->prepare('INSERT INTO invoice_service_tasks (invoice_id, sort_order, job_no, particular, assigned_date, assignee, completed_date, qty, rate, amount, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach (jsonList($data['selectedItems'] ?? '') as $i => $row) if (is_array($row)) $ins->execute([$id, $i, $row['job']['no'] ?? ($data['jobNo'] ?? ''), $row['task'] ?? '', toDb('DATE', $row['assigned'] ?? null), $row['assignee'] ?? '', toDb('DATE', $row['completed'] ?? null), toDb('DECIMAL(15,3)', $row['qty'] ?? null), toDb('DECIMAL(15,2)', $row['rate'] ?? null), toDb('DECIMAL(15,2)', $row['amount'] ?? null), $row['remarks'] ?? '']);
         $pdo->prepare('DELETE FROM invoice_material_items WHERE invoice_id = ?')->execute([$id]);
-        $ins = $pdo->prepare('INSERT INTO invoice_material_items (invoice_id, sort_order, item, unit, qty, rate, amount, order_line_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-        foreach (jsonList($data['materialInvoiceLines'] ?? '') as $i => $row) if (is_array($row)) $ins->execute([$id, $i, $row['item'] ?? '', $row['unit'] ?? '', toDb('DECIMAL(15,3)', $row['qty'] ?? null), toDb('DECIMAL(15,2)', $row['rate'] ?? null), toDb('DECIMAL(15,2)', $row['amount'] ?? null), $row['lineIndex'] ?? null]);
+        $ins = $pdo->prepare('INSERT INTO invoice_material_items (invoice_id, sort_order, item, unit, qty, rate, days, amount, order_line_index) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        foreach (jsonList($data['materialInvoiceLines'] ?? '') as $i => $row) if (is_array($row)) $ins->execute([$id, $i, $row['item'] ?? '', $row['unit'] ?? '', toDb('DECIMAL(15,3)', $row['qty'] ?? null), toDb('DECIMAL(15,2)', $row['rate'] ?? null), toDb('DECIMAL(15,3)', $row['days'] ?? null), toDb('DECIMAL(15,2)', $row['amount'] ?? null), $row['lineIndex'] ?? null]);
     } elseif ($ent === 'counterSales') {
         $pdo->prepare('DELETE FROM trading_order_dispatch_items WHERE order_id = ?')->execute([$id]);
         $ins = $pdo->prepare('INSERT INTO trading_order_dispatch_items (order_id, sort_order, order_line_index, item, unit, order_qty, dispatched_qty, rate, amount, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -142,7 +144,7 @@ function hydrateStructured(string $ent, string $id, array &$record): void {
     $pdo = db();
     if ($ent === 'invoices') {
         $st = $pdo->prepare('SELECT * FROM invoice_service_tasks WHERE invoice_id = ? ORDER BY sort_order'); $st->execute([$id]); $record['selectedItems'] = json_encode(array_map(fn($r) => ['task' => $r['particular'] ?? '', 'assigned' => $r['assigned_date'] ?? '', 'assignee' => $r['assignee'] ?? '', 'completed' => $r['completed_date'] ?? '', 'qty' => $r['qty'] ?? '', 'rate' => $r['rate'] ?? '', 'amount' => $r['amount'] ?? '', 'remarks' => $r['remarks'] ?? '', 'job' => ['no' => $r['job_no'] ?? '']], $st->fetchAll()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $st = $pdo->prepare('SELECT * FROM invoice_material_items WHERE invoice_id = ? ORDER BY sort_order'); $st->execute([$id]); $record['materialInvoiceLines'] = json_encode(array_map(fn($r) => ['item' => $r['item'] ?? '', 'unit' => $r['unit'] ?? '', 'qty' => $r['qty'] ?? '', 'rate' => $r['rate'] ?? '', 'amount' => $r['amount'] ?? '', 'lineIndex' => $r['order_line_index']], $st->fetchAll()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $st = $pdo->prepare('SELECT * FROM invoice_material_items WHERE invoice_id = ? ORDER BY sort_order'); $st->execute([$id]); $record['materialInvoiceLines'] = json_encode(array_map(fn($r) => ['item' => $r['item'] ?? '', 'unit' => $r['unit'] ?? '', 'qty' => $r['qty'] ?? '', 'rate' => $r['rate'] ?? '', 'days' => $r['days'] ?? '', 'amount' => $r['amount'] ?? '', 'lineIndex' => $r['order_line_index']], $st->fetchAll()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     } elseif ($ent === 'amcContracts') {
         $st = $pdo->prepare('SELECT * FROM amc_completed_visits WHERE contract_id = ? ORDER BY sort_order'); $st->execute([$id]); $record['completedVisits'] = json_encode(array_map(fn($r) => ['scheduledDate' => $r['scheduled_date'] ?? '', 'completedDate' => $r['completed_date'] ?? '', 'updatedBy' => $r['updated_by'] ?? ''], $st->fetchAll()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
