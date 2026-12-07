@@ -2895,7 +2895,8 @@
     if (lead.type === 'Trading') return !all('counterSales').some((order) => matchesNo(order.leadNo, lead.no));
     if (lead.type === 'Rental') {
       const hasIssuedMaterial = all('challans').some((issue) => issue.type === 'Rental' && issue.materialType !== 'Return' && issue.status !== 'Cancelled' && matchesNo(issue.jobNo, lead.no));
-      return !hasIssuedMaterial && !lead.jobNo && !leadJobs(lead).length;
+      const hasRentalInvoice = all('invoices').some((invoice) => invoice.source === 'Rental' && matchesNo(invoice.jobNo, lead.no));
+      return !hasIssuedMaterial && !hasRentalInvoice && !lead.jobNo && !leadJobs(lead).length;
     }
     return !lead.jobNo && !leadJobs(lead).length;
   }
