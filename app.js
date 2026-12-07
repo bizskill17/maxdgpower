@@ -69,7 +69,7 @@
       invoiceOn: null },
 
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text', hidden: true }, { k: 'cnNo', l: 'CN No.', t: 'text', hidden: true },
+      fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text', hidden: true }, { k: 'cnNo', l: 'CN No.', t: 'text', hidden: true }, { k: 'issueBy', l: 'Issue By', t: 'ref', ref: 'users', req: true, hidden: true },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
         { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { k: 'materialType', l: 'Material Type', t: 'select', o: ['Issue', 'Return'], def: 'Issue', hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'], noChips: true },
@@ -3122,6 +3122,10 @@
     if (['challans', 'invoices'].includes(ent)) {
       const jobEntity = jobDocumentEntity(ent, data);
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
+    }
+    if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') {
+      if (!data.issueBy) data.issueBy = ME?.name || ME?.username || '';
+      cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'date' ? { ...f, req: true } : f.k === 'issueBy' ? { ...f, hidden: false } : f) };
     }
     if (ent === 'amcContracts' && !rec && data.customer) {
       const customer = all('customers').find((entry) => entry.name === data.customer);
