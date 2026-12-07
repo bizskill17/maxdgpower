@@ -71,7 +71,7 @@
     challans: { one: 'Delivery Challan', prefix: 'DC', label: (r) => `${r.no} — ${r.customer || ''}`,
       fields: [F.date, { k: 'jobNo', l: 'Job No.', t: 'ref', ref: 'serviceJobs', req: true }, { ...F.customer, l: 'Client Name', lockBy: 'jobNo', lockAlways: true }, { k: 'dispatch', l: 'Dispatch Through', t: 'text', hidden: true }, { k: 'cnNo', l: 'CN No.', t: 'text', hidden: true }, { k: 'issueBy', l: 'Issue By', t: 'ref', ref: 'users', req: true, hidden: true },
         { k: 'lines', l: 'Items', t: 'lines', wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 3 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1 }, { k: 'remarks', l: 'Remarks', t: 'text', w: 2.5 }] },
-        { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { k: 'materialType', l: 'Material Type', t: 'select', o: ['Issue', 'Return'], def: 'Issue', hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned']), hidden: true }],
+        { k: 'type', l: 'Challan type', t: 'select', o: ['Service', 'Parts', 'Trading', 'Rental'], def: 'Service', hidden: true }, { k: 'items', l: 'Items / DG set', t: 'textarea', hidden: true }, { k: 'returnable', l: 'Returnable', t: 'select', o: ['No', 'Yes'], hidden: true }, { k: 'materialType', l: 'Material Type', t: 'select', o: ['Issue', 'Return'], def: 'Issue', hidden: true }, { ...st(['Draft', 'Dispatched', 'Delivered', 'Returned', 'Cancelled']), hidden: true }],
       cols: ['no', 'date', 'jobNo', 'customer', 'dispatch', 'cnNo', 'lines'], noChips: true },
 
     fsr: { one: 'Field Service Report', prefix: 'FSR', label: (r) => `${r.no} — ${r.jobNo || ''}`,
@@ -662,7 +662,7 @@
       if (!map.has(key)) map.set(key, { lead, item: line.item || '—', unit: line.unit || '', issued: 0, returned: 0, invoiced: 0, returnableIssued: 0, rate: 0 });
       return map.get(key);
     };
-    all('challans').filter((row) => row.type === 'Rental').forEach((row) => {
+    all('challans').filter((row) => row.type === 'Rental' && row.status !== 'Cancelled').forEach((row) => {
       const lead = rentalLeadForNo(row.jobNo); if (!lead) return;
       const lines = parseLines(row.lines);
       (lines.length ? lines : [{ item: row.items || '', qty: 0, unit: '' }]).forEach((line) => {
@@ -686,7 +686,7 @@
     return [...map.values()].map((row) => Object.assign(row, { returnBalance: Math.max(0, row.returnableIssued - row.returned), invoiceBalance: Math.max(0, row.issued - row.returned - row.invoiced) }));
   }
   function rentalPendingIssueLeads() {
-    const issued = new Set(rentalIssueRecords().map((row) => rentalLeadForNo(row.jobNo)).filter(Boolean).map((lead) => lead.id));
+    const issued = new Set(rentalIssueRecords().filter((row) => row.status !== 'Cancelled').map((row) => rentalLeadForNo(row.jobNo)).filter(Boolean).map((lead) => lead.id));
     return all('leads').filter((lead) => lead.type === 'Rental' && !!String(lead.visitTo || '').trim() && lead.status !== 'Cancelled' && !issued.has(lead.id));
   }
   function rentalPendingReturnRows() {
@@ -747,7 +747,7 @@
       } else if (view === 'issueMaster' || view === 'returnMaster') {
         const issuing = view === 'issueMaster';
         const records = issuing ? rentalIssueRecords() : rentalReturnRecords();
-        headers = issuing ? ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Issue Qty', 'Issue By'] : ['Return Date', 'Return No.', 'Lead No.', 'Customer', 'Branch', 'Return Qty'];
+        headers = issuing ? ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Issue Qty', 'Issue By', 'Actions'] : ['Return Date', 'Return No.', 'Lead No.', 'Customer', 'Branch', 'Return Qty', 'Actions'];
         rows = records.map((record) => {
           const lead = rentalLeadForNo(record.jobNo); if (!lead) return '';
           let lines = parseLines(record.lines);
@@ -755,7 +755,8 @@
           const totalQty = lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
           const detail = '<tr class="rental-issue-detail" hidden><td colspan="' + headers.length + '"><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>' + (issuing ? 'Issue Qty' : 'Return Qty') + '</th><th>Unit</th><th>Remarks</th></tr></thead><tbody>' + (lines.map((line) => '<tr><td>' + esc(line.item || '—') + '</td><td>' + esc(line.qty ?? '') + '</td><td>' + esc(line.unit || '—') + '</td><td>' + esc(line.remarks || line.remark || '') + '</td></tr>').join('') || '<tr><td colspan="4">No item details</td></tr>') + '</tbody></table></div></td></tr>';
           const firstCells = '<td>' + esc(fmtDate(record.date)) + '</td><td class="no">' + esc(record.no || '') + '</td><td>' + esc(lead.no) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + totalQty + '</td>';
-          return '<tr data-rental-master-row tabindex="0" aria-expanded="false" style="cursor:pointer">' + firstCells + (issuing ? '<td>' + esc(record.issueBy || '—') + '</td>' : '') + '</tr>' + detail;
+          const actions = record.status === 'Cancelled' ? '<td><span class="badge badge-cancelled">Cancelled</span></td>' : '<td class="acts"><span class="actbtns"><button class="ib" type="button" data-rental-record-act="edit" data-id="' + esc(record.id) + '" title="Edit" aria-label="Edit ' + esc(record.no || '') + '">' + IC.edit + '</button><button class="ib ib-del" type="button" data-rental-record-act="cancel" data-id="' + esc(record.id) + '" title="Cancel" aria-label="Cancel ' + esc(record.no || '') + '">×</button></span></td>';
+          return '<tr data-rental-master-row tabindex="0" aria-expanded="false" style="cursor:pointer">' + firstCells + (issuing ? '<td>' + esc(record.issueBy || '—') + '</td>' : '') + actions + '</tr>' + detail;
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
@@ -781,6 +782,17 @@
         const detail = issueRow.nextElementSibling;
         if (detail?.classList.contains('rental-issue-detail')) { detail.hidden = !detail.hidden; issueRow.setAttribute('aria-expanded', String(!detail.hidden)); }
         return;
+      }
+      const recordAction = event.target.closest('[data-rental-record-act]');
+      if (recordAction) {
+        const record = all('challans').find((row) => row.id === recordAction.dataset.id); if (!record) return;
+        if (recordAction.dataset.rentalRecordAct === 'edit') return openForm('challans', record.id, null, '', false, null, record.materialType === 'Return' ? 'Edit Rental Material Return' : 'Edit Rental Material Issue');
+        if (recordAction.dataset.rentalRecordAct === 'cancel') {
+          if (record.status === 'Cancelled') return;
+          if (!window.confirm('Cancel rental material ' + (record.no || '') + '?')) return;
+          update('challans', record.id, { status: 'Cancelled', cancelDate: today(), cancelBy: ME?.name || ME?.username || '' });
+          toast('Rental material ' + (record.no || '') + ' cancelled'); draw(); return;
+        }
       }
       const button = event.target.closest('[data-rental-act]'); if (!button) return;
       const lead = all('leads').find((row) => row.id === button.dataset.id); if (!lead) return;
