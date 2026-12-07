@@ -3317,6 +3317,7 @@
     const linkedLead = showJobDetails && (byNoPrefix('leads', rec.leadNo)
       || (!rec.leadNo && all('leads').find((lead) => matchesNo(lead.jobNo, rec.no))));
     const data = rec ? { ...rec } : { ...(seed || {}) };
+    // Keep the Service quote choice available in its lead form and default existing records to No.
     if (ent === 'leads' && data.type === 'Service') { if (data.quoteRequired == null || data.quoteRequired === '') data.quoteRequired = 'No'; cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'quoteRequired' ? { ...f, showIf: { k: 'type', v: 'Service' } } : f) }; } 
     if (ent === 'leads' && data.type === 'Trading') cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'followUpRemarks') };
     if (ent === 'leads' && !rec && !data.type) {
