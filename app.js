@@ -1139,6 +1139,15 @@
     });
     const totalEl = root.querySelector('#f_items_total'); if (totalEl) totalEl.textContent = inr(total) || '₹ 0.00';
   }
+  function refreshRentalIssueAmounts(root) {
+    root.querySelectorAll('#f_lines .subrow').forEach((row) => {
+      const qty = Number(row.querySelector('.l-qty')?.value) || 0;
+      const rate = Number(row.querySelector('.l-rate')?.value) || 0;
+      const days = Number(row.querySelector('.l-days')?.value) || 0;
+      const amount = Math.round(qty * rate * days * 100) / 100;
+      const output = row.querySelector('[data-line-amount]'); if (output) output.textContent = inr(amount) || '₹ 0.00';
+    });
+  }
   const MAX_PHOTOS = 5;
   function photoThumbs(list) {
     return list.map((src, i) => `<span class="thumb"><button type="button" class="tview" data-photo="${i}" aria-label="View photo ${i + 1}"><img src="${esc(src)}" alt=""></button><button type="button" class="tdel" data-photodel="${i}" aria-label="Remove photo ${i + 1}">×</button></span>`).join('');
@@ -2823,7 +2832,7 @@
             }
           }
         }
-        vals[f.k] = JSON.stringify(lineRows.map((row) => { const o = {}; f.cols.filter((c) => c.t !== 'computed').forEach((c) => { o[c.k] = row.querySelector('.l-' + c.k).value.trim(); }); return o; }).filter((o) => Object.values(o).some(Boolean)));
+        vals[f.k] = JSON.stringify(lineRows.map((row) => { const o = {}; f.cols.forEach((c) => { if (c.t === 'computed' && c.k === 'amount') { const qty = Number(row.querySelector('.l-qty')?.value) || 0; const rate = Number(row.querySelector('.l-rate')?.value) || 0; const days = Number(row.querySelector('.l-days')?.value) || 1; o[c.k] = (Math.round(qty * rate * days * 100) / 100).toFixed(2); } else if (c.t !== 'computed') o[c.k] = row.querySelector('.l-' + c.k)?.value.trim() || ''; }); return o; }).filter((o) => Object.values(o).some(Boolean)));
       }
       else if (f.t === 'subtasks') vals[f.k] = JSON.stringify([...el.querySelectorAll('.subrow')].map((r) => ({ task: r.querySelector('.s-task').value.trim(), assigned: r.querySelector('.s-assigned').value, assignee: r.querySelector('.s-who').value, completed: r.querySelector('.s-done').value, rate: r.querySelector('.s-rate').value.trim(), qty: r.querySelector('.s-qty').value.trim() || '1', amount: Math.round((Number(r.querySelector('.s-rate').value) || 0) * (Number(r.querySelector('.s-qty').value) || 1) * 100) / 100, remarks: r.querySelector('.s-rem').value.trim(), photos: JSON.parse(r.querySelector('.s-photos').value || '[]') })).filter((t) => t.task || t.assignee || t.rate || t.photos.length));
       else if (f.t === 'multiref') vals[f.k] = [...el.querySelectorAll('input:checked')].map((c) => c.value).join(', ');
@@ -3357,7 +3366,11 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
-    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', l: 'Rental Items', cols: (f.cols || []).map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col) } : f) };
+    if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', l: 'Rental Items', cols: data.materialType === 'Issue' ? [
+      ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
+      { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.6 },
+      ...f.cols.filter((col) => col.k === 'unit' || col.k === 'remarks')
+    ] : f.cols.map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col) } : f) };
     if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Return') {
       cfg = { ...cfg, fields: cfg.fields.filter((f) => f.k !== 'rentalReturnInfo') };
     }
@@ -3485,7 +3498,7 @@
         const u = row.querySelector('.l-unit'); if (u && it.uom) u.value = it.uom; row.querySelector('.l-qty') && row.querySelector('.l-qty').focus();
       }); }
       const ln = e.target.closest('[data-line]');
-      if (ln) { if (ln.dataset.line === 'add') { const f = cfg.fields.find((x) => x.k === ln.dataset.field); const box = ln.closest('.subs'); const l = box && box.querySelector('.sublist'); if (!f || !l) return; l.querySelectorAll('.order-add-item').forEach((b) => b.remove()); l.insertAdjacentHTML('beforeend', lineRow(f, {}, !!f.orderItems)); l.lastElementChild.querySelector('input,select,textarea').focus(); } else { ln.closest('.subrow').remove(); } if (ent === 'counterSales') refreshOrderTotals(wrap); return; }
+      if (ln) { if (ln.dataset.line === 'add') { const f = cfg.fields.find((x) => x.k === ln.dataset.field); const box = ln.closest('.subs'); const l = box && box.querySelector('.sublist'); if (!f || !l) return; l.querySelectorAll('.order-add-item').forEach((b) => b.remove()); l.insertAdjacentHTML('beforeend', lineRow(f, {}, !!f.orderItems)); l.lastElementChild.querySelector('input,select,textarea').focus(); } else { ln.closest('.subrow').remove(); } if (ent === 'counterSales') refreshOrderTotals(wrap); if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap); return; }
       const sub = e.target.closest('[data-sub]');
       if (sub) { if (sub.dataset.sub === 'add') { const l = sub.parentElement.querySelector('.sublist'); l.insertAdjacentHTML('beforeend', subRow({})); l.lastElementChild.querySelector('.s-task').focus(); } else { const row = sub.closest('.subrow'); if (row.classList.contains('task-billed')) { toast('This task has been invoiced and cannot be deleted.'); return; } const name = row.querySelector('.s-task').value; if (!name || window.confirm(`Delete job item "${name}"?`)) { row.remove(); toast('Job item removed — tap Save to keep the change'); } } return; }
       const plus = e.target.closest('[data-qa]');
@@ -3560,9 +3573,10 @@
         if (event.target === type) syncTradingFields();
       });
     }
-    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * 100) / 100).toFixed(2); } if (e.target.closest('[data-invoice-task]') && (e.target.classList.contains('invoice-task-qty') || e.target.classList.contains('invoice-task-rate'))) { const row = e.target.closest('[data-invoice-task]'); const tasks = parseSubs(cur.selectedItems || '[]'); const task = tasks[Number(row.dataset.invoiceTask)]; if (task) { task.qty = row.querySelector('.invoice-task-qty').value; task.rate = row.querySelector('.invoice-task-rate').value; task.amount = taskAmount(task); cur.selectedItems = JSON.stringify(tasks); row.querySelector('.invoice-task-amount').textContent = task.amount.toFixed(2); } } if (e.target.closest('#f_subtasks .subrow') && (e.target.classList.contains('s-qty') || e.target.classList.contains('s-rate'))) { const row = e.target.closest('.subrow'); row.querySelector('.s-amount').textContent = (Math.round((Number(row.querySelector('.s-rate').value) || 0) * (Number(row.querySelector('.s-qty').value) || 0) * 100) / 100).toFixed(2); } if (ent === 'invoices') { if (e.target.id === 'f_roundOff') manualRoundOff = true; refreshInvoiceTotals(); } }); requestAnimationFrame(() => growAll(wrap));
+    wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * 100) / 100).toFixed(2); } if (e.target.closest('[data-invoice-task]') && (e.target.classList.contains('invoice-task-qty') || e.target.classList.contains('invoice-task-rate'))) { const row = e.target.closest('[data-invoice-task]'); const tasks = parseSubs(cur.selectedItems || '[]'); const task = tasks[Number(row.dataset.invoiceTask)]; if (task) { task.qty = row.querySelector('.invoice-task-qty').value; task.rate = row.querySelector('.invoice-task-rate').value; task.amount = taskAmount(task); cur.selectedItems = JSON.stringify(tasks); row.querySelector('.invoice-task-amount').textContent = task.amount.toFixed(2); } } if (e.target.closest('#f_subtasks .subrow') && (e.target.classList.contains('s-qty') || e.target.classList.contains('s-rate'))) { const row = e.target.closest('.subrow'); row.querySelector('.s-amount').textContent = (Math.round((Number(row.querySelector('.s-rate').value) || 0) * (Number(row.querySelector('.s-qty').value) || 0) * 100) / 100).toFixed(2); } if (ent === 'invoices') { if (e.target.id === 'f_roundOff') manualRoundOff = true; refreshInvoiceTotals(); } }); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
     if (ent === 'counterSales') refreshOrderTotals(wrap);
+    if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap);
     if (readOnly) { wrap.querySelectorAll('#frm input, #frm select, #frm textarea').forEach((el) => { el.disabled = true; }); wrap.querySelector('.x').focus(); }
     wrap.addEventListener('change', (e) => {
       if (e.target.id && e.target.id.startsWith('f_')) onLinkChange(ent, e.target.id.slice(2), e.target.value, data);
