@@ -801,6 +801,7 @@
     return '<section class="fld wide"><label>Issued materials</label><div class="tbl-wrap"><table class="cards"><thead><tr><th>Material</th><th>Unit</th><th>Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>' + body + '</tbody></table></div></section>';
   }
   function viewRentalCustom(main, item) {
+    let page = 1; const pageSize = 20;
     const view = item.rentalView;
     const title = view === 'materials' ? 'Rental' : view === 'issueMaster' ? 'Issue Master' : view === 'returnMaster' ? 'Return Master' : view === 'pendingIssue' ? 'Pending Rental Issue' : view === 'pendingReturns' ? 'Pending Rental Returns' : 'Pending Invoice';
     let rentalCustomer = '', rentalBranch = '', rentalSource = '', rentalFrom = '', rentalTo = '', rentalGroup = '';
@@ -859,12 +860,15 @@
       }
       const term = (main.querySelector('#rental-custom-search').value || '').trim().toLowerCase();
       const filtered = rows.filter((html) => !term || html.replace(/<[^>]*>/g, ' ').toLowerCase().includes(term));
+      page = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+      const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
       main.querySelector('#rental-custom-rows').innerHTML = filtered.length
-        ? '<div class="tbl-wrap"><table class="cards"><thead><tr>' + headers.map((head) => '<th>' + esc(head) + '</th>').join('') + '</tr></thead><tbody>' + filtered.join('') + '</tbody></table></div>'
+        ? '<div class="tbl-wrap"><table class="cards"><thead><tr>' + headers.map((head) => '<th>' + esc(head) + '</th>').join('') + '</tr></thead><tbody>' + visible.join('') + '</tbody></table></div>' + paginationHtml(filtered.length, page, pageSize)
         : '<div class="empty"><h3>' + (rows.length ? 'No matches' : 'Nothing pending') + '</h3><p>' + (rows.length ? 'Try another search.' : 'New records will appear here when they reach this step.') + '</p></div>';
     };
     main.innerHTML = '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div><div class="card"><div class="toolbar"><input class="search" id="rental-custom-search" type="search" placeholder="Search ' + esc(title.toLowerCase()) + '…" aria-label="Search ' + esc(title) + '"></div><div id="rental-custom-rows"></div></div>';
-    main.querySelector('#rental-custom-search').addEventListener('input', draw);
+    main.querySelector('#rental-custom-search').addEventListener('input', () => { page = 1; draw(); });
+    main.querySelector('#rental-custom-rows').addEventListener('click', (event) => { const btn = event.target.closest('[data-page]'); if (btn) { page = Number(btn.dataset.page); draw(); } });
     const button = document.createElement('button'); button.type = 'button'; button.className = 'task-filter-toggle'; button.style.marginLeft = 'auto'; button.textContent = '⚙'; button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false'); main.querySelector('.toolbar').append(button);
     const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
     const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true;
@@ -874,8 +878,8 @@
     main.append(backdrop, panel);
     const open = (on) => { panel.hidden = !on; backdrop.hidden = !on; button.setAttribute('aria-expanded', String(on)); };
     button.addEventListener('click', () => open(true)); backdrop.addEventListener('click', () => open(false)); panel.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', () => open(false)));
-    panel.addEventListener('change', () => { const v = (key) => panel.querySelector('[data-filter="' + key + '"]').value; rentalCustomer = v('customer'); rentalBranch = v('branch'); rentalSource = v('source'); rentalGroup = v('group'); rentalFrom = v('from'); rentalTo = v('to'); draw(); });
-    panel.querySelector('[data-clear]').addEventListener('click', () => { panel.querySelectorAll('[data-filter]').forEach((el) => { el.value = ''; }); rentalCustomer = rentalBranch = rentalSource = rentalGroup = rentalFrom = rentalTo = ''; draw(); });
+    panel.addEventListener('change', () => { const v = (key) => panel.querySelector('[data-filter="' + key + '"]').value; rentalCustomer = v('customer'); rentalBranch = v('branch'); rentalSource = v('source'); rentalGroup = v('group'); rentalFrom = v('from'); rentalTo = v('to'); page = 1; draw(); });
+    panel.querySelector('[data-clear]').addEventListener('click', () => { panel.querySelectorAll('[data-filter]').forEach((el) => { el.value = ''; }); rentalCustomer = rentalBranch = rentalSource = rentalGroup = rentalFrom = rentalTo = ''; page = 1; draw(); });
     main.addEventListener('click', (event) => {
       const issueRow = event.target.closest('tr[data-rental-issue], tr[data-rental-master-row]');
       if (issueRow && !event.target.closest('button,a,input,select,textarea')) {
