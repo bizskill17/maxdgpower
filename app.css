@@ -642,4 +642,12 @@ td.nowrap-value,td.no,td[data-label*="Date"],td[data-label*="No."],td[data-label
 #f_jobInfo .invoice-item-table input,#f_jobInfo .invoice-item-table select{min-width:78px;width:100%;box-sizing:border-box}
 #f_jobInfo .invoice-item-table .invoice-task-gst,#f_jobInfo .invoice-item-table .material-invoice-gst{min-width:82px}
 .jobinfo .data-table .material-invoice-gst{min-width:86px;width:100%;box-sizing:border-box}
+.rental-invoice-table-wrap{max-width:100%;overflow-x:auto}
+.rental-invoice-table{width:100%;min-width:1220px;table-layout:fixed;border-collapse:collapse}
+.rental-invoice-table th{font-size:11px;letter-spacing:0;white-space:nowrap;padding:8px}
+.rental-invoice-table td{padding:6px 8px;vertical-align:middle;overflow-wrap:normal}
+.rental-invoice-table input,.rental-invoice-table select{display:block;width:100%;min-width:0;box-sizing:border-box;min-height:36px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 9px;background:#fff}
+.rental-invoice-table input[readonly]{background:#e9ebee}
+.jobinfo .rental-invoice-table .material-invoice-gst{min-width:0}
+.rental-invoice-table .material-invoice-amount,.rental-invoice-table .material-invoice-gst-amount,.rental-invoice-table .material-invoice-total{white-space:nowrap;text-align:right}
 #f_jobInfo .invoice-task-amount,#f_jobInfo .invoice-task-gst-amount,#f_jobInfo .invoice-task-total,#f_jobInfo .material-invoice-gst-amount,#f_jobInfo .material-invoice-total{white-space:nowrap;text-align:right;background:#f1f5f9}
