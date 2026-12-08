@@ -3293,6 +3293,7 @@
     const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs.').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
     const escapePdf = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
     const money = (value) => (Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rentalPdf = invoice.source === 'Rental';
     const words = (value) => {
       const units = ['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
       const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
@@ -3322,7 +3323,7 @@
     };
     const line = (x1, y1, x2, y2, width = 0.8) => { commands.push(width + ' w ' + x1 + ' ' + y1 + ' m ' + x2 + ' ' + y2 + ' l S\n'); };
     const box = (x, bottom, width, height) => { commands.push('0.8 w ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re S\n'); };
-    const left = 40, right = 555, columns = [75, 225, 260, 315, 375, 419, 485], tableTop = 555;
+    const left = 40, right = 555, columns = rentalPdf ? [75, 225, 260, 310, 350, 400, 445, 500] : [75, 225, 260, 315, 375, 419, 485], tableTop = 555;
     const cell = (top, height, dividers = columns) => {
       box(left, top - height, right - left, height);
       dividers.forEach((x) => line(x, top - height, x, top));
@@ -3342,7 +3343,7 @@
       chunks.slice(0, 3).forEach((row, i) => text(row.trim(), 297.5, 640 - i * 14, 9, false, 'center'));
       if (customer?.gstin) text('GSTIN/UIN: ' + customer.gstin, 297.5, 593, 9, false, 'center');
       cell(tableTop, 25);
-      [['Sl No.',57],['Particulars',150],['Qty',242],['Rate',287],['Amount',345],['GST %',397],['GST Amount',452],['Total',520]]
+      (rentalPdf ? [['Sl No.',57],['Particulars',150],['Qty',242],['Rate',285],['Days',330],['Amount',375],['GST %',423],['GST Amount',472],['Total',528]] : [['Sl No.',57],['Particulars',150],['Qty',242],['Rate',287],['Amount',345],['GST %',397],['GST Amount',452],['Total',520]])
         .forEach(([label, x]) => text(label, x, tableTop - 17, 7.2, true, 'center'));
       y = tableTop - 25;
     };
@@ -3352,19 +3353,29 @@
       pages.push(commands.join(''));
     };
     let serial = 0;
-    const itemRow = (particular, qty, rate, amount, gstRate, gstAmount) => {
+    const itemRow = (particular, qty, rate, amount, gstRate, gstAmount, days = '') => {
       if (y < 205) { finishPage(); startPage(); }
       cell(y, 24);
       const tax = gstAmount == null ? Math.round(amount * gstRate) / 100 : gstAmount;
       text(String(++serial), 57, y - 16, 8, false, 'center');
       const label = ascii(particular);
       text(label.length > 29 ? label.slice(0, 26) + '...' : label, 81, y - 16, 8);
-      text(String(qty), 254, y - 16, 8, false, 'right');
-      text(money(rate), 310, y - 16, 8, false, 'right');
-      text(money(amount), 370, y - 16, 8, false, 'right');
-      text(gstRate + '%', 414, y - 16, 8, false, 'right');
-      text(money(tax), 480, y - 16, 8, false, 'right');
-      text(money(amount + tax), 550, y - 16, 8, false, 'right');
+      if (rentalPdf) {
+        text(String(qty), 254, y - 16, 8, false, 'right');
+        text(money(rate), 304, y - 16, 8, false, 'right');
+        text(String(days || ''), 342, y - 16, 8, false, 'right');
+        text(money(amount), 394, y - 16, 8, false, 'right');
+        text(gstRate + '%', 438, y - 16, 8, false, 'right');
+        text(money(tax), 493, y - 16, 8, false, 'right');
+        text(money(amount + tax), 550, y - 16, 8, false, 'right');
+      } else {
+        text(String(qty), 254, y - 16, 8, false, 'right');
+        text(money(rate), 310, y - 16, 8, false, 'right');
+        text(money(amount), 370, y - 16, 8, false, 'right');
+        text(gstRate + '%', 414, y - 16, 8, false, 'right');
+        text(money(tax), 480, y - 16, 8, false, 'right');
+        text(money(amount + tax), 550, y - 16, 8, false, 'right');
+      }
       y -= 24;
     };
     startPage();
@@ -3381,7 +3392,7 @@
     materials.forEach((material) => {
       const qty = Number(material.qty) || 0, rate = Number(material.rate) || 0;
       const amount = Number(material.amount) || qty * rate * (Number(material.days) || 1);
-      itemRow(material.item || 'Material', qty, rate, amount, Number(material.gstRate ?? (invoice.gstRate || (invoice.source === 'Service' ? 18 : 0))));
+      itemRow(material.item || 'Material', qty, rate, amount, Number(material.gstRate ?? (invoice.gstRate || (invoice.source === 'Service' ? 18 : 0))), undefined, material.days || '');
     });
     const amount = Number(invoice.billAmount) || 0;
     const rate = Number(invoice.gstRate) || 0;
