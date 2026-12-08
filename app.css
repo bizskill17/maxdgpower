@@ -629,3 +629,12 @@ td.nowrap-value,td.no,td[data-label*="Date"],td[data-label*="No."],td[data-label
 .org-settings-form #org-logo-preview:empty{display:none}
 .org-settings-form #org-settings-message{min-height:20px;margin:12px 0}
 @media(max-width:560px){.org-settings-form.authcard{padding:16px}.org-settings-row{grid-template-columns:1fr}.org-settings-row>label{padding:9px 12px 0}.org-settings-control{border-left:0;padding:8px 12px 12px}}
+
+/* Service invoice item GST */
+#f_jobInfo{max-width:100%;overflow-x:auto}
+#f_jobInfo .invoice-item-table{min-width:1120px}
+#f_jobInfo .invoice-item-table th{white-space:nowrap}
+#f_jobInfo .invoice-item-table td{vertical-align:middle}
+#f_jobInfo .invoice-item-table input,#f_jobInfo .invoice-item-table select{min-width:78px;width:100%;box-sizing:border-box}
+#f_jobInfo .invoice-item-table .invoice-task-gst,#f_jobInfo .invoice-item-table .material-invoice-gst{min-width:82px}
+#f_jobInfo .invoice-task-amount,#f_jobInfo .invoice-task-gst-amount,#f_jobInfo .invoice-task-total,#f_jobInfo .material-invoice-gst-amount,#f_jobInfo .material-invoice-total{white-space:nowrap;text-align:right;background:#f1f5f9}
