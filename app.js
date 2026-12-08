@@ -3363,7 +3363,7 @@
       if (rentalPdf) {
         text(String(qty), 254, y - 16, 8, false, 'right');
         text(money(rate), 304, y - 16, 8, false, 'right');
-        text(String(days || ''), 342, y - 16, 8, false, 'right');
+        text(days === '' || days == null ? '' : Number(days).toLocaleString('en-IN', { maximumFractionDigits: 0 }), 342, y - 16, 8, false, 'right');
         text(money(amount), 394, y - 16, 8, false, 'right');
         text(gstRate + '%', 438, y - 16, 8, false, 'right');
         text(money(tax), 493, y - 16, 8, false, 'right');
