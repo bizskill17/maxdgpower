@@ -232,7 +232,7 @@
         { id: 'material-return', label: 'Material Return', newLabel: 'Material Return', entity: 'challans', filter: { type: ['Service', 'Parts'] }, filterDefaults: { type: 'Service', materialType: 'Return' }, include: (challan) => (challan.materialType === 'Return' || challan.returnable === 'Yes') && challan.status !== 'Returned', empty: 'No material pending return', itemLevel: true },
         { id: 'challans', label: 'Material Issue', newLabel: 'Material Issue', entity: 'challans', filter: { type: ['Service', 'Parts'] }, itemLevel: true },
         { id: 'pending-invoice', label: 'Pending Invoice', view: 'subtasks', taskStatus: 'Completed', empty: 'No completed tasks pending invoice' },
-        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] }, cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstRate', 'gstAmount', 'roundOff', 'totalAmount', 'cancelDate', 'cancelBy', 'cancelReason'], cancelInvoiceAction: true },
+        { id: 'invoices', label: 'Invoices', entity: 'invoices', filter: { source: ['Service', 'Material'] }, cols: ['no', 'date', 'jobNo', 'customer', 'branch', 'billAmount', 'gstAmount', 'roundOff', 'totalAmount', 'cancelDate', 'cancelBy', 'cancelReason'], cancelInvoiceAction: true },
       ] },
     trading: { name: 'Trading', color: '#EA580C', ink: '#C2410C', tint: '#FFEDD5', main: 'counterSales', flow: ['Lead', 'Counter Sale (auto no.)', 'Add Parts Lines', 'Dispatch + Challan', 'Close', 'Invoice to Accounts'],
       menu: [
