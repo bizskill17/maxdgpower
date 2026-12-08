@@ -3281,7 +3281,8 @@
       orgName = String(settings?.name || '').trim() || orgName;
       orgAddress = String(settings?.address || '').trim();
     } catch (e) { /* Use the default heading when settings are unavailable. */ }
-    const customer = all('customers').find((r) => r.name === invoice.customer || r.billingName === invoice.customer);
+    const customerKey = String(invoice.customer || '').trim().toLowerCase();
+    const customer = all('customers').find((r) => [r.id, r.name, r.billingName].some((v) => String(v || '').trim().toLowerCase() === customerKey));
     const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs.').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
     const escapePdf = (value) => ascii(value).replace(/[\\()]/g, (ch) => '\\' + ch);
     const money = (value) => (Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -3321,10 +3322,10 @@
       const orgLines = ascii(orgAddress).split(/\n|,\s*/).filter(Boolean).slice(0, 3);
       orgLines.forEach((row, i) => text(row.trim(), 297.5, 735 - i * 12, 9, false, 'center'));
       text('Tax Invoice', 297.5, 690, 15, true, 'center');
-      const name = customer?.billingName || invoice.customer || '-';
+      const name = String(customer?.billingName || '').trim() || customer?.name || invoice.customer || '-';
       text(ascii(name).slice(0, 66), 297.5, 657, 12, true, 'center');
-      const address = customer?.billingAddress || customer?.address || '';
-      const chunks = ascii(address).match(/.{1,85}(?:\s|$)|.{1,85}/g) || [];
+      const address = String(customer?.billingAddress || '').trim() || customer?.address || '';
+      const chunks = String(address).split(/\r?\n/).flatMap((part) => ascii(part).match(/.{1,80}(?:\s|$)|.{1,80}/g) || []);
       chunks.slice(0, 3).forEach((row, i) => text(row.trim(), 297.5, 640 - i * 14, 9, false, 'center'));
       if (customer?.gstin) text('GSTIN/UIN: ' + customer.gstin, 297.5, 593, 9, false, 'center');
       cell(tableTop, 25);
