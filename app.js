@@ -1939,6 +1939,7 @@
     main.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
       <form id="org-settings-form" class="authcard" style="max-width:620px;margin:0">
         <div class="field"><label for="org-name">Org Name *</label><input id="org-name" name="name" maxlength="120" required placeholder="Organization name"></div>
+        <div class="field"><label for="org-address">Address</label><textarea id="org-address" name="address" rows="3" maxlength="1000" placeholder="Address printed on invoices"></textarea></div>
         <div class="field"><label for="org-logo">Logo</label><input id="org-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><small>JPG, PNG, WEBP or GIF, up to 2 MB</small></div>
         <div id="org-logo-preview"></div>
         <p id="org-settings-message" role="status" class="muted"></p>
@@ -1951,6 +1952,7 @@
       const data = await api('org_settings');
       if (!form.isConnected) return;
       form.elements.name.value = data.name || '';
+      form.elements.address.value = data.address || '';
       logo = data.logo || ''; preview(logo);
     } catch (e) { if (form.isConnected) msg.textContent = e.message; }
     $('#org-logo', main).addEventListener('change', (e) => {
@@ -1965,7 +1967,7 @@
       try {
         const file = $('#org-logo', main).files[0];
         if (file) { const fd = new FormData(); fd.append('file', file); logo = (await api('upload', null, fd)).url; }
-        const data = await api('org_settings', { name: form.elements.name.value.trim(), logo });
+        const data = await api('org_settings', { name: form.elements.name.value.trim(), address: form.elements.address.value.trim(), logo });
         logo = data.logo || ''; preview(logo); $('#org-logo', main).value = '';
         msg.textContent = 'Settings saved.';
       } catch (err) { msg.textContent = 'Could not save: ' + err.message; }
@@ -3273,10 +3275,11 @@
   }
 
   async function downloadInvoicePdf(invoice) {
-    let orgName = 'MAX DG POWER';
+    let orgName = 'MAX DG POWER', orgAddress = '';
     try {
       const settings = await api('org_settings');
       orgName = String(settings?.name || '').trim() || orgName;
+      orgAddress = String(settings?.address || '').trim();
     } catch (e) { /* Use the default heading when settings are unavailable. */ }
     const customer = all('customers').find((r) => r.name === invoice.customer || r.billingName === invoice.customer);
     const ascii = (value) => String(value ?? '').normalize('NFKD').replace(/₹/g, 'Rs.').replace(/[–—]/g, '-').replace(/×/g, 'x').replace(/[^\x20-\x7E]/g, '?');
@@ -3305,7 +3308,7 @@
     };
     const line = (x1, y1, x2, y2, width = 0.8) => { commands.push(width + ' w ' + x1 + ' ' + y1 + ' m ' + x2 + ' ' + y2 + ' l S\n'); };
     const box = (x, bottom, width, height) => { commands.push('0.8 w ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re S\n'); };
-    const left = 40, right = 555, columns = [82, 344, 395, 473], tableTop = 568;
+    const left = 40, right = 555, columns = [82, 344, 395, 473], tableTop = 555;
     const cell = (top, height) => {
       box(left, top - height, right - left, height);
       columns.forEach((x) => line(x, top - height, x, top));
@@ -3315,13 +3318,15 @@
       text('Invoice No. ' + (invoice.no || '-'), left, 792, 10, true);
       text('Dated ' + fmtDate(invoice.date), right, 792, 10, true, 'right');
       text(orgName, 297.5, 750, Math.min(22, 480 / Math.max(1, ascii(orgName).length * .55)), true, 'center');
-      text('Tax Invoice', 297.5, 715, 15, true, 'center');
+      const orgLines = ascii(orgAddress).split(/\n|,\s*/).filter(Boolean).slice(0, 3);
+      orgLines.forEach((row, i) => text(row.trim(), 297.5, 735 - i * 12, 9, false, 'center'));
+      text('Tax Invoice', 297.5, 690, 15, true, 'center');
       const name = customer?.billingName || invoice.customer || '-';
-      text(ascii(name).slice(0, 66), 297.5, 680, 12, true, 'center');
+      text(ascii(name).slice(0, 66), 297.5, 657, 12, true, 'center');
       const address = customer?.billingAddress || customer?.address || '';
       const chunks = ascii(address).match(/.{1,85}(?:\s|$)|.{1,85}/g) || [];
-      chunks.slice(0, 3).forEach((row, i) => text(row.trim(), 297.5, 662 - i * 14, 9, false, 'center'));
-      if (customer?.gstin) text('GSTIN/UIN: ' + customer.gstin, 297.5, 615, 9, false, 'center');
+      chunks.slice(0, 3).forEach((row, i) => text(row.trim(), 297.5, 640 - i * 14, 9, false, 'center'));
+      if (customer?.gstin) text('GSTIN/UIN: ' + customer.gstin, 297.5, 593, 9, false, 'center');
       cell(tableTop, 25);
       text('Sl No.', 61, tableTop - 17, 9, true, 'center');
       text('Particulars', 213, tableTop - 17, 9, true, 'center');
