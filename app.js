@@ -1937,11 +1937,10 @@
 
   async function viewOrgSettings(main) {
     main.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
-      <form id="org-settings-form" class="authcard" style="max-width:620px;margin:0">
-        <div class="field"><label for="org-name">Org Name *</label><input id="org-name" name="name" maxlength="120" required placeholder="Organization name"></div>
-        <div class="field"><label for="org-address">Address</label><textarea id="org-address" name="address" rows="3" maxlength="1000" placeholder="Address printed on invoices"></textarea></div>
-        <div class="field"><label for="org-logo">Logo</label><input id="org-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><small>JPG, PNG, WEBP or GIF, up to 2 MB</small></div>
-        <div id="org-logo-preview"></div>
+      <form id="org-settings-form" class="authcard org-settings-form">
+        <div class="org-settings-row"><label for="org-name">Org Name *</label><div class="org-settings-control"><input id="org-name" name="name" maxlength="120" required placeholder="Organization name"></div></div>
+        <div class="org-settings-row"><label for="org-address">Address</label><div class="org-settings-control"><textarea id="org-address" name="address" rows="3" maxlength="1000" placeholder="Address printed on invoices"></textarea></div></div>
+        <div class="org-settings-row"><label for="org-logo">Logo</label><div class="org-settings-control"><input id="org-logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><small>JPG, PNG, WEBP or GIF, up to 2 MB</small><div id="org-logo-preview"></div></div></div>
         <p id="org-settings-message" role="status" class="muted"></p>
         <button class="btn btn-primary" type="submit">Save</button>
       </form>`;
