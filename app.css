@@ -103,6 +103,8 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 .trading-invoice-summary{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px}
 .trading-invoice-summary input[readonly]{background:#F1F5F9}
 #trading-invoice-form .tbl-wrap th,#trading-invoice-form .tbl-wrap td{border:1px solid #CBD5E1}
+#trading-invoice-form .tbl-wrap th:nth-child(9),#trading-invoice-form .tbl-wrap td:nth-child(9),#edit-trading-invoice-form .tbl-wrap th:nth-child(7),#edit-trading-invoice-form .tbl-wrap td:nth-child(7){min-width:100px}
+#trading-invoice-form .trading-invoice-line-gst,#edit-trading-invoice-form .edit-inv-gst{min-width:76px;width:100%}
 @media(max-width:860px){.trading-invoice-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fld{display:flex;flex-direction:column;gap:4px;min-width:0}
 .fld.wide{grid-column:1/-1}
