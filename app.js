@@ -3312,7 +3312,6 @@
       text((invoice.source === 'Rental' ? 'Lead No.: ' : 'Job No.: ') + (invoice.jobNo || '-'), 315, 645, 9, true);
       box(left, tableTop - 25, right - left, 25, true);
       line(split, tableTop - 25, split, tableTop);
-      line(qtySplit, tableTop - 25, qtySplit, tableTop);
       [qtySplit, rateSplit, taxableSplit, cgstSplit, sgstSplit].forEach((x) => line(x, tableTop - 25, x, tableTop));
       text('Description', left + 5, tableTop - 17, 8, true);
       text('Qty', qtySplit - 4, tableTop - 17, 8, true, 'right');
@@ -3331,7 +3330,6 @@
       if (y < 160) { finishPage(); startPage(); }
       box(left, y - 22, right - left, 22);
       line(split, y - 22, split, y);
-      line(qtySplit, y - 22, qtySplit, y);
       [qtySplit, rateSplit, taxableSplit, cgstSplit, sgstSplit].forEach((x) => line(x, y - 22, x, y));
       const label = ascii(particular), halfTax = amount * gstRate / 200;
       text(label.length > 34 ? label.slice(0, 31) + '...' : label, left + 5, y - 15, 8);
