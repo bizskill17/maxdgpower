@@ -706,13 +706,15 @@
     try { savedLines = JSON.parse(cur.materialInvoiceLines || '[]'); } catch (e) {}
     if (!Array.isArray(savedLines)) savedLines = [];
     if (!rows.length) return '<div class="jobinfo"><div class="empty">No issued rental materials found for this lead.</div></div>';
-    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>No of Days</th><th>Amount (₹)</th><th>GST %</th></tr></thead><tbody>${rows.map((row) => {
+    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap rental-invoice-table-wrap"><table class="data-table rental-invoice-table"><colgroup><col style="width:13%"><col style="width:5%"><col style="width:5.5%"><col style="width:6%"><col style="width:10%"><col style="width:10%"><col style="width:9.5%"><col style="width:11%"><col style="width:9%"><col style="width:10%"><col style="width:11%"></colgroup><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate</th><th>No of Days</th><th>Amount</th><th>GST %</th><th>GST Amount</th><th>Total</th></tr></thead><tbody>${rows.map((row) => {
       const saved = savedLines.find((line) => line.item === row.item && String(line.unit || '') === String(row.unit || ''));
       const qty = saved ? (saved.qty ?? 0) : row.invoiceBalance;
       const rate = saved ? (Number(saved.rate) || row.rate) : row.rate;
       const days = Number(saved?.days) || Number(row.days) || 1;
       const gstRate = Number(saved?.gstRate ?? cur.gstRate ?? 18);
-      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td><input class="material-invoice-days" type="number" step="any" value="${esc(days)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * days * 100) / 100).toFixed(2)}</td><td><select class="material-invoice-gst native-select" aria-label="GST percentage for ${esc(row.item)}"${cur.invoiceReadOnly ? ' disabled' : ''}>${O.gst.map((rate) => `<option value="${esc(rate)}"${Number(rate) === gstRate ? ' selected' : ''}>${esc(rate)}%</option>`).join('')}</select></td></tr>`;
+      const amount = Math.round((Number(qty) || 0) * (Number(rate) || 0) * days * 100) / 100;
+      const gstAmount = Math.round(amount * gstRate) / 100;
+      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td><input class="material-invoice-days" type="number" step="any" value="${esc(days)}" readonly></td><td class="material-invoice-amount">${amount.toFixed(2)}</td><td><select class="material-invoice-gst native-select" aria-label="GST percentage for ${esc(row.item)}"${cur.invoiceReadOnly ? ' disabled' : ''}>${O.gst.map((rate) => `<option value="${esc(rate)}"${Number(rate) === gstRate ? ' selected' : ''}>${esc(rate)}%</option>`).join('')}</select></td><td class="material-invoice-gst-amount">${gstAmount.toFixed(2)}</td><td class="material-invoice-total">${(amount + gstAmount).toFixed(2)}</td></tr>`;
     }).join('')}</tbody></table></div></div>`;
   }
   function rentalMaterialBalances() {
@@ -3448,7 +3450,7 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Service') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'gstRate' ? { ...f, hidden: true, req: false } : f.k === 'billAmount' ? { ...f, l: 'Total Taxable Amount (₹)', readOnly: true } : f.k === 'gstAmount' ? { ...f, l: 'Total GST Amount (₹)' } : f.k === 'totalAmount' ? { ...f, l: 'Grand Total (₹)' } : f) };
-    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, l: 'Lead No.' } : f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'gstRate' ? { ...f, hidden: true, req: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
+    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, l: 'Lead No.' } : f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'gstRate' ? { ...f, hidden: true, req: false } : f.k === 'billAmount' ? { ...f, l: 'Taxable Amount', readOnly: true } : f.k === 'gstAmount' ? { ...f, l: 'GST Amount' } : f.k === 'totalAmount' ? { ...f, l: 'Grand Total' } : f) }; }
     if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, l: 'Lead No.' } : f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', autoUnit: true, noItemAdd: true, rentalReturn: data.materialType === 'Return', requiredCols: data.materialType === 'Issue' ? ['item', 'qty', 'rate', 'days', 'unit'] : ['item', 'qty', 'unit'], l: 'Rental Items', cols: data.materialType === 'Issue' ? [
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
       { k: 'rate', l: 'Rate', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount', t: 'computed', w: 1.6 },
@@ -3545,8 +3547,11 @@
           const row = qtyInput.closest('tr');
           const amount = Math.round((Number(qtyInput.value) || 0) * (Number(row.querySelector('.material-invoice-rate')?.value) || 0) * (Number(row.querySelector('.material-invoice-days')?.value) || 1) * 100) / 100;
           const rate = Number(row.querySelector('.material-invoice-gst')?.value ?? cur.gstRate ?? 18);
-          materialAmount += amount; materialGst += Math.round(amount * rate) / 100;
+          const gst = Math.round(amount * rate) / 100;
+          materialAmount += amount; materialGst += gst;
           row.querySelector('.material-invoice-amount').textContent = amount.toFixed(2);
+          row.querySelector('.material-invoice-gst-amount').textContent = gst.toFixed(2);
+          row.querySelector('.material-invoice-total').textContent = (amount + gst).toFixed(2);
         });
         amountField.value = materialAmount.toFixed(2);
         gstField.value = materialGst.toFixed(2);
