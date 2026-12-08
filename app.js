@@ -706,12 +706,13 @@
     try { savedLines = JSON.parse(cur.materialInvoiceLines || '[]'); } catch (e) {}
     if (!Array.isArray(savedLines)) savedLines = [];
     if (!rows.length) return '<div class="jobinfo"><div class="empty">No issued rental materials found for this lead.</div></div>';
-    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>No of Days</th><th>Amount (₹)</th></tr></thead><tbody>${rows.map((row) => {
+    return `<div class="jobinfo"><h3 class="infoh">Rental Materials</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Rental</th><th>Issue</th><th>Return</th><th>Pending</th><th>Invoice Qty</th><th>Rate (₹)</th><th>No of Days</th><th>Amount (₹)</th><th>GST %</th></tr></thead><tbody>${rows.map((row) => {
       const saved = savedLines.find((line) => line.item === row.item && String(line.unit || '') === String(row.unit || ''));
       const qty = saved ? (saved.qty ?? 0) : row.invoiceBalance;
       const rate = saved ? (Number(saved.rate) || row.rate) : row.rate;
       const days = Number(saved?.days) || Number(row.days) || 1;
-      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td><input class="material-invoice-days" type="number" step="any" value="${esc(days)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * days * 100) / 100).toFixed(2)}</td></tr>`;
+      const gstRate = Number(saved?.gstRate ?? cur.gstRate ?? 18);
+      return `<tr><td>${esc(row.item)}${row.unit ? ` (${esc(row.unit)})` : ''}</td><td>${esc(row.issued)}</td><td>${esc(row.returned)}</td><td>${esc(row.returnBalance)}</td><td><input class="material-invoice-qty" type="number" min="0" max="${esc(row.invoiceBalance + (Number(saved?.qty) || 0))}" step="any" data-item="${esc(row.item)}" data-unit="${esc(row.unit)}" value="${esc(qty)}"${cur.invoiceReadOnly ? ' readonly' : ''}></td><td><input class="material-invoice-rate" type="number" step="any" value="${esc(rate)}" readonly></td><td><input class="material-invoice-days" type="number" step="any" value="${esc(days)}" readonly></td><td class="material-invoice-amount">${(Math.round((Number(qty) || 0) * (Number(rate) || 0) * days * 100) / 100).toFixed(2)}</td><td><select class="material-invoice-gst native-select" aria-label="GST percentage for ${esc(row.item)}"${cur.invoiceReadOnly ? ' disabled' : ''}>${O.gst.map((rate) => `<option value="${esc(rate)}"${Number(rate) === gstRate ? ' selected' : ''}>${esc(rate)}%</option>`).join('')}</select></td></tr>`;
     }).join('')}</tbody></table></div></div>`;
   }
   function rentalMaterialBalances() {
@@ -3447,7 +3448,7 @@
       cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, ref: jobEntity } : f) };
     }
     if (ent === 'invoices' && data.source === 'Service') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'gstRate' ? { ...f, hidden: true, req: false } : f.k === 'billAmount' ? { ...f, l: 'Total Taxable Amount (₹)', readOnly: true } : f.k === 'gstAmount' ? { ...f, l: 'Total GST Amount (₹)' } : f.k === 'totalAmount' ? { ...f, l: 'Grand Total (₹)' } : f) };
-    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, l: 'Lead No.' } : f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'otherCharge' ? { ...f, hidden: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
+    if (ent === 'invoices' && data.source === 'Rental') { cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, l: 'Lead No.' } : f.k === 'rentalMaterialSummary' ? { ...f, hidden: false, l: '' } : f.k === 'jobInfo' ? { ...f, hidden: true } : f.k === 'gstRate' ? { ...f, hidden: true, req: false } : f.k === 'billAmount' ? { ...f, readOnly: true } : f) }; }
     if (ent === 'challans' && data.type === 'Rental') cfg = { ...cfg, fields: cfg.fields.map((f) => f.k === 'jobNo' ? { ...f, l: 'Lead No.' } : f.k === 'lines' ? { ...f, itemEntity: 'rentalItems', autoUnit: true, noItemAdd: true, rentalReturn: data.materialType === 'Return', requiredCols: data.materialType === 'Issue' ? ['item', 'qty', 'rate', 'days', 'unit'] : ['item', 'qty', 'unit'], l: 'Rental Items', cols: data.materialType === 'Issue' ? [
       ...f.cols.filter((col) => col.k === 'item' || col.k === 'qty').map((col) => col.k === 'item' ? { ...col, l: 'Rental Item' } : col),
       { k: 'rate', l: 'Rate', t: 'number', w: 1.4 }, { k: 'days', l: 'No of Days', t: 'number', w: 1.2 }, { k: 'amount', l: 'Amount', t: 'computed', w: 1.6 },
@@ -3520,7 +3521,7 @@
       const totalField = wrap.querySelector('#f_totalAmount');
       const roundOffField = wrap.querySelector('#f_roundOff');
       const gstRateField = wrap.querySelector('#f_gstRate');
-      if (!amountField || !gstField || !totalField || (cur.source !== 'Service' && !gstRateField)) return;
+      if (!amountField || !gstField || !totalField || (cur.source !== 'Service' && cur.source !== 'Rental' && !gstRateField)) return;
       if (cur.source === 'Service' && !readOnly) {
         const tasks = parseSubs(cur.selectedItems || '[]');
         const taskAmountTotal = tasks.reduce((sum, task) => sum + taskAmount(task), 0);
@@ -3538,6 +3539,17 @@
         });
         amountField.value = (Math.round((taskAmountTotal + materialAmount) * 100) / 100).toFixed(2);
         gstField.value = (Math.round((taskGst + materialGst) * 100) / 100).toFixed(2);
+      } else if (cur.source === 'Rental') {
+        let materialAmount = 0, materialGst = 0;
+        wrap.querySelectorAll('.material-invoice-qty').forEach((qtyInput) => {
+          const row = qtyInput.closest('tr');
+          const amount = Math.round((Number(qtyInput.value) || 0) * (Number(row.querySelector('.material-invoice-rate')?.value) || 0) * (Number(row.querySelector('.material-invoice-days')?.value) || 1) * 100) / 100;
+          const rate = Number(row.querySelector('.material-invoice-gst')?.value ?? cur.gstRate ?? 18);
+          materialAmount += amount; materialGst += Math.round(amount * rate) / 100;
+          row.querySelector('.material-invoice-amount').textContent = amount.toFixed(2);
+        });
+        amountField.value = materialAmount.toFixed(2);
+        gstField.value = materialGst.toFixed(2);
       } else {
         if (amountField.readOnly && !readOnly) {
           let selected = [];
@@ -3548,7 +3560,7 @@
             return sum + (Number(qty.value) || 0) * (Number(rate?.value) || 0) * (Number(qty.closest('tr').querySelector('.material-invoice-days')?.value) || 1);
           }, 0);
           const hasLines = Array.isArray(selected) && selected.length || wrap.querySelectorAll('.material-invoice-qty').length;
-          if (hasLines || !rec) { const otherCharge = cur.source === 'Rental' ? (Number(wrap.querySelector('#f_otherCharge')?.value) || 0) : 0; amountField.value = (Math.round((taskTotal + materialAmount + otherCharge) * 100) / 100).toFixed(2); }
+          if (hasLines || !rec) amountField.value = (Math.round((taskTotal + materialAmount) * 100) / 100).toFixed(2);
         }
         const amount = Number(amountField.value) || 0;
         const rate = Number(gstRateField.value) || 0;
@@ -3681,6 +3693,7 @@
         if (event.target === type) syncTradingFields();
       });
     }
+    wrap.addEventListener('change', (e) => { if (ent === 'invoices' && e.target.classList.contains('material-invoice-gst')) refreshInvoiceTotals(); });
     wrap.addEventListener('input', (e) => { onGrow(e); if (ent === 'counterSales') refreshOrderTotals(wrap); if (ent === 'challans' && data.type === 'Rental' && data.materialType === 'Issue') refreshRentalIssueAmounts(wrap); if (e.target.classList.contains('material-invoice-qty') || e.target.classList.contains('material-invoice-rate')) { const row = e.target.closest('tr'); const qty = Number(row.querySelector('.material-invoice-qty')?.value) || 0; const rate = Number(row.querySelector('.material-invoice-rate')?.value) || 0; const days = Number(row.querySelector('.material-invoice-days')?.value) || 1; row.querySelector('.material-invoice-amount').textContent = (Math.round(qty * rate * days * 100) / 100).toFixed(2); } if (e.target.closest('[data-invoice-task]') && (e.target.classList.contains('invoice-task-qty') || e.target.classList.contains('invoice-task-rate') || e.target.classList.contains('invoice-task-gst'))) { const row = e.target.closest('[data-invoice-task]'); const tasks = parseSubs(cur.selectedItems || '[]'); const task = tasks[Number(row.dataset.invoiceTask)]; if (task) { task.qty = row.querySelector('.invoice-task-qty').value; task.rate = row.querySelector('.invoice-task-rate').value; task.gstRate = row.querySelector('.invoice-task-gst').value; task.amount = taskAmount(task); cur.selectedItems = JSON.stringify(tasks); const gst = Math.round(task.amount * Number(task.gstRate)) / 100; row.querySelector('.invoice-task-amount').textContent = task.amount.toFixed(2); row.querySelector('.invoice-task-gst-amount').textContent = gst.toFixed(2); row.querySelector('.invoice-task-total').textContent = (task.amount + gst).toFixed(2); } } if (e.target.closest('#f_subtasks .subrow') && (e.target.classList.contains('s-qty') || e.target.classList.contains('s-rate'))) { const row = e.target.closest('.subrow'); row.querySelector('.s-amount').textContent = (Math.round((Number(row.querySelector('.s-rate').value) || 0) * (Number(row.querySelector('.s-qty').value) || 0) * 100) / 100).toFixed(2); } if (ent === 'invoices') { if (e.target.id === 'f_roundOff') manualRoundOff = true; refreshInvoiceTotals(); } }); requestAnimationFrame(() => growAll(wrap));
     applyLocks(ent);
     if (ent === 'counterSales') refreshOrderTotals(wrap);
@@ -3729,6 +3742,11 @@
       const vals = await collect(cfg.fields, 'f_', rec); if (!vals) return;
       if (ent === 'invoices') { vals.taxable = vals.billAmount; vals.selectedItems = cur.selectedItems || vals.selectedItems || ''; }
       if (ent === 'invoices' && wrap.querySelector('.material-invoice-qty')) vals.materialInvoiceLines = JSON.stringify([...wrap.querySelectorAll('.material-invoice-qty')].map((el) => ({ item: el.dataset.item, unit: el.dataset.unit || '', qty: el.value, rate: el.closest('tr').querySelector('.material-invoice-rate')?.value || '', days: el.closest('tr').querySelector('.material-invoice-days')?.value || '1', amount: el.closest('tr').querySelector('.material-invoice-amount')?.textContent || '0', gstRate: el.closest('tr').querySelector('.material-invoice-gst')?.value ?? '' })).filter((x) => x.qty !== ''));
+      if (ent === 'invoices' && data.source === 'Rental') {
+        const rates = parseLines(vals.materialInvoiceLines).map((line) => String(line.gstRate ?? rec?.gstRate ?? '18'));
+        vals.gstRate = rates.length && rates.every((rate) => rate === rates[0]) ? rates[0] : '';
+        vals.otherCharge = '0';
+      }
       if (ent === 'invoices' && data.source === 'Service') {
         const taskRates = parseSubs(vals.selectedItems).map((task) => String(task.gstRate ?? rec?.gstRate ?? '18'));
         const materialRates = parseLines(vals.materialInvoiceLines).map((line) => String(line.gstRate ?? rec?.gstRate ?? '18'));
