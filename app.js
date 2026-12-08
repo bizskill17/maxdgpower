@@ -3302,7 +3302,13 @@
     let commands = [], y = 0;
     const text = (value, x, baseline, size = 10, bold = false, align = 'left') => {
       const str = ascii(value);
-      const width = str.length * size * (bold ? 0.55 : 0.49);
+      const upper = bold ? [722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667] : [722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611];
+      const lower = bold ? [500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444] : [444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444];
+      const punctuation = { ' ':250, '.':250, ',':250, ':':278, ';':278, '-':333, '/':278, '(':333, ')':333, '&':833, '@':921, '%':833, '#':500, '?':444, '+':564, '=':564 };
+      const width = [...str].reduce((total, char) => {
+        const code = char.charCodeAt(0);
+        return total + (code >= 65 && code <= 90 ? upper[code - 65] : code >= 97 && code <= 122 ? lower[code - 97] : code >= 48 && code <= 57 ? 500 : punctuation[char] || 500);
+      }, 0) * size / 1000;
       const left = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
       commands.push('BT /F' + (bold ? '2' : '1') + ' ' + size + ' Tf ' + left.toFixed(1) + ' ' + baseline.toFixed(1) + ' Td (' + escapePdf(str) + ') Tj ET\n');
     };
