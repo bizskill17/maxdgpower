@@ -21,6 +21,11 @@ jobs:
       - name: Build database schema from the forms
         run: node tools/gen-schema.js
 
+      - name: Check application syntax
+        run: |
+          node --check app.js
+          php -l api/index.php
+
       - name: Write server config from secrets
         env:
           DB_NAME: ${{ secrets.DB_NAME }}
