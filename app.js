@@ -2134,12 +2134,12 @@
       const insertAt = cols.indexOf('customer');
       cols.splice(insertAt >= 0 ? insertAt + 1 : 1, 0, 'branch');
     }
-    const branchOptions = ['service', 'trading'].includes(mod) ? [...new Set([
+    const branchOptions = ['service', 'trading', 'rental'].includes(mod) ? [...new Set([
       ...all('branches').map((branch) => branch.name),
       ...base.map((record) => mod === 'service' ? serviceBranch(ent, record) : record.branch),
     ].filter(Boolean))].sort((a, b) => a.localeCompare(b)) : [];
     const tradingLeadFor = (record) => all('leads').find((lead) => lead.type === 'Trading' && (record?.leadNo === lead.no || String(record?.leadNo || '').startsWith(String(lead.no || '') + ' '))) || null;
-    const tradingSource = (record) => String(record?.source || tradingLeadFor(record)?.source || '');
+    const tradingSource = (record) => String(mod === 'rental' ? (record?.type === 'Rental' ? record.source || '' : rentalLeadForNo(record?.jobNo)?.source || '') : (record?.source || tradingLeadFor(record)?.source || ''));
     const tradingCustomers = [...new Set([...base.map((record) => record.customer), ...(mod === 'trading' ? all('leads').filter((lead) => lead.type === 'Trading').map((lead) => lead.customer) : [])].filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const tradingSources = [...new Set([...base.map(tradingSource), ...(mod === 'trading' ? all('leads').filter((lead) => lead.type === 'Trading').map((lead) => lead.source) : [])].filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const itemRows = item.dispatchLevel ? base.flatMap((order) => {
@@ -2170,7 +2170,7 @@
       ${mod === 'service' ? `<select class="search" id="branch-filter" aria-label="Filter by branch"><option value="">All branches</option>${branchOptions.map((branch) => `<option>${esc(branch)}</option>`).join('')}</select>` : ''}
       ${opts.length ? `<div class="chips" role="group" aria-label="Filter by ${esc(sf.l)}"><button type="button" class="chip" data-s="">All<b>${base.length}</b></button>${opts.map((s) => `<button type="button" class="chip" data-s="${esc(s)}">${esc(tradingOrderInvoiceFilters && s === 'Open' ? 'Pending Dispatch' : s)}<b>${base.filter((r) => matchesOrderChip(r, s)).length}</b></button>`).join('')}${tradingOrderInvoiceFilters ? `<button type="button" class="chip" data-s="__pending_invoice">Pending Invoice<b>${pendingInvoiceOrders.size}</b></button><button type="button" class="chip" data-s="__invoiced">Invoiced<b>${invoicedOrderIds.size}</b></button>` : ''}</div>` : ''}${serviceInvoiceFilters ? '<button type="button" id="service-invoice-filter-toggle" class="task-filter-toggle" style="margin-left:auto" aria-label="Open filters" aria-expanded="false">⚙</button>' : ''}</div>
       <div id="rows"></div></div>`;
-    if (mod === 'trading') {
+    if (mod === 'trading' || mod === 'rental') {
       const search = $('#q', main);
       const button = document.createElement('button'); button.type = 'button'; button.id = 'trading-filter-toggle'; button.className = 'task-filter-toggle';
       button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false'); button.textContent = '⚙'; button.style.marginLeft = 'auto'; search.closest('.toolbar').append(button);
@@ -2243,8 +2243,8 @@
     
       const draw = () => {
       const t = term.toLowerCase();
-      const rows = (item.dispatchLevel ? base : item.itemLevel ? itemRows : base).filter((r) => matchesOrderChip(r, active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && ((mod !== 'trading' && !serviceInvoiceFilters) || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedBranch || String(r.branch || '') === selectedBranch) && (mod !== 'trading' || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (mod !== 'trading' || !selectedSource || tradingSource(r) === selectedSource) && ((mod !== 'trading' && !serviceInvoiceFilters) || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && ((mod !== 'trading' && !serviceInvoiceFilters) || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && matchesServiceInvoiceStatus(r) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
-      if ((mod === 'trading' || serviceInvoiceFilters) && selectedGroup) rows.sort((a, b) => {
+      const rows = (item.dispatchLevel ? base : item.itemLevel ? itemRows : base).filter((r) => matchesOrderChip(r, active) && (mod !== 'service' || !selectedBranch || serviceBranch(ent, r) === selectedBranch) && ((!['trading', 'rental'].includes(mod) && !serviceInvoiceFilters) || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (!['trading', 'rental'].includes(mod) || !selectedBranch || String(r.branch || '') === selectedBranch) && (!['trading', 'rental'].includes(mod) || !selectedCustomer || String(r.customer || '') === selectedCustomer) && (!['trading', 'rental'].includes(mod) || !selectedSource || tradingSource(r) === selectedSource) && ((mod !== 'trading' && !serviceInvoiceFilters) || !dateFrom || String(r.date || '').slice(0, 10) >= dateFrom) && ((mod !== 'trading' && !serviceInvoiceFilters) || !dateTo || String(r.date || '').slice(0, 10) <= dateTo) && matchesServiceInvoiceStatus(r) && (!t || Object.values(r).some((v) => { const x = String(v); return !x.startsWith('data:') && x.replace(/data:image[^"]*/g, '').toLowerCase().includes(t); })));
+      if ((['trading', 'rental'].includes(mod) || serviceInvoiceFilters) && selectedGroup) rows.sort((a, b) => {
         const key = (r) => selectedGroup === 'branch' ? String(r.branch || 'No branch') : selectedGroup === 'job' ? String(r.jobNo || 'No job') : selectedGroup === 'customer' ? String(r.customer || 'No customer') : selectedGroup === 'status' ? String(r[statusKey] || r.status || 'No status') : String(r.date || 'No date').slice(0, 10);
         return key(a).localeCompare(key(b), undefined, { numeric: true }) || String(a.date || '').localeCompare(String(b.date || ''));
       });
