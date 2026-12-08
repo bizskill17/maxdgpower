@@ -803,12 +803,22 @@
   function viewRentalCustom(main, item) {
     const view = item.rentalView;
     const title = view === 'materials' ? 'Rental' : view === 'issueMaster' ? 'Issue Master' : view === 'returnMaster' ? 'Return Master' : view === 'pendingIssue' ? 'Pending Rental Issue' : view === 'pendingReturns' ? 'Pending Rental Returns' : 'Pending Invoice';
+    let rentalCustomer = '', rentalBranch = '', rentalSource = '', rentalFrom = '', rentalTo = '', rentalGroup = '';
+    const rentalFiltered = (entries, leadOf, recordOf) => entries.filter((entry) => {
+      const lead = leadOf(entry); const record = recordOf(entry); if (!lead) return false;
+      const date = String(record.date || '').slice(0, 10);
+      return (!rentalCustomer || lead.customer === rentalCustomer) && (!rentalBranch || lead.branch === rentalBranch) && (!rentalSource || lead.source === rentalSource) && (!rentalFrom || date >= rentalFrom) && (!rentalTo || date <= rentalTo);
+    }).slice().sort((a, b) => {
+      if (!rentalGroup) return 0; const la = leadOf(a), lb = leadOf(b), ra = recordOf(a), rb = recordOf(b);
+      const key = (lead, rec) => rentalGroup === 'customer' ? lead.customer : rentalGroup === 'branch' ? lead.branch : rentalGroup === 'status' ? rec.status : rec.date;
+      return String(key(la, ra) || '').localeCompare(String(key(lb, rb) || ''), undefined, { numeric: true });
+    });
     const draw = () => {
       let headers = [], rows = [];
       if (view === 'materials') {
         headers = ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Total Returned / Issued', 'Issue By'];
         const balances = rentalMaterialBalances();
-        rows = rentalIssueRecords().map((issue) => {
+        rows = rentalFiltered(rentalIssueRecords(), (x) => rentalLeadForNo(x.jobNo), (x) => x).map((issue) => {
           const lead = rentalLeadForNo(issue.jobNo); if (!lead) return '';
           let lines = parseLines(issue.lines);
           if (!lines.length && issue.items) lines = [{ item: issue.items, qty: issue.qty, unit: issue.unit, remarks: issue.remarks }];
@@ -826,7 +836,7 @@
         const issuing = view === 'issueMaster';
         const records = issuing ? rentalIssueRecords() : rentalReturnRecords();
         headers = issuing ? ['Issue Date', 'Issue No.', 'Lead No.', 'Customer', 'Branch', 'Issue Qty', 'Issue By', 'Actions'] : ['Return Date', 'Return No.', 'Lead No.', 'Customer', 'Branch', 'Return Qty', 'Actions'];
-        rows = records.map((record) => {
+        rows = rentalFiltered(records, (x) => rentalLeadForNo(x.jobNo), (x) => x).map((record) => {
           const lead = rentalLeadForNo(record.jobNo); if (!lead) return '';
           let lines = parseLines(record.lines);
           if (!lines.length && record.items) lines = [{ item: record.items, qty: record.qty, unit: record.unit, remarks: record.remarks }];
@@ -839,13 +849,13 @@
         }).filter(Boolean);
       } else if (view === 'pendingIssue') {
         headers = ['Lead No.', 'Date', 'Customer', 'Branch', 'Assigned To', 'Lead Description', 'Actions'];
-        rows = rentalPendingIssueLeads().map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Rental</button></td></tr>');
+        rows = rentalFiltered(rentalPendingIssueLeads(), (x) => x, (x) => x).map((lead) => '<tr><td class="no">' + esc(lead.no) + '</td><td>' + esc(fmtDate(lead.date)) + '</td><td>' + esc(lead.customer) + '</td><td>' + esc(lead.branch) + '</td><td>' + esc(lead.visitTo) + '</td><td>' + esc(lead.requirement) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="issue" data-id="' + esc(lead.id) + '">Issue Rental</button></td></tr>');
       } else if (view === 'pendingReturns') {
         headers = ['Lead No.', 'Customer', 'Branch', 'Issue Qty', 'Return Qty', 'Pending Return Qty', 'Actions'];
-        rows = rentalPendingReturnLeadRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Rental</button></td></tr>');
+        rows = rentalFiltered(rentalPendingReturnLeadRows(), (x) => x.lead, (x) => x.lead).map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.issued + '</td><td>' + row.returned + '</td><td><strong>' + row.balance + '</strong></td><td><button class="btn btn-sm" data-rental-act="return-all" data-id="' + esc(row.lead.id) + '">Return Rental</button></td></tr>');
       } else {
         headers = ['Lead No.', 'Customer', 'Branch', 'Rental', 'Taxable Amount (₹)', 'Actions'];
-        rows = rentalPendingInvoiceRows().map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.lines.map((line) => esc(line.item) + ' × ' + line.qty).join('<br>') + '</td><td>' + row.amount.toFixed(2) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="invoice" data-id="' + esc(row.lead.id) + '">Create Invoice</button></td></tr>');
+        rows = rentalFiltered(rentalPendingInvoiceRows(), (x) => x.lead, (x) => x.lead).map((row) => '<tr><td class="no">' + esc(row.lead.no) + '</td><td>' + esc(row.lead.customer) + '</td><td>' + esc(row.lead.branch) + '</td><td>' + row.lines.map((line) => esc(line.item) + ' × ' + line.qty).join('<br>') + '</td><td>' + row.amount.toFixed(2) + '</td><td><button class="btn btn-sm btn-primary" data-rental-act="invoice" data-id="' + esc(row.lead.id) + '">Create Invoice</button></td></tr>');
       }
       const term = (main.querySelector('#rental-custom-search').value || '').trim().toLowerCase();
       const filtered = rows.filter((html) => !term || html.replace(/<[^>]*>/g, ' ').toLowerCase().includes(term));
@@ -855,6 +865,17 @@
     };
     main.innerHTML = '<div class="page-head"><div><h1>' + esc(title) + '</h1></div></div><div class="card"><div class="toolbar"><input class="search" id="rental-custom-search" type="search" placeholder="Search ' + esc(title.toLowerCase()) + '…" aria-label="Search ' + esc(title) + '"></div><div id="rental-custom-rows"></div></div>';
     main.querySelector('#rental-custom-search').addEventListener('input', draw);
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'task-filter-toggle'; button.style.marginLeft = 'auto'; button.textContent = '⚙'; button.setAttribute('aria-label', 'Open filters'); button.setAttribute('aria-expanded', 'false'); main.querySelector('.toolbar').append(button);
+    const backdrop = document.createElement('div'); backdrop.className = 'task-filter-backdrop'; backdrop.hidden = true;
+    const panel = document.createElement('aside'); panel.className = 'task-filter-panel'; panel.hidden = true;
+    const leads = all('leads').filter((x) => x.type === 'Rental');
+    const options = (key) => [...new Set(leads.map((x) => x[key]).filter(Boolean))].sort().map((x) => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('');
+    panel.innerHTML = '<div class="task-filter-head"><h2>Filters</h2><button type="button" data-close aria-label="Close filters">×</button></div><div class="task-filter-body"><label>Customer<select data-filter="customer"><option value="">All customers</option>' + options('customer') + '</select></label><label>Source<select data-filter="source"><option value="">All sources</option>' + options('source') + '</select></label><label>Branch<select data-filter="branch"><option value="">All branches</option>' + options('branch') + '</select></label><label>Group by<select data-filter="group"><option value="">None</option><option value="date">Date</option><option value="branch">Branch</option><option value="customer">Customer</option><option value="status">Status</option></select></label><h3>Date range</h3><div class="task-filter-dates"><label>From<input type="date" data-filter="from"></label><label>To<input type="date" data-filter="to"></label></div></div><div class="task-filter-foot"><button type="button" class="btn" data-clear>Clear filters</button><button type="button" class="btn btn-primary" data-close>Done</button></div>';
+    main.append(backdrop, panel);
+    const open = (on) => { panel.hidden = !on; backdrop.hidden = !on; button.setAttribute('aria-expanded', String(on)); };
+    button.addEventListener('click', () => open(true)); backdrop.addEventListener('click', () => open(false)); panel.querySelectorAll('[data-close]').forEach((el) => el.addEventListener('click', () => open(false)));
+    panel.addEventListener('change', () => { const v = (key) => panel.querySelector('[data-filter="' + key + '"]').value; rentalCustomer = v('customer'); rentalBranch = v('branch'); rentalSource = v('source'); rentalGroup = v('group'); rentalFrom = v('from'); rentalTo = v('to'); draw(); });
+    panel.querySelector('[data-clear]').addEventListener('click', () => { panel.querySelectorAll('[data-filter]').forEach((el) => { el.value = ''; }); rentalCustomer = rentalBranch = rentalSource = rentalGroup = rentalFrom = rentalTo = ''; draw(); });
     main.addEventListener('click', (event) => {
       const issueRow = event.target.closest('tr[data-rental-issue], tr[data-rental-master-row]');
       if (issueRow && !event.target.closest('button,a,input,select,textarea')) {
