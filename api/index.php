@@ -327,15 +327,19 @@ try {
                 post(); $in = body();
                 $name = trim((string) ($in['name'] ?? ''));
                 $logo = (string) ($in['logo'] ?? '');
+                $address = trim((string) ($in['address'] ?? ''));
+                if (strlen($address) > 3000) out(['error' => 'Address is too long'], 400);
                 if ($name === '' || strlen($name) > 360) out(['error' => 'Org Name is required (up to 120 characters)'], 400);
                 if ($logo !== '' && !preg_match('#^api/\\?r=file&f=\\d{4}/\\d{2}/[a-f0-9]{24}\\.(jpg|png|webp|gif)$#', $logo)) out(['error' => 'Invalid logo'], 400);
                 $st = db()->prepare("INSERT INTO app_meta (k, v) VALUES ('org_settings', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
-                $st->execute([json_encode(['name' => $name, 'logo' => $logo], JSON_UNESCAPED_UNICODE)]);
+                $st->execute([json_encode(['name' => $name, 'logo' => $logo, 'address' => $address], JSON_UNESCAPED_UNICODE)]);
                 db()->prepare('INSERT INTO company_settings (id, company_name, logo) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE company_name = VALUES(company_name), logo = VALUES(logo)')->execute([$name, $logo]);
             }
             $settings = db()->query('SELECT company_name, logo FROM company_settings WHERE id = 1')->fetch();
             if (!$settings) { $st = db()->prepare("SELECT v FROM app_meta WHERE k = 'org_settings'"); $st->execute(); $settings = json_decode((string) ($st->fetchColumn() ?: '{}'), true); $settings = ['company_name' => $settings['name'] ?? '', 'logo' => $settings['logo'] ?? '']; }
-            out(['name' => $settings['company_name'] ?? '', 'logo' => $settings['logo'] ?? '']);
+            $meta = db()->query("SELECT v FROM app_meta WHERE k = 'org_settings'")->fetchColumn();
+            $details = json_decode((string) ($meta ?: '{}'), true) ?: [];
+            out(['name' => $settings['company_name'] ?? '', 'logo' => $settings['logo'] ?? '', 'address' => $details['address'] ?? '']);
 
         case 'all': // every record, grouped by form
             ensureSchema();
