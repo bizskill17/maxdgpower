@@ -641,4 +641,5 @@ td.nowrap-value,td.no,td[data-label*="Date"],td[data-label*="No."],td[data-label
 #f_jobInfo .invoice-item-table td{vertical-align:middle}
 #f_jobInfo .invoice-item-table input,#f_jobInfo .invoice-item-table select{min-width:78px;width:100%;box-sizing:border-box}
 #f_jobInfo .invoice-item-table .invoice-task-gst,#f_jobInfo .invoice-item-table .material-invoice-gst{min-width:82px}
+.jobinfo .data-table .material-invoice-gst{min-width:86px;width:100%;box-sizing:border-box}
 #f_jobInfo .invoice-task-amount,#f_jobInfo .invoice-task-gst-amount,#f_jobInfo .invoice-task-total,#f_jobInfo .material-invoice-gst-amount,#f_jobInfo .material-invoice-total{white-space:nowrap;text-align:right;background:#f1f5f9}
