@@ -3324,8 +3324,8 @@
     };
     const startPage = () => {
       commands = [];
-      text('Invoice No. ' + (invoice.no || '-'), left, 792, 10, true);
-      text('Dated ' + fmtDate(invoice.date), right, 792, 10, true, 'right');
+      text('Invoice No.: ' + (invoice.no || '-'), left, 792, 10);
+      text('Date : ' + fmtDate(invoice.date), right, 792, 10, false, 'right');
       text(orgName, 297.5, 750, Math.min(12, 480 / Math.max(1, ascii(orgName).length * .55)), true, 'center');
       const orgLines = ascii(orgAddress).split(/\n|,\s*/).filter(Boolean).slice(0, 3);
       orgLines.forEach((row, i) => text(row.trim(), 297.5, 735 - i * 12, 9, false, 'center'));
@@ -3392,7 +3392,7 @@
       y -= 23;
     });
     y -= 24;
-    text('Amount in Words: ' + words(total), left, y, 9, true);
+    text('Amount in Words: ' + words(total), left, y, 9);
     finishPage();
     const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
     const ids = pages.map(() => {
