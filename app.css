@@ -105,6 +105,8 @@ td.no{font-family:'Space Grotesk',sans-serif;font-weight:600;white-space:nowrap}
 #trading-invoice-form .tbl-wrap th,#trading-invoice-form .tbl-wrap td{border:1px solid #CBD5E1}
 #trading-invoice-form .tbl-wrap th:nth-child(9),#trading-invoice-form .tbl-wrap td:nth-child(9),#edit-trading-invoice-form .tbl-wrap th:nth-child(7),#edit-trading-invoice-form .tbl-wrap td:nth-child(7){min-width:100px}
 #trading-invoice-form .trading-invoice-line-gst,#edit-trading-invoice-form .edit-inv-gst{min-width:76px;width:100%}
+#trading-invoice-form .tbl-wrap th:nth-child(6),#trading-invoice-form .tbl-wrap td:nth-child(6),#trading-invoice-form .tbl-wrap th:nth-child(7),#trading-invoice-form .tbl-wrap td:nth-child(7),#edit-trading-invoice-form .tbl-wrap th:nth-child(4),#edit-trading-invoice-form .tbl-wrap td:nth-child(4),#edit-trading-invoice-form .tbl-wrap th:nth-child(5),#edit-trading-invoice-form .tbl-wrap td:nth-child(5){width:112px;min-width:112px}
+#trading-invoice-form .trading-invoice-qty,#trading-invoice-form .trading-invoice-rate,#edit-trading-invoice-form .edit-inv-qty,#edit-trading-invoice-form .edit-inv-rate{width:90px;min-width:90px;box-sizing:border-box}
 @media(max-width:860px){.trading-invoice-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fld{display:flex;flex-direction:column;gap:4px;min-width:0}
 .fld.wide{grid-column:1/-1}
@@ -576,7 +578,7 @@ tbody tr{cursor:default}
 #edit-trading-invoice-form .tbl-wrap{width:100%;overflow-x:auto}
 #edit-trading-invoice-form table{width:100%;min-width:650px;border-collapse:collapse}
 #edit-trading-invoice-form th,#edit-trading-invoice-form td{border:1px solid #cbd5e1;padding:8px 10px}
-#edit-trading-invoice-form input.edit-inv-qty,#edit-trading-invoice-form input.edit-inv-rate{width:100%;min-width:90px}
+#edit-trading-invoice-form input.edit-inv-qty,#edit-trading-invoice-form input.edit-inv-rate{width:90px;min-width:90px}
 
 /* High contrast table text and cell borders */
 table th,table td,.card table.cards th,.card table.cards td,.order-items-detail table.cards th,.order-items-detail table.cards td,#edit-trading-invoice-form th,#edit-trading-invoice-form td{color:#000!important;border:1px solid #000!important}
