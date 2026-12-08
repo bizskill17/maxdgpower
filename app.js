@@ -3305,12 +3305,12 @@
     let commands = [], y = 0;
     const text = (value, x, baseline, size = 10, bold = false, align = 'left') => {
       const str = ascii(value);
-      const upper = bold ? [722,667,722,722,667,611,778,778,389,500,778,667,944,722,778,611,778,722,556,667,722,722,1000,722,722,667] : [722,667,667,722,611,556,722,722,333,389,722,611,889,722,722,556,722,667,556,611,722,722,944,722,722,611];
-      const lower = bold ? [500,556,444,556,444,333,500,556,278,333,556,278,833,556,500,556,556,444,389,333,556,500,722,500,500,444] : [444,500,444,500,444,333,500,500,278,278,500,278,778,500,500,500,500,333,389,278,500,500,722,500,500,444];
-      const punctuation = { ' ':250, '.':250, ',':250, ':':278, ';':278, '-':333, '/':278, '(':333, ')':333, '&':833, '@':921, '%':833, '#':500, '?':444, '+':564, '=':564 };
+      const upper = bold ? [722,667,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611] : [667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611];
+      const lower = bold ? [556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500] : [556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500];
+      const punctuation = { ' ':278, '.':278, ',':278, ':':278, ';':278, '-':333, '/':278, '(':333, ')':333, '&':667, '@':1015, '%':889, '#':556, '?':556, '+':584, '=':584 };
       const width = [...str].reduce((total, char) => {
         const code = char.charCodeAt(0);
-        return total + (code >= 65 && code <= 90 ? upper[code - 65] : code >= 97 && code <= 122 ? lower[code - 97] : code >= 48 && code <= 57 ? 500 : punctuation[char] || 500);
+        return total + (code >= 65 && code <= 90 ? upper[code - 65] : code >= 97 && code <= 122 ? lower[code - 97] : code >= 48 && code <= 57 ? 556 : punctuation[char] || 500);
       }, 0) * size / 1000;
       const left = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
       commands.push('BT /F' + (bold ? '2' : '1') + ' ' + size + ' Tf ' + left.toFixed(1) + ' ' + baseline.toFixed(1) + ' Td (' + escapePdf(str) + ') Tj ET\n');
@@ -3394,7 +3394,7 @@
     y -= 24;
     text('Amount in Words: ' + words(total), left, y, 9, true);
     finishPage();
-    const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>'];
+    const objects = [null, null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
     const ids = pages.map(() => {
       const page = objects.length + 1, content = page + 1;
       objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + content + ' 0 R >>');
