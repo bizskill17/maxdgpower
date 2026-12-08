@@ -99,7 +99,7 @@
       cols: ['no', 'customer', 'make', 'kva', 'engineSerial', 'warranty'] },
 
     counterSales: { one: 'Order', prefix: 'ORD', label: (r) => `${r.no} — ${r.customer || ''}`,
-      fields: [{ ...F.date, req: true }, optionalOrderLeadField, { ...F.branch, lockBy: 'leadNo' }, { ...F.customer, lockBy: 'leadNo' }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'dispatchItems', l: 'Dispatch items', t: 'textarea', hidden: true }, { k: 'dispatchHistory', l: 'Dispatch history', t: 'textarea', hidden: true }, { k: 'dispatchQty', l: 'Dispatched quantity', t: 'number', hidden: true }, { k: 'dispatchBy', l: 'Dispatch by', t: 'text', hidden: true }, { k: 'dispatchDate', l: 'Dispatch date', t: 'date', hidden: true }, { k: 'dispatchProof', l: 'Dispatch proof', t: 'text', hidden: true }, { ...st(['Open', 'Dispatched', 'Closed']), hidden: true }],
+      fields: [{ ...F.date, req: true }, optionalOrderLeadField, { ...F.customer, lockBy: 'leadNo' }, { ...F.branch, t: 'text', lockBy: 'customer', lockAlways: true }, { k: 'items', l: 'Order Items', t: 'lines', orderItems: true, wide: true, cols: [{ k: 'item', l: 'Item', t: 'itemref', w: 4 }, { k: 'qty', l: 'Qty', t: 'number', w: 1 }, { k: 'unit', l: 'Unit', t: 'select', o: O.uom, w: 1.2 }, { k: 'rate', l: 'Rate (₹)', t: 'number', w: 1.5 }, { k: 'amount', l: 'Amount (₹)', t: 'computed', w: 1.7 }] }, { k: 'amount', l: 'Taxable amount (₹)', t: 'money', hidden: true }, { k: 'gstRate', l: 'GST %', t: 'select', o: O.gst, hidden: true }, { k: 'dispatchItems', l: 'Dispatch items', t: 'textarea', hidden: true }, { k: 'dispatchHistory', l: 'Dispatch history', t: 'textarea', hidden: true }, { k: 'dispatchQty', l: 'Dispatched quantity', t: 'number', hidden: true }, { k: 'dispatchBy', l: 'Dispatch by', t: 'text', hidden: true }, { k: 'dispatchDate', l: 'Dispatch date', t: 'date', hidden: true }, { k: 'dispatchProof', l: 'Dispatch proof', t: 'text', hidden: true }, { ...st(['Open', 'Dispatched', 'Closed']), hidden: true }],
       cols: ['no', 'date', 'customer', 'amount', 'status'],
       invoiceOn: null,
       challanOn: { status: 'Dispatched', type: 'Trading' } },
@@ -2811,8 +2811,8 @@
   }
   function fillFromCustomer(name) {
     const c = all('customers').find((r) => r.name === name);
-    const leadBranch = $('#f_branch[readonly]');
-    if (leadBranch) leadBranch.value = c?.branch || '';
+    const branch = $('#f_branch');
+    if (branch && branch.disabled && branch.tagName === 'INPUT') branch.value = c?.branch || '';
     if (!c) return;
     const map = { contact: c.contact, phone: c.phone, branch: c.branch, site: c.address, address: c.address, email: c.email };
     Object.entries(map).forEach(([k, v]) => {
@@ -3731,6 +3731,7 @@
         vals.gstRate = rates.length && rates.every((rate) => rate === rates[0]) ? rates[0] : '';
       }
       if (ent === 'counterSales') {
+        vals.branch = all('customers').find((customer) => customer.name === vals.customer)?.branch || '';
         const lines = parseLines(vals.items);
         if (rec) {
           const currentOrder = all('counterSales').find((order) => order.id === rec.id) || rec;
