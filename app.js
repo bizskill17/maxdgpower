@@ -3387,10 +3387,13 @@
     const total = invoice.totalAmount === '' || invoice.totalAmount == null ? amount + gst + roundOff : Number(invoice.totalAmount);
     if (!serial && amount) itemRow('Invoice amount', 1, amount, amount, rate, gst);
     if (y < 185) { finishPage(); startPage(); }
-    [['Taxable Amount',amount],['GST Amount',gst],['Round Off',roundOff],['Grand Total',total]].forEach(([label, value], index) => {
+    const totalsRows = [['Taxable Amount',amount],['GST Amount',gst]];
+    if (Number.isFinite(roundOff) && Math.abs(roundOff) >= 0.005) totalsRows.push(['Round Off',roundOff]);
+    totalsRows.push(['Grand Total',total]);
+    totalsRows.forEach(([label, value]) => {
       cell(y, 23, [485]);
-      text(label, 479, y - 16, index === 3 ? 10 : 9, true, 'right');
-      text(money(value), 550, y - 16, index === 3 ? 10 : 9, index === 3, 'right');
+      text(label, 479, y - 16, label === 'Grand Total' ? 10 : 9, true, 'right');
+      text(money(value), 550, y - 16, label === 'Grand Total' ? 10 : 9, label === 'Grand Total', 'right');
       y -= 23;
     });
     y -= 24;
