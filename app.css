@@ -615,3 +615,17 @@ table td .badge,table th .badge{color:#000!important}
 
 /* Keep dates and document numbers readable in table columns. */
 td.nowrap-value,td.no,td[data-label*="Date"],td[data-label*="No."],td[data-label="No"]{white-space:nowrap}
+
+/* Organization settings form */
+.org-settings-form.authcard{width:min(620px,100%);max-width:none;margin:0;gap:0;padding:24px}
+.org-settings-row{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:start;border:1px solid #d8dee8;border-bottom:0;min-width:0}
+.org-settings-row:nth-of-type(3){border-bottom:1px solid #d8dee8}
+.org-settings-row>label{padding:14px 12px;font-size:14px;font-weight:600}
+.org-settings-control{min-width:0;border-left:1px solid #d8dee8;padding:8px 12px}
+.org-settings-control input:not([type=file]),.org-settings-control textarea{display:block;width:100%;box-sizing:border-box;min-height:38px;border:1px solid #cbd5e1;border-radius:7px;padding:8px 10px;background:#fff}
+.org-settings-control textarea{min-height:88px;resize:vertical}
+.org-settings-control input[type=file]{display:block;max-width:100%;font-size:13px}
+.org-settings-control small{display:block;margin-top:6px;color:#64748b}
+.org-settings-form #org-logo-preview:empty{display:none}
+.org-settings-form #org-settings-message{min-height:20px;margin:12px 0}
+@media(max-width:560px){.org-settings-form.authcard{padding:16px}.org-settings-row{grid-template-columns:1fr}.org-settings-row>label{padding:9px 12px 0}.org-settings-control{border-left:0;padding:8px 12px 12px}}
