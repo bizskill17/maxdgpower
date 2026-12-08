@@ -53,7 +53,7 @@ jobs:
           set net:max-retries 3
           set net:timeout 30
           set cmd:fail-exit no
-          rm -rf public_html .git .github docs design tools README.md
+          rm -rf public_html .git .github docs design tools README.md deployment-check.txt
           set cmd:fail-exit yes
           mirror --reverse --verbose --transfer-all \
             --exclude '^\.git' --exclude '^\.github/' \
