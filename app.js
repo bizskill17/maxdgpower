@@ -3326,7 +3326,7 @@
       commands = [];
       text('Invoice No. ' + (invoice.no || '-'), left, 792, 10, true);
       text('Dated ' + fmtDate(invoice.date), right, 792, 10, true, 'right');
-      text(orgName, 297.5, 750, Math.min(22, 480 / Math.max(1, ascii(orgName).length * .55)), true, 'center');
+      text(orgName, 297.5, 750, Math.min(12, 480 / Math.max(1, ascii(orgName).length * .55)), true, 'center');
       const orgLines = ascii(orgAddress).split(/\n|,\s*/).filter(Boolean).slice(0, 3);
       orgLines.forEach((row, i) => text(row.trim(), 297.5, 735 - i * 12, 9, false, 'center'));
       text('Tax Invoice', 297.5, 690, 15, true, 'center');
