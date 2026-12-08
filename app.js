@@ -3294,29 +3294,33 @@
       if (gray) commands.push('0.88 g ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re f 0 g\n');
       commands.push('0.8 w ' + x + ' ' + bottom + ' ' + width + ' ' + height + ' re S\n');
     };
-    const tableTop = 608, left = 55, right = 540, split = 365, qtySplit = 425, rateSplit = 480;
+    const tableTop = 608, left = 55, right = 540, split = 247, qtySplit = 281, rateSplit = 327, taxableSplit = 382, cgstSplit = 431, sgstSplit = 480;
+    const gstRate = Number(invoice.gstRate) || 0;
     const startPage = () => {
       commands = [];
       box(35, 35, 525, 772);
       text(orgName, 297.5, 772, Math.min(23, 460 / Math.max(1, ascii(orgName).length * .55)), true, 'center');
       line(55, 751, 540, 751, 1.2);
       box(55, 705, 485, 34, true);
-      text('INVOICE', 297.5, 714, 18, true, 'center');
+      text('TAX INVOICE', 297.5, 714, 18, true, 'center');
       box(55, 635, 485, 58);
       line(305, 635, 305, 693);
       line(55, 664, 540, 664);
       text('Invoice No.: ' + (invoice.no || '-'), 65, 674, 9, true);
       text('Date: ' + fmtDate(invoice.date), 315, 674, 9, true);
-      text('Customer: ' + (invoice.customer || '-'), 65, 645, 9, true);
-      text('Job No.: ' + (invoice.jobNo || '-'), 315, 645, 9, true);
+      text('Bill To: ' + (invoice.customer || '-'), 65, 645, 9, true);
+      text((invoice.source === 'Rental' ? 'Lead No.: ' : 'Job No.: ') + (invoice.jobNo || '-'), 315, 645, 9, true);
       box(left, tableTop - 25, right - left, 25, true);
       line(split, tableTop - 25, split, tableTop);
       line(qtySplit, tableTop - 25, qtySplit, tableTop);
-      line(rateSplit, tableTop - 25, rateSplit, tableTop);
-      text('Particular', left + 10, tableTop - 17, 10, true);
-      text('Qty', qtySplit - 7, tableTop - 17, 9, true, 'right');
-      text('Rate', rateSplit - 7, tableTop - 17, 9, true, 'right');
-      text('Amount', right - 7, tableTop - 17, 9, true, 'right');
+      [qtySplit, rateSplit, taxableSplit, cgstSplit, sgstSplit].forEach((x) => line(x, tableTop - 25, x, tableTop));
+      text('Description', left + 5, tableTop - 17, 8, true);
+      text('Qty', qtySplit - 4, tableTop - 17, 8, true, 'right');
+      text('Rate', rateSplit - 4, tableTop - 17, 8, true, 'right');
+      text('Taxable', taxableSplit - 4, tableTop - 17, 8, true, 'right');
+      text('CGST', cgstSplit - 4, tableTop - 17, 8, true, 'right');
+      text('SGST', sgstSplit - 4, tableTop - 17, 8, true, 'right');
+      text('Total', right - 4, tableTop - 17, 8, true, 'right');
       y = tableTop - 25;
     };
     const finishPage = () => {
@@ -3328,12 +3332,15 @@
       box(left, y - 22, right - left, 22);
       line(split, y - 22, split, y);
       line(qtySplit, y - 22, qtySplit, y);
-      line(rateSplit, y - 22, rateSplit, y);
-      const label = ascii(particular);
-      text(label.length > 48 ? label.slice(0, 45) + '...' : label, left + 10, y - 15, 9);
-      text(String(qty), qtySplit - 7, y - 15, 9, false, 'right');
-      text(money(rate), rateSplit - 7, y - 15, 9, false, 'right');
-      text(money(amount), right - 7, y - 15, 9, false, 'right');
+      [qtySplit, rateSplit, taxableSplit, cgstSplit, sgstSplit].forEach((x) => line(x, y - 22, x, y));
+      const label = ascii(particular), halfTax = amount * gstRate / 200;
+      text(label.length > 34 ? label.slice(0, 31) + '...' : label, left + 5, y - 15, 8);
+      text(String(qty), qtySplit - 4, y - 15, 8, false, 'right');
+      text(money(rate), rateSplit - 4, y - 15, 8, false, 'right');
+      text(money(amount), taxableSplit - 4, y - 15, 8, false, 'right');
+      text(money(halfTax), cgstSplit - 4, y - 15, 8, false, 'right');
+      text(money(halfTax), sgstSplit - 4, y - 15, 8, false, 'right');
+      text(money(amount + 2 * halfTax), right - 4, y - 15, 8, false, 'right');
       y -= 22;
     };
     startPage();
@@ -3346,7 +3353,7 @@
     if (!Array.isArray(materials)) materials = [];
     materials.forEach((material) => {
       const qty = Number(material.qty) || 0, rate = Number(material.rate) || 0;
-      itemRow(material.item || 'Material', qty, rate, qty * rate);
+      itemRow(material.item || 'Material', qty, rate, Number(material.amount) || qty * rate * (Number(material.days) || 1));
     });
     if (y < 145) { finishPage(); startPage(); }
     y -= 12;
@@ -3355,7 +3362,7 @@
     const gst = invoice.gstAmount === '' || invoice.gstAmount == null ? Math.round(amount * rate) / 100 : Number(invoice.gstAmount);
     const roundOff = invoice.roundOff === '' || invoice.roundOff == null ? 0 : Number(invoice.roundOff);
     const total = invoice.totalAmount === '' || invoice.totalAmount == null ? amount + gst + roundOff : Number(invoice.totalAmount);
-    [['Amount', money(amount)], ['GST %', String(rate)], ['GST', money(gst)], ['Round Off', money(roundOff)], ['Total Amount', money(total)]].forEach((entry, index) => {
+    [['Taxable Amount', money(amount)], ['CGST @ ' + (rate / 2) + '%', money(gst / 2)], ['SGST @ ' + (rate / 2) + '%', money(gst / 2)], ['Round Off', money(roundOff)], ['Grand Total', money(total)]].forEach((entry, index) => {
       const last = index === 4;
       box(left, y - 24, right - left, 24, last);
       line(split, y - 24, split, y);
