@@ -16,10 +16,10 @@ form :focus-visible{outline:none;box-shadow:none}
 .menu-btn{display:none;width:44px;height:44px;border-radius:10px;border:1px solid #334155;background:#1E293B;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
 
 /* Home */
-.home{max-width:1400px;margin:0 auto;padding:42px 24px 60px}
-.home-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;margin-bottom:30px}
-.home-head .muted{font-size:24px}
-.home-head .btn-primary{min-height:72px;padding:0 32px;border-radius:16px;font-size:20px}
+.home{max-width:1180px;margin:0 auto;padding:24px 24px 36px}
+.home-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+.home-head .muted{font-size:20px}
+.home-head .btn-primary{min-height:52px;padding:0 22px;border-radius:12px;font-size:16px}
 .muted{color:#475569}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #CBD5E1;background:#fff;font-weight:600;font-size:14px;cursor:pointer;text-decoration:none;color:#0F172A}
 .btn:hover{background:#F8FAFC}
@@ -29,12 +29,12 @@ form :focus-visible{outline:none;box-shadow:none}
 .btn-dark:hover{background:#1E293B}
 .btn-danger{color:#B91C1C;border-color:#FCA5A5}
 .btn-sm{min-height:36px;padding:0 12px;font-size:13px}
-.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}
-.tile{display:flex;flex:0 0 calc((100% - 36px)/3);flex-direction:column;align-items:center;justify-content:center;gap:18px;height:205px;border-radius:18px;text-decoration:none;color:#fff;box-shadow:0 6px 16px rgba(15,23,42,.12);transition:transform .18s,box-shadow .18s,filter .18s}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.tile{display:flex;flex:0 0 calc((100% - 28px)/3);flex-direction:column;align-items:center;justify-content:center;gap:12px;height:150px;border-radius:15px;text-decoration:none;color:#fff;box-shadow:0 6px 16px rgba(15,23,42,.12);transition:transform .18s,box-shadow .18s,filter .18s}
 .tile:hover{transform:translateY(-4px);box-shadow:0 16px 32px rgba(15,23,42,.22);filter:brightness(1.06)}
-.tile-ic{width:72px;height:72px;border-radius:16px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
-.tile-ic svg{width:38px;height:38px}
-.tile-name{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:36px;letter-spacing:-.3px}
+.tile-ic{width:52px;height:52px;border-radius:13px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
+.tile-ic svg{width:29px;height:29px}
+.tile-name{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:28px;letter-spacing:-.3px}
 
 /* Module layout */
 .shell{display:flex;max-width:1400px;margin:0 auto;min-height:100vh}
@@ -257,13 +257,6 @@ tbody tr{cursor:default}
 
 /* Responsive */
 @media (max-width:1024px){.drawer.lg .drawer-b{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1200px){
-  body:has(.home) .topbar-in{max-width:1620px;padding:16px 24px}
-  body:has(.home) .logo{width:64px;height:64px;border-radius:16px;font-size:25px}
-  body:has(.home) .brand{gap:18px}
-  body:has(.home) .brand-name{font-size:30px}
-  body:has(.home) .avatar{width:64px;height:64px;font-size:20px}
-}
 @media (max-width:860px){
   .menu-btn{display:flex}
   .side{position:fixed;top:0;left:0;bottom:0;z-index:60;transform:translateX(-105%);transition:transform .2s;overflow-y:auto}
