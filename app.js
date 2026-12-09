@@ -291,7 +291,6 @@
   const HOME_TILES = [
     ...BUSINESS_LINES.map((key) => ({ key, label: M[key].name, href: '#/' + key, color: M[key].color })),
     { key: 'amc', label: 'AMC', href: '#/amc/calendar', color: M.amc.color },
-    { key: 'quotations', label: 'Quotation', href: '#/quotations/all', color: M.quotations.color },
     { key: 'masters', label: 'Master', href: '#/masters', color: M.masters.color },
   ];
 
